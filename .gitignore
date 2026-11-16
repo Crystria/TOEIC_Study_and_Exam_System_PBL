@@ -169,3 +169,9 @@ uv.lock.bak
 private/
 
 artifacts/p6/
+
+# Playwright
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
