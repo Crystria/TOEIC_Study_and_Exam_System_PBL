@@ -66,6 +66,7 @@ class MockTestSubmission {
     this.scoreDisclaimer,
     this.scoreTableVersion,
     this.scoreOfficial,
+    this.readingHighlights = const {},
   });
 
   final String attemptId;
@@ -88,6 +89,7 @@ class MockTestSubmission {
   final String? scoreDisclaimer;
   final String? scoreTableVersion;
   final bool? scoreOfficial;
+  final Map<String, List<String>> readingHighlights;
 
   int get unansweredCount => totalQuestions - answeredCount;
   double get accuracy =>
@@ -110,5 +112,38 @@ class MockTestSubmission {
       if (group.groupId == groupId) return group;
     }
     return null;
+  }
+
+  MockTestSubmission copyWithReadingHighlights(
+    Map<String, List<String>> highlights,
+  ) {
+    final immutableHighlights = Map<String, List<String>>.unmodifiable({
+      for (final entry in highlights.entries)
+        entry.key: List<String>.unmodifiable(entry.value),
+    });
+
+    return MockTestSubmission(
+      attemptId: attemptId,
+      testId: testId,
+      testTitle: testTitle,
+      mode: mode,
+      parts: parts,
+      answeredCount: answeredCount,
+      correctCount: correctCount,
+      totalQuestions: totalQuestions,
+      submittedAt: submittedAt,
+      expired: expired,
+      partStats: partStats,
+      questionReviews: questionReviews,
+      groups: groups,
+      listeningCorrectCount: listeningCorrectCount,
+      readingCorrectCount: readingCorrectCount,
+      listeningScore: listeningScore,
+      readingScore: readingScore,
+      scoreDisclaimer: scoreDisclaimer,
+      scoreTableVersion: scoreTableVersion,
+      scoreOfficial: scoreOfficial,
+      readingHighlights: immutableHighlights,
+    );
   }
 }

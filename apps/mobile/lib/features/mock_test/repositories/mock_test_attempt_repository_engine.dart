@@ -454,6 +454,68 @@ class MockTestAttemptRepositoryEngine {
     );
   }
 
+  Future<Map<String, List<String>>> loadReadingHighlights(
+    String attemptId,
+  ) async {
+    if (_remoteDataSource != null) {
+      final scope = _captureApiScope();
+
+      final result = await _localStore.loadReadingHighlights(
+        userId: scope.userId,
+        attemptId: attemptId,
+      );
+
+      _ensureApiScope(scope);
+      return result;
+    }
+
+    final revision = _scopeRevision;
+    await _ensureLocalStateLoaded();
+    _ensureScope(revision);
+
+    final userId = _requireLocalUserId();
+
+    final result = await _localStore.loadReadingHighlights(
+      userId: userId,
+      attemptId: attemptId,
+    );
+
+    _ensureScope(revision);
+    return result;
+  }
+
+  Future<void> saveReadingHighlights({
+    required String attemptId,
+    required Map<String, List<String>> highlights,
+  }) async {
+    if (_remoteDataSource != null) {
+      final scope = _captureApiScope();
+
+      await _localStore.saveReadingHighlights(
+        userId: scope.userId,
+        attemptId: attemptId,
+        highlights: highlights,
+      );
+
+      _ensureApiScope(scope);
+      return;
+    }
+
+    final revision = _scopeRevision;
+    await _ensureLocalStateLoaded();
+    _ensureScope(revision);
+
+    final userId = _requireLocalUserId();
+
+    await _localStore.saveReadingHighlights(
+      userId: userId,
+      attemptId: attemptId,
+      highlights: highlights,
+    );
+
+    _ensureScope(revision);
+  }
+
   Future<void> saveAnswer({
     required String attemptId,
     required String questionId,
@@ -1288,6 +1350,68 @@ class MockTestAttemptRepositoryEngine {
         message: 'Thao tác thi thử đã bị hủy do tài khoản thay đổi.',
       );
     }
+  }
+
+  Future<Set<String>> loadReviewFlags(String attemptId) async {
+    if (_remoteDataSource != null) {
+      final scope = _captureApiScope();
+
+      final flags = await _localStore.loadReviewFlags(
+        userId: scope.userId,
+        attemptId: attemptId,
+      );
+
+      _ensureApiScope(scope);
+      return flags;
+    }
+
+    final revision = _scopeRevision;
+
+    await _ensureLocalStateLoaded();
+    _ensureScope(revision);
+
+    final userId = _requireLocalUserId();
+
+    final flags = await _localStore.loadReviewFlags(
+      userId: userId,
+      attemptId: attemptId,
+    );
+
+    _ensureScope(revision);
+    return flags;
+  }
+
+  Future<void> saveReviewFlags({
+    required String attemptId,
+    required Set<String> questionIds,
+  }) async {
+    if (_remoteDataSource != null) {
+      final scope = _captureApiScope();
+
+      await _localStore.saveReviewFlags(
+        userId: scope.userId,
+        attemptId: attemptId,
+        questionIds: questionIds,
+      );
+
+      _ensureApiScope(scope);
+      return;
+    }
+
+    final revision = _scopeRevision;
+
+    await _ensureLocalStateLoaded();
+    _ensureScope(revision);
+
+    final userId = _requireLocalUserId();
+
+    await _localStore.saveReviewFlags(
+      userId: userId,
+      attemptId: attemptId,
+      questionIds: questionIds,
+    );
+
+    _ensureScope(revision);
   }
 
   Future<TestAttempt> _createAttempt({
