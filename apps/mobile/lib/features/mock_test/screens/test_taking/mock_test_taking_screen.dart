@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -206,7 +208,11 @@ class _MockTestTakingScreenState extends State<MockTestTakingScreen>
                     child: Text('Không có câu hỏi trong phiên thi.'),
                   );
                 }
-
+                final currentQuestion = provider.currentQuestion!;
+                final isCurrentQuestionFlagged = provider.isMarkedForReview(
+                  currentQuestion.questionId,
+                );
+                final readingGroupId = provider.currentGroup?.groupId;
                 return Column(
                   children: [
                     TestTakingHeader(
@@ -232,6 +238,32 @@ class _MockTestTakingScreenState extends State<MockTestTakingScreen>
                                   ),
                                 ),
                               ),
+                              IconButton.filledTonal(
+                                tooltip: isCurrentQuestionFlagged
+                                    ? 'Bỏ đánh dấu xem lại'
+                                    : 'Đánh dấu xem lại',
+                                onPressed: () {
+                                  provider.toggleReviewFlag(
+                                    currentQuestion.questionId,
+                                  );
+                                },
+                                icon: Icon(
+                                  isCurrentQuestionFlagged
+                                      ? Icons.flag_rounded
+                                      : Icons.outlined_flag,
+                                  size: 19,
+                                ),
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(40, 40),
+                                  foregroundColor: isCurrentQuestionFlagged
+                                      ? AppColors.warning
+                                      : AppColors.slate500,
+                                  backgroundColor: isCurrentQuestionFlagged
+                                      ? AppColors.warningBg
+                                      : Colors.transparent,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
                               Text(
                                 '${provider.answeredCount} câu đã trả lời',
                                 style: const TextStyle(
@@ -266,6 +298,34 @@ class _MockTestTakingScreenState extends State<MockTestTakingScreen>
                           selectedOption: provider.selectedOptionCode,
                           onSelect: provider.selectOption,
                           onClear: provider.clearCurrentAnswer,
+                          highlightEnabled: provider.highlightEnabled,
+                          highlightedSnippets: readingGroupId == null
+                              ? const []
+                              : provider.readingHighlightsForGroup(
+                                  readingGroupId,
+                                ),
+                          onHighlightEnabledChanged:
+                              provider.setHighlightEnabled,
+                          onAddHighlight: readingGroupId == null
+                              ? null
+                              : (text) {
+                                  unawaited(
+                                    provider.addReadingHighlight(
+                                      readingGroupId,
+                                      text,
+                                    ),
+                                  );
+                                },
+                          onRemoveHighlight: readingGroupId == null
+                              ? null
+                              : (text) {
+                                  unawaited(
+                                    provider.removeReadingHighlight(
+                                      readingGroupId,
+                                      text,
+                                    ),
+                                  );
+                                },
                         ),
                       ),
                     ),
@@ -277,6 +337,17 @@ class _MockTestTakingScreenState extends State<MockTestTakingScreen>
                           style: const TextStyle(
                             color: AppColors.danger,
                             fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    if (provider.reviewFlagError != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(
+                          provider.reviewFlagError!,
+                          style: const TextStyle(
+                            color: AppColors.warning,
+                            fontSize: 11,
                           ),
                         ),
                       ),

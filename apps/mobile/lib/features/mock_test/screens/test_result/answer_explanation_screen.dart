@@ -14,6 +14,9 @@ import '../../models/mock_test_submission.dart';
 import '../../models/test_attempt_group.dart';
 import '../../providers/answer_explanation_provider.dart';
 import '../../widgets/answer_explanation_question_navigator.dart';
+import '../../widgets/audio_player_widget.dart';
+import '../../widgets/exam_image_widget.dart';
+import '../../widgets/reading_passage_widget.dart';
 
 class AnswerExplanationScreen extends StatelessWidget {
   const AnswerExplanationScreen({
@@ -231,9 +234,28 @@ class _AnswerExplanationView extends StatelessWidget {
                                 ],
                               ),
                             ),
+                            if ((question.part == 1 || question.part == 2) &&
+                                question.audioUrl?.trim().isNotEmpty ==
+                                    true) ...[
+                              const SizedBox(height: 12),
+                              AppCard(
+                                child: _ReviewAudioSection(
+                                  title: question.part == 1
+                                      ? 'Audio mô tả hình ảnh'
+                                      : 'Audio câu hỏi - đáp án',
+                                  sourceUrl: question.audioUrl!,
+                                ),
+                              ),
+                            ],
                             if (group != null) ...[
                               const SizedBox(height: 12),
-                              _GroupMaterialCard(group: group),
+                              _GroupMaterialCard(
+                                group: group,
+                                highlightedSnippets:
+                                    provider.submission.readingHighlights[group
+                                        .groupId] ??
+                                    const [],
+                              ),
                             ],
                             if ((group?.transcript?.trim().isNotEmpty !=
                                     true) &&
@@ -281,20 +303,19 @@ class _AnswerExplanationView extends StatelessWidget {
                                       color: AppColors.slate900,
                                     ),
                                   ),
-                                  if (question.imageUrl != null) ...[
+                                  if (question.imageUrl?.trim().isNotEmpty ==
+                                      true) ...[
                                     const SizedBox(height: 12),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Image.network(
-                                        question.imageUrl!,
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (_, _, _) => const Text(
+                                    ExamImageWidget(
+                                      sourceUrl: question.imageUrl,
+                                      width: double.infinity,
+                                      height: 240,
+                                      fit: BoxFit.contain,
+                                      semanticLabel:
+                                          'Hình ảnh câu hỏi ${question.orderNo}',
+                                      errorMessage:
                                           'Không thể tải hình ảnh của câu hỏi.',
-                                          style: TextStyle(
-                                            color: AppColors.slate500,
-                                          ),
-                                        ),
-                                      ),
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                   ],
                                   if (question.imageDescription != null) ...[
@@ -474,23 +495,43 @@ class _AnswerExplanationView extends StatelessWidget {
 }
 
 class _GroupMaterialCard extends StatelessWidget {
-  const _GroupMaterialCard({required this.group});
+  const _GroupMaterialCard({
+    required this.group,
+    this.highlightedSnippets = const [],
+  });
 
   final TestAttemptGroup group;
-
-  String _formatPassage(String value) {
-    return value.replaceAllMapped(
-      RegExp(r'\[\[(\d+)\]\]'),
-      (match) => '(${match.group(1)}) __________',
-    );
-  }
+  final List<String> highlightedSnippets;
 
   @override
   Widget build(BuildContext context) {
+    final assets = [...group.assets]
+      ..sort((a, b) => a.orderNo.compareTo(b.orderNo));
+
+    // Ưu tiên audioUrl chính của Group, giống luồng làm bài.
+    // Nếu không có thì dùng AUDIO asset publicUrl.
+    TestAttemptGroupAsset? audioAsset;
+
+    for (final asset in assets) {
+      if (asset.kind.toUpperCase() == 'AUDIO' &&
+          asset.publicUrl?.trim().isNotEmpty == true) {
+        audioAsset = asset;
+        break;
+      }
+    }
+
+    final groupAudioUrl = group.audioUrl?.trim().isNotEmpty == true
+        ? group.audioUrl
+        : audioAsset?.publicUrl;
+
     final hasContent =
+        groupAudioUrl != null ||
         (group.passageText?.trim().isNotEmpty ?? false) ||
         (group.transcript?.trim().isNotEmpty ?? false) ||
-        group.assets.any((asset) => asset.content?.trim().isNotEmpty ?? false);
+        assets.any((asset) {
+          return asset.kind.toUpperCase() == 'IMAGE' ||
+              (asset.content?.trim().isNotEmpty ?? false);
+        });
 
     return AppCard(
       child: Column(
@@ -504,25 +545,35 @@ class _GroupMaterialCard extends StatelessWidget {
               color: AppColors.slate900,
             ),
           ),
-          if (group.instruction != null) ...[
+
+          if (group.instruction?.trim().isNotEmpty == true) ...[
             const SizedBox(height: 5),
             Text(
               group.instruction!,
               style: const TextStyle(fontSize: 12, color: AppColors.slate500),
             ),
           ],
-          if (group.passageText?.trim().isNotEmpty ?? false) ...[
-            const SizedBox(height: 10),
-            Text(
-              _formatPassage(group.passageText!),
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.55,
-                color: AppColors.slate700,
-              ),
+
+          if (groupAudioUrl != null) ...[
+            const SizedBox(height: 12),
+            _ReviewAudioSection(
+              title: 'Audio của nhóm câu hỏi',
+              sourceUrl: groupAudioUrl,
             ),
           ],
-          if (group.transcript?.trim().isNotEmpty ?? false) ...[
+
+          if (group.passageText?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 10),
+            ReadingPassageWidget(
+              data: group.part == 6
+                  ? ReadingPassageWidget.formatPart6Passage(group.passageText!)
+                  : group.passageText!,
+              highlightedSnippets: highlightedSnippets,
+              showHighlightControl: false,
+            ),
+          ],
+
+          if (group.transcript?.trim().isNotEmpty == true) ...[
             const SizedBox(height: 10),
             const Text(
               'Transcript',
@@ -533,7 +584,7 @@ class _GroupMaterialCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
+            SelectableText(
               group.transcript!,
               style: const TextStyle(
                 fontSize: 13,
@@ -542,23 +593,35 @@ class _GroupMaterialCard extends StatelessWidget {
               ),
             ),
           ],
-          for (final asset in group.assets)
-            if (asset.content?.trim().isNotEmpty ?? false) ...[
+
+          for (final asset in assets)
+            if (asset.kind.toUpperCase() == 'IMAGE') ...[
               const SizedBox(height: 10),
-              Text(
-                asset.content!,
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 1.5,
-                  color: AppColors.slate700,
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: ExamImageWidget(
+                  sourceUrl: asset.publicUrl,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Hình ảnh tài liệu nhóm câu hỏi',
+                  errorMessage: 'Không thể tải hình minh họa.',
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
+            ] else if (asset.kind.toUpperCase() != 'AUDIO' &&
+                asset.content?.trim().isNotEmpty == true) ...[
+              const SizedBox(height: 10),
+              ReadingPassageWidget(
+                data: asset.content!,
+                showHighlightControl: false,
+              ),
             ],
+
           if (!hasContent) ...[
             const SizedBox(height: 8),
-            Text(
-              group.audioUrl == null ? 'Nhóm này chưa có nội dung media.' : 'Nhóm có audio đính kèm nhưng trình phát media hiện chưa khả dụng.',
-              style: const TextStyle(
+            const Text(
+              'Nhóm này chưa có nội dung media.',
+              style: TextStyle(
                 fontSize: 12,
                 color: AppColors.slate500,
                 height: 1.4,
@@ -567,6 +630,51 @@ class _GroupMaterialCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _ReviewAudioSection extends StatelessWidget {
+  const _ReviewAudioSection({required this.title, required this.sourceUrl});
+
+  final String title;
+  final String sourceUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.purpleChipBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.headphones,
+                color: AppColors.purpleChipFg,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.slate900,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        AudioPlayerWidget(sourceUrl: sourceUrl),
+      ],
     );
   }
 }

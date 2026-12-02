@@ -849,6 +849,30 @@ async function main() {
         importer.log({ sourceId: r.sourceId, action: 'add', dependency: r.topicSourceId });
         continue;
       }
+      // A new Full Test needs IDs for all 200 questions. During plan,
+      // new question/group resources do not yet have backend IDs.
+      // Defer the Test payload only; apply creates and reads back its dependencies first.
+      if (o.mode === 'plan' && r.kind === 'test') {
+        const missingQuestionSourceIds = r.questionSourceIds.filter(
+          (sourceId) => !importer.state.records[sourceId]?.id,
+        );
+        if (missingQuestionSourceIds.length > 0) {
+          const existingTest = await importer.discover(r);
+          if (existingTest) {
+            throw Error(String(r.sourceId) + ': an existing Test was found while question mappings are incomplete; manual reconciliation required');
+          }
+          summary.add++;
+          importer.log({
+            sourceId: r.sourceId,
+            kind: 'test',
+            action: 'add',
+            mode: 'plan',
+            deferredUntilApply: true,
+            unresolvedQuestionCount: missingQuestionSourceIds.length,
+          });
+          continue;
+        }
+      }
       summary[await importer.record(r, o.mode === 'apply')]++;
     }
     report.summary = summary;

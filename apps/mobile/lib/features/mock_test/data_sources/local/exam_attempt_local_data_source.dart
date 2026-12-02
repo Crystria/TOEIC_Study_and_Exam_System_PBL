@@ -17,6 +17,9 @@ class LocalExamAnswer {
 /// never the correct option or explanations. Successfully synchronized entries
 /// are removed; remaining entries are merged when resuming an active Attempt.
 class ExamAttemptLocalDataSource {
+  static const String _readingHighlightPrefix =
+      'toeic.exam.reading_highlights.v1.user.';
+  static const String _reviewFlagPrefix = 'toeic.exam.review_flags.v1.user.';
   static const String _prefix = 'toeic.exam.local_drafts.v1.user.';
   static const String _attemptPrefix = 'toeic.exam.attempts.v1.user.';
   Future<void> _queue = Future<void>.value();
@@ -91,6 +94,185 @@ class ExamAttemptLocalDataSource {
       );
     }
     return Map.unmodifiable(result);
+  }
+
+  Future<Set<String>> loadReviewFlags({
+    required String userId,
+    required String attemptId,
+  }) async {
+    _validate(userId, attemptId, '_');
+
+    await _queue;
+
+    final preferences = await SharedPreferences.getInstance();
+    final raw = preferences.getString(_reviewFlagKey(userId, attemptId));
+
+    if (raw == null || raw.isEmpty) {
+      return const {};
+    }
+
+    final decoded = jsonDecode(raw);
+
+    if (decoded is! List) {
+      throw const FormatException('Exam review flags không hợp lệ.');
+    }
+
+    final result = <String>{};
+
+    for (final value in decoded) {
+      if (value is! String) continue;
+
+      final questionId = value.trim();
+
+      if (questionId.isNotEmpty) {
+        result.add(questionId);
+      }
+    }
+
+    return Set.unmodifiable(result);
+  }
+
+  Future<void> saveReviewFlags({
+    required String userId,
+    required String attemptId,
+    required Set<String> questionIds,
+  }) {
+    _validate(userId, attemptId, '_');
+
+    final normalized = questionIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+
+    return _serialize(() async {
+      final preferences = await SharedPreferences.getInstance();
+      final key = _reviewFlagKey(userId, attemptId);
+
+      if (normalized.isEmpty) {
+        if (preferences.containsKey(key) && !await preferences.remove(key)) {
+          throw StateError('Không thể xóa trạng thái Review Flag.');
+        }
+
+        return;
+      }
+
+      final saved = await preferences.setString(
+        key,
+        jsonEncode(normalized.toList()..sort()),
+      );
+
+      if (!saved) {
+        throw StateError('Không thể lưu trạng thái Review Flag.');
+      }
+    });
+  }
+
+  String _reviewFlagKey(String userId, String attemptId) {
+    return '$_reviewFlagPrefix'
+        '${Uri.encodeComponent(userId.trim())}.'
+        '${Uri.encodeComponent(attemptId.trim())}';
+  }
+
+  Future<Map<String, List<String>>> loadReadingHighlights({
+    required String userId,
+    required String attemptId,
+  }) async {
+    _validate(userId, attemptId, '_');
+
+    await _queue;
+
+    final preferences = await SharedPreferences.getInstance();
+    final raw = preferences.getString(_readingHighlightsKey(userId, attemptId));
+
+    if (raw == null || raw.isEmpty) {
+      return const {};
+    }
+
+    final decoded = jsonDecode(raw);
+
+    if (decoded is! Map) {
+      throw const FormatException('Exam reading highlights không hợp lệ.');
+    }
+
+    final result = <String, List<String>>{};
+
+    for (final entry in decoded.entries) {
+      if (entry.key is! String || entry.value is! List) {
+        continue;
+      }
+
+      final snippets = <String>{};
+
+      for (final value in entry.value as List) {
+        if (value is! String) continue;
+
+        final snippet = value.trim();
+
+        if (snippet.isNotEmpty && snippet.length <= 2000) {
+          snippets.add(snippet);
+        }
+      }
+
+      if (snippets.isNotEmpty) {
+        result[entry.key as String] = List.unmodifiable(snippets);
+      }
+    }
+
+    return Map.unmodifiable(result);
+  }
+
+  Future<void> saveReadingHighlights({
+    required String userId,
+    required String attemptId,
+    required Map<String, List<String>> highlights,
+  }) {
+    _validate(userId, attemptId, '_');
+
+    return _serialize(() async {
+      final preferences = await SharedPreferences.getInstance();
+      final key = _readingHighlightsKey(userId, attemptId);
+
+      final normalized = <String, List<String>>{};
+
+      for (final entry in highlights.entries) {
+        final groupId = entry.key.trim();
+
+        if (groupId.isEmpty) continue;
+
+        final snippets = <String>{};
+
+        for (final value in entry.value) {
+          final snippet = value.trim();
+
+          if (snippet.isNotEmpty && snippet.length <= 2000) {
+            snippets.add(snippet);
+          }
+        }
+
+        if (snippets.isNotEmpty) {
+          normalized[groupId] = List.unmodifiable(snippets);
+        }
+      }
+
+      if (normalized.isEmpty) {
+        if (preferences.containsKey(key) && !await preferences.remove(key)) {
+          throw StateError('Không thể xóa Reading Highlight đã lưu.');
+        }
+        return;
+      }
+
+      final saved = await preferences.setString(key, jsonEncode(normalized));
+
+      if (!saved) {
+        throw StateError('Không thể lưu Reading Highlight trên thiết bị.');
+      }
+    });
+  }
+
+  String _readingHighlightsKey(String userId, String attemptId) {
+    return '$_readingHighlightPrefix'
+        '${Uri.encodeComponent(userId.trim())}.'
+        '${Uri.encodeComponent(attemptId.trim())}';
   }
 
   Future<void> clearAttempt({

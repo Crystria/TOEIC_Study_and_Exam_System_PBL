@@ -25,6 +25,11 @@ class MockTestTakingProvider extends ChangeNotifier {
   List<TestAttemptQuestion> questions = const [];
   List<TestAttemptGroup> groups = const [];
   final Map<String, String> answers = {};
+  final Set<String> _flaggedQuestionIds = <String>{};
+  Set<String> get flaggedQuestionIds => Set.unmodifiable(_flaggedQuestionIds);
+  String? reviewFlagError;
+  Map<String, List<String>> readingHighlights = {};
+  bool highlightEnabled = true;
   int currentIndex = 0;
   int remainingSeconds = 0;
   String? errorMessage;
@@ -61,6 +66,90 @@ class MockTestTakingProvider extends ChangeNotifier {
     return questionId == null ? null : answers[questionId];
   }
 
+  List<String> readingHighlightsForGroup(String groupId) {
+    return readingHighlights[groupId] ?? const [];
+  }
+
+  void setHighlightEnabled(bool value) {
+    if (highlightEnabled == value) return;
+
+    highlightEnabled = value;
+    notifyListeners();
+  }
+
+  Future<void> addReadingHighlight(String groupId, String selectedText) async {
+    if (status != TakingStatus.loaded || session == null) return;
+
+    if (!groups.any((group) => group.groupId == groupId && group.part >= 6)) {
+      return;
+    }
+
+    final snippet = selectedText.trim();
+
+    if (snippet.isEmpty || snippet.length > 2000) return;
+
+    final existing = readingHighlights[groupId] ?? const <String>[];
+
+    if (existing.contains(snippet)) return;
+
+    readingHighlights[groupId] = List.unmodifiable([...existing, snippet]);
+
+    notifyListeners();
+    await _persistReadingHighlights();
+  }
+
+  Future<void> removeReadingHighlight(
+    String groupId,
+    String selectedText,
+  ) async {
+    if (status != TakingStatus.loaded || session == null) return;
+
+    final existing = readingHighlights[groupId];
+
+    if (existing == null) return;
+
+    final next = existing
+        .where((snippet) => snippet != selectedText)
+        .toList(growable: false);
+
+    if (next.length == existing.length) return;
+
+    if (next.isEmpty) {
+      readingHighlights.remove(groupId);
+    } else {
+      readingHighlights[groupId] = List.unmodifiable(next);
+    }
+
+    notifyListeners();
+    await _persistReadingHighlights();
+  }
+
+  Future<void> _persistReadingHighlights() async {
+    final attemptId = session?.attemptId;
+
+    if (attemptId == null) return;
+
+    final snapshot = <String, List<String>>{
+      for (final entry in readingHighlights.entries)
+        entry.key: List<String>.from(entry.value),
+    };
+
+    try {
+      await _repository.saveReadingHighlights(
+        attemptId: attemptId,
+        highlights: snapshot,
+      );
+    } catch (error) {
+      if (_disposed || session?.attemptId != attemptId) return;
+
+      errorMessage =
+          'Không thể lưu Highlight trên thiết bị. '
+          'Nội dung đã đánh dấu hiện chỉ được giữ trong phiên này.';
+
+      notifyListeners();
+    }
+  }
+
   List<int> get availableParts => session?.parts ?? const [];
 
   void resetForUserScopeChange() {
@@ -75,6 +164,10 @@ class MockTestTakingProvider extends ChangeNotifier {
     answers.clear();
     currentIndex = 0;
     remainingSeconds = 0;
+    readingHighlights.clear();
+    highlightEnabled = true;
+    _flaggedQuestionIds.clear();
+    reviewFlagError = null;
     errorMessage = null;
     submission = null;
     _autoSubmitStarted = false;
@@ -96,17 +189,49 @@ class MockTestTakingProvider extends ChangeNotifier {
     answers.clear();
     currentIndex = 0;
     remainingSeconds = 0;
+    readingHighlights.clear();
+    _flaggedQuestionIds.clear();
+    reviewFlagError = null;
+    highlightEnabled = true;
     submission = null;
     _autoSubmitStarted = false;
     notifyListeners();
 
     try {
       final loadedSession = await _repository.getAttemptSession(attemptId);
+      Set<String> restoredFlags = <String>{};
+      String? restoreError;
+
+      try {
+        restoredFlags = await _repository.loadReviewFlags(attemptId);
+      } catch (_) {
+        restoreError =
+            'Không thể khôi phục trạng thái đánh dấu xem lại đã lưu.';
+      }
+      Map<String, List<String>> restoredHighlights = {};
+      try {
+        restoredHighlights = await _repository.loadReadingHighlights(attemptId);
+      } catch (_) {
+        // Highlight is optional; a storage failure must not block the Attempt.
+      }
       if (requestId != _loadRequestId) return;
+      readingHighlights
+        ..clear()
+        ..addAll(restoredHighlights);
       session = loadedSession;
       questions = loadedSession.questions;
       groups = loadedSession.groups;
       answers.addAll(loadedSession.answers);
+      // Only restore flags belonging to questions in this exact Attempt.
+      final validQuestionIds = questions
+          .map((question) => question.questionId)
+          .toSet();
+
+      _flaggedQuestionIds
+        ..clear()
+        ..addAll(restoredFlags.where(validQuestionIds.contains));
+
+      reviewFlagError = restoreError;
       currentIndex = preserveCurrentIndex && questions.isNotEmpty
           ? previousIndex.clamp(0, questions.length - 1).toInt()
           : 0;
@@ -250,6 +375,74 @@ class MockTestTakingProvider extends ChangeNotifier {
 
   bool isAnswered(String questionId) => answers.containsKey(questionId);
 
+  bool isMarkedForReview(String questionId) {
+    return _flaggedQuestionIds.contains(questionId);
+  }
+
+  int get reviewFlagCount => _flaggedQuestionIds.length;
+
+  List<int> get allQuestionIndexes =>
+      List<int>.generate(questions.length, (index) => index);
+
+  List<int> get unansweredQuestionIndexes {
+    return List<int>.unmodifiable([
+      for (var index = 0; index < questions.length; index++)
+        if (!isAnswered(questions[index].questionId)) index,
+    ]);
+  }
+
+  List<int> get reviewQuestionIndexes {
+    return List<int>.unmodifiable([
+      for (var index = 0; index < questions.length; index++)
+        if (isMarkedForReview(questions[index].questionId)) index,
+    ]);
+  }
+
+  Future<void> toggleReviewFlag(String questionId) async {
+    final currentSession = session;
+
+    if (status != TakingStatus.loaded || currentSession == null) {
+      return;
+    }
+
+    // Prevent a question from another Attempt being added to this flag set.
+    if (!questions.any((question) => question.questionId == questionId)) {
+      return;
+    }
+
+    if (!_flaggedQuestionIds.add(questionId)) {
+      _flaggedQuestionIds.remove(questionId);
+    }
+
+    reviewFlagError = null;
+    notifyListeners();
+
+    final requestId = _loadRequestId;
+    final attemptId = currentSession.attemptId;
+    final snapshot = Set<String>.unmodifiable(_flaggedQuestionIds);
+
+    try {
+      await _repository.saveReviewFlags(
+        attemptId: attemptId,
+        questionIds: snapshot,
+      );
+
+      if (_disposed || requestId != _loadRequestId) return;
+
+      reviewFlagError = null;
+      notifyListeners();
+    } catch (_) {
+      if (_disposed || requestId != _loadRequestId) return;
+
+      // Keep the in-memory selection. A later toggle can retry persistence.
+      reviewFlagError =
+          'Không thể lưu trạng thái xem lại trên thiết bị. '
+          'Hãy thử đánh dấu lại trước khi thoát bài thi.';
+
+      notifyListeners();
+    }
+  }
+
   Future<MockTestSubmission?> submitAttempt({bool expired = false}) async {
     final attemptId = session?.attemptId;
     if (attemptId == null || status == TakingStatus.submitting) return null;
@@ -263,11 +456,12 @@ class MockTestTakingProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      submission = await _repository.submitAttempt(
+      final result = await _repository.submitAttempt(
         attemptId,
         expired: expired,
         answers: Map<String, String>.unmodifiable(answers),
       );
+      submission = result.copyWithReadingHighlights(readingHighlights);
       if (_disposed || requestId != _loadRequestId) return null;
       status = TakingStatus.submitted;
       notifyListeners();
