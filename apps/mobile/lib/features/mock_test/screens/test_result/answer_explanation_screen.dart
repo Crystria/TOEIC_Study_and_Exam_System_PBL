@@ -503,13 +503,6 @@ class _GroupMaterialCard extends StatelessWidget {
   final TestAttemptGroup group;
   final List<String> highlightedSnippets;
 
-  String _formatPassage(String value) {
-    return value.replaceAllMapped(
-      RegExp(r'\[\[(\d+)\]\]'),
-      (match) => '(${match.group(1)}) __________',
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final assets = [...group.assets]
