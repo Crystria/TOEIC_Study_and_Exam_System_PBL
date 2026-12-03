@@ -279,40 +279,30 @@ test('HTTPS sessions add Secure cookies', async () => {
   );
   assert.match(r.headers.get('set-cookie')!, /Secure/);
 });
-test('registration acknowledges activation without parsing tokens or starting a session', async () => {
+test('registration works independently of test writes and does not start a session', async () => {
   let calls = 0;
-  const r = await bridge(
-    'auth/register',
-    'POST',
-    { email: user.email },
-    cfg(
-      async () => {
-        calls++;
-        return json({ user, activationRequired: true });
-      },
-      { writesEnabled: true },
-    ),
+  const config = cfg(
+    async () => {
+      calls++;
+      return json({ user, activationRequired: true });
+    },
+    { registrationEnabled: true, writesEnabled: false },
   );
+  const r = await bridge('auth/register', 'POST', { email: user.email }, config);
   assert.equal(r.status, 201);
   assert.deepEqual(await r.json(), { activationRequired: true });
-  assert.equal(calls, 1);
   assert.equal(r.headers.get('set-cookie'), null);
+  assert.equal((await bridge('users/me', 'PATCH', {}, config)).status, 503);
+  assert.equal(calls, 1);
 });
-test('registration and verification remain disabled without the write flag', async () => {
-  for (const p of ['auth/register', 'auth/verify-email', 'auth/resend-verification'])
-    assert.equal(
-      (
-        await bridge(
-          p,
-          'POST',
-          {},
-          cfg(async () => {
-            throw Error('no call');
-          }),
-        )
-      ).status,
-      503,
-    );
+test('registration and verification respect a disabled registration setting', async () => {
+  for (const settings of [{}, { registrationEnabled: false, writesEnabled: true }]) {
+    const config = cfg(async () => {
+      throw Error('no call');
+    }, settings);
+    for (const path of ['auth/register', 'auth/verify-email', 'auth/resend-verification'])
+      assert.equal((await bridge(path, 'POST', {}, config)).status, 503);
+  }
 });
 test('verification and resend work without auth/session lookup', async () => {
   for (const p of ['verify-email', 'resend-verification']) {
@@ -326,7 +316,7 @@ test('verification and resend work without auth/session lookup', async () => {
           assert.equal(new Headers(init?.headers).has('Authorization'), false);
           return json({ message: 'ack' });
         },
-        { writesEnabled: true },
+        { registrationEnabled: true, writesEnabled: false },
       ),
     );
     assert.equal(r.status, 200);

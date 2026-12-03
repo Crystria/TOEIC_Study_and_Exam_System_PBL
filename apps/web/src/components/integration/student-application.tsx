@@ -36,16 +36,18 @@ type ProfileChanges = Partial<Pick<User, 'fullName' | 'phoneNumber' | 'avatarUrl
 export function ApiStudentApplication({
   children,
   writes = false,
+  registrationEnabled,
   examWrites = false,
 }: {
   children: ReactNode;
   writes?: boolean;
+  registrationEnabled: boolean;
   examWrites?: boolean;
 }) {
   const path = usePathname();
   if (['/', '/login', '/register', '/forgot-password', '/reset-password'].includes(path))
     return <>{children}</>;
-  if (path === '/verify-email') return <EmailActivation writes={writes} />;
+  if (path === '/verify-email') return <EmailActivation enabled={registrationEnabled} />;
   return (
     <SessionGate key={path}>
       {(user) => (

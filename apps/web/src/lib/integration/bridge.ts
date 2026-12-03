@@ -16,6 +16,7 @@ export interface BridgeConfig {
   gatewayUrl?: string;
   metadataVerified?: boolean;
   writesEnabled?: boolean;
+  registrationEnabled?: boolean;
   contentWritesEnabled?: boolean;
   examWritesEnabled?: boolean;
   fetcher?: typeof fetch;
@@ -186,6 +187,7 @@ export async function handleBridge(
   )
     return respond({ code: 'PATH_REJECTED' }, 400);
   const path = parts.map(encodeURIComponent).join('/');
+  const registrationEnabled = config.registrationEnabled ?? config.writesEnabled;
   const cookiePrefix = `toeic_${config.app}_`;
   const cookie = (key: string) => {
     const raw = request.headers
@@ -299,7 +301,7 @@ export async function handleBridge(
     if (['auth/login', 'auth/register'].includes(path) && method === 'POST') {
       if (config.app === 'cms' && path === 'auth/register')
         return respond({ code: 'CMS_REGISTRATION_DISABLED' }, 403);
-      if (path === 'auth/register' && !config.writesEnabled)
+      if (path === 'auth/register' && !registrationEnabled)
         return respond({ code: 'ISOLATED_TEST_WRITES_NOT_ENABLED' }, 503);
       const result = await call(path, method, body, '');
       if (path === 'auth/register') {
@@ -321,7 +323,7 @@ export async function handleBridge(
       method === 'POST' &&
       config.app === 'web'
     ) {
-      if (!config.writesEnabled) return respond({ code: 'ISOLATED_TEST_WRITES_NOT_ENABLED' }, 503);
+      if (!registrationEnabled) return respond({ code: 'ISOLATED_TEST_WRITES_NOT_ENABLED' }, 503);
       await call(path, method, body, '');
       return respond({ success: true });
     }
