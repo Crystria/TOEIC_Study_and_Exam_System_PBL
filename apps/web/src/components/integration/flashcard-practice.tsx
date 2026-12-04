@@ -9,6 +9,7 @@ import type { MemoryQuality } from '../../lib/learning/types';
 import { VocabularyFlashcard } from '../learning/vocabulary-flashcard';
 import { Button } from '../ui/button';
 import { Progress } from '../ui/feedback';
+import { FlashcardFavorite } from './flashcard-favorite';
 import { ResourceState, useResource } from './shared';
 
 type DueCard = Awaited<ReturnType<typeof learningApi.due>>['items'][number];
@@ -131,6 +132,11 @@ function PracticeRound({ cards, reload }: { cards: DueCard[]; reload: () => void
                 {card.word.example && <p lang="en">{card.word.example}</p>}
               </>
             }
+          />
+          <FlashcardFavorite
+            topicId={card.word.topicId}
+            wordId={card.vocabularyId}
+            name={card.word.word}
           />
           <div className="flashcard-rating">
             <h3>Bạn nhớ từ này đến mức nào?</h3>

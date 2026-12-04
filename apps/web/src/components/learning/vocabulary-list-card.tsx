@@ -11,6 +11,7 @@ export function VocabularyListCard({
   reviewed,
   actionLabel = 'Học tiếp',
   cornerActions,
+  summary,
 }: {
   title: string;
   wordCount: number;
@@ -19,15 +20,18 @@ export function VocabularyListCard({
   reviewed?: number;
   actionLabel?: string;
   cornerActions?: ReactNode;
+  summary?: ReactNode;
 }) {
   return (
     <article className="vocabulary-list-card">
       <div className="vocabulary-list-content">
         <h3>{title}</h3>
-        <p className="vocabulary-list-count">
-          <Icon name="layers" width="16" height="16" />
-          {wordCount} từ
-        </p>
+        {summary ?? (
+          <p className="vocabulary-list-count">
+            <Icon name="layers" width="16" height="16" />
+            {wordCount} từ
+          </p>
+        )}
         <footer className="vocabulary-list-footer">
           {reviewDue !== undefined && (
             <p>

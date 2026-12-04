@@ -8,6 +8,7 @@ import {
   vocabularyWorkbookImportPath,
 } from './cms-access';
 import { isPersonalLearningMutation, isPersonalLearningRoute } from './personal-learning-access';
+import { isStudentVocabularyRoute } from './student-vocabulary-access';
 
 export interface BridgeConfig {
   app: 'web' | 'cms';
@@ -52,6 +53,7 @@ function permitted(app: BridgeConfig['app'], path: string, method: string): bool
     return app === 'cms' && method === 'POST';
   if (isTopicVocabularyDeletion(path, method)) return app === 'cms';
   if (app === 'web' && isPersonalLearningRoute(path, method)) return true;
+  if (app === 'web' && isStudentVocabularyRoute(path, method)) return true;
   if (app === 'web' && (isFlashcardReview(path, method) || isFlashcardSession(path, method)))
     return true;
   if (method === 'GET') {
@@ -382,6 +384,7 @@ export async function handleBridge(
         ? (config.contentWritesEnabled ?? config.writesEnabled)
         : config.app === 'web' &&
             (isPersonalLearningMutation(path, method) ||
+              isStudentVocabularyRoute(path, method) ||
               isFlashcardReview(path, method) ||
               isFlashcardSession(path, method))
           ? true

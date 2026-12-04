@@ -1,5 +1,4 @@
 'use client';
-/* eslint-disable @next/next/no-img-element -- Media URLs are validated complete backend URLs. */
 import Link from 'next/link';
 import { AccountAnalytics } from './account-analytics';
 import { PasswordForm } from './password-forms';
@@ -9,18 +8,11 @@ import { learningApi, examApi, analyticsApi, profileApi } from '../../lib/integr
 import { failureMessage, validationFields } from '../../lib/integration/client';
 import { matchingId, type User } from '../../lib/integration/contracts';
 import { StudentShell } from '../layout/student-shell';
-import { FlashcardPracticeSettings } from '../learning/flashcard-practice-settings';
 import { LessonMarkdown } from '../learning/lesson-markdown';
-import { useFlashcardPracticeLimit } from '../learning/use-flashcard-practice-limit';
-import { VocabularyEntryCard } from '../learning/vocabulary-entry-card';
-import { VocabularyListCard } from '../learning/vocabulary-list-card';
 import { ServerExamDetail, ServerHistory, ServerAttemptScreen } from './exam-flow';
 import { ExamLibraryCard } from '../exams/exam-library-card';
-import {
-  flashcardTopicHref,
-  VocabularySession,
-  VocabularySessionStart,
-} from './vocabulary-session';
+import { flashcardTopicHref, VocabularySession } from './vocabulary-session';
+import { SharedVocabulary } from './shared-vocabulary';
 import { MediaUpload } from './media-upload';
 import { AccountAvatar } from '../profile/account-avatar';
 import { ProfileUpdateStatus } from '../profile/profile-update-status';
@@ -30,6 +22,7 @@ import { SearchForm } from './search-form';
 import { LearningLibraryNav, PersonalLearningLibrary } from './personal-learning';
 import { LearningLibraryCard } from './learning-library-card';
 import { ServerPagination } from './server-pagination';
+import { RecentVocabularyLists } from './vocabulary-saved';
 
 type ProfileChanges = Partial<Pick<User, 'fullName' | 'phoneNumber' | 'avatarUrl'>>;
 
@@ -75,6 +68,17 @@ function AuthenticatedStudent({
     search = useSearchParams();
   const viewParams = new URLSearchParams(search.toString());
   viewParams.delete('page');
+  if (
+    /^\/study\/vocabulary(?:\/[^/]+)?$/.test(path) &&
+    !search.has('session') &&
+    !search.has('flashcardSession') &&
+    search.get('library') !== 'personal'
+  ) {
+    viewParams.delete('keyword');
+    viewParams.delete('status');
+    viewParams.delete('size');
+    viewParams.delete('unavailable');
+  }
   const practiceEntry = /^\/exam\/[^/]+$/.test(path) && search.get('entry') === 'practice';
   const hideReadOnlyNotice = [
     '/analytics',
@@ -136,6 +140,9 @@ function StudentDomain({
   if (path.startsWith('/study/vocabulary')) {
     const personal = search.get('library') === 'personal';
     const topicId = personal ? search.get('topic') : parts[2];
+    if (parts[3] === 'words' && parts[2] && parts[4]) {
+      return <SharedVocabulary topicId={parts[2]} wordId={parts[4]} ownerId={user.id} />;
+    }
     const flashcardSession = search.get('flashcardSession');
     const legacySession = search.get('session');
     const session = flashcardSession || legacySession;
@@ -149,7 +156,7 @@ function StudentDomain({
         />
       );
     if (personal) return <PersonalLearningLibrary kind="vocabulary" ownerId={user.id} />;
-    return <Vocabulary key={parts[2] ?? 'topics'} topicId={parts[2]} ownerId={user.id} />;
+    return <SharedVocabulary topicId={parts[2]} ownerId={user.id} />;
   }
   if (path.startsWith('/study/grammar')) {
     if (search.get('library') === 'personal')
@@ -247,6 +254,7 @@ function ApiDashboard() {
     <>
       <h1>Mỗi ngày, tiến thêm một bước</h1>
       <p>Tiến độ của tài khoản từ server. Tải lại sau hoạt động học để nhận số liệu mới nhất.</p>
+      <RecentVocabularyLists />
       <ProgressCards />
       <ResourceState {...state} retry={state.reload} />
       {state.data && (
@@ -262,111 +270,6 @@ function ApiDashboard() {
         <Link href="/analytics">trang Thống kê</Link>.
       </Blocked>
     </>
-  );
-}
-function Vocabulary({ topicId, ownerId }: { topicId?: string; ownerId: string }) {
-  const { params, update } = usePageQuery(),
-    review = params.get('review') === 'today';
-  const [limit, setLimit] = useFlashcardPracticeLimit(ownerId);
-  const topics = useResource('topics:' + params, (signal) =>
-    !topicId ? learningApi.topics(signal, params) : Promise.resolve(null),
-  );
-  const topic = useResource('topic:' + topicId, (signal) =>
-    topicId ? learningApi.topic(topicId, signal) : Promise.resolve(null),
-  );
-  const words = useResource('words:' + topicId + params, (signal) =>
-    topicId && !review
-      ? learningApi.words(new URLSearchParams({ ...Object.fromEntries(params), topicId }), signal)
-      : Promise.resolve(null),
-  );
-  return (
-    <>
-      <h1>{topic.data?.name ?? 'Từ vựng & Flashcard'}</h1>
-      <LearningLibraryNav kind="vocabulary" />
-      <nav className="vocabulary-nav" aria-label="Điều hướng từ vựng">
-        <Link href="/study/vocabulary" aria-current={!topicId && !review ? 'page' : undefined}>
-          Danh sách từ vựng
-        </Link>
-        <span aria-hidden="true">·</span>
-        <Link href="/study/vocabulary?review=today" aria-current={review ? 'page' : undefined}>
-          Luyện tập bằng flashcard
-        </Link>
-      </nav>
-      <FlashcardPracticeSettings limit={limit} onSave={setLimit} />
-      {!topicId && (
-        <>
-          {review && <h2>Chọn danh sách để luyện tập</h2>}
-          <SearchForm
-            value={params.get('keyword') ?? ''}
-            onSearch={(keyword) => update({ keyword, page: '1' })}
-          />
-          <ResourceState
-            {...topics}
-            retry={topics.reload}
-            empty={topics.data?.items.length === 0}
-          />
-          <div className="vocabulary-list-grid">
-            {topics.data?.items.map((t) => (
-              <VocabularyListCard
-                key={t.id}
-                title={t.name}
-                wordCount={t.wordCount}
-                href={`/study/vocabulary/${encodeURIComponent(t.id)}${review ? '?review=today' : ''}`}
-                actionLabel={review ? 'Luyện tập' : undefined}
-              />
-            ))}
-          </div>
-          {topics.data && <ServerPagination result={topics.data} />}
-        </>
-      )}
-      {topicId && (
-        <VocabularySessionStart
-          topicId={topicId}
-          scope="SHARED"
-          limit={limit}
-          initialMode={review ? 'REVIEW' : 'NEW'}
-        />
-      )}
-      {topicId && !review && (
-        <>
-          <h2>Danh sách từ vựng</h2>
-          <SearchForm
-            value={params.get('keyword') ?? ''}
-            onSearch={(keyword) => update({ keyword, page: '1' })}
-          />
-          <ResourceState {...words} retry={words.reload} empty={words.data?.items.length === 0} />
-          <div className="vocabulary-entry-list">
-            {words.data?.items.map((word) => (
-              <VocabularyEntryCard
-                key={word.id}
-                entry={word}
-                image={word.imageUrl && <ServerImage source={word.imageUrl} label={word.word} />}
-              />
-            ))}
-          </div>
-          {words.data && <ServerPagination result={words.data} />}
-        </>
-      )}
-    </>
-  );
-}
-function ServerImage({ source, label }: { source: string; label: string }) {
-  const [failed, setFailed] = useState(false),
-    [revision, setRevision] = useState(0);
-  return failed ? (
-    <div role="status">
-      <p>Chưa tải được hình ảnh từ URL server cấp.</p>
-      <button
-        onClick={() => {
-          setFailed(false);
-          setRevision((n) => n + 1);
-        }}
-      >
-        Tải lại hình ảnh
-      </button>
-    </div>
-  ) : (
-    <img key={revision} src={source} alt={label} loading="lazy" onError={() => setFailed(true)} />
   );
 }
 function GrammarLibrary() {
