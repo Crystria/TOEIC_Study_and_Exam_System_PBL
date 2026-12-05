@@ -1,0 +1,18 @@
+{
+  "datasetId": "ets-2023-test-01",
+  "version": "1.0.0-source-review-20261110",
+  "mode": "validate",
+  "batch": "all",
+  "scope": "exam",
+  "valid": true,
+  "counts": {
+    "topic": 0,
+    "word": 0,
+    "lesson": 0,
+    "question": 200,
+    "group": 42,
+    "test": 1
+  },
+  "errors": [],
+  "outcome": "validated"
+}

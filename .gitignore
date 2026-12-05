@@ -170,6 +170,11 @@ private/
 
 artifacts/p6/
 
+# Playwright
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
 # Machine-specific API import checkpoints; keep these locally when resuming.
 data/toeic/**/import-state.local.json
 data/toeic/**/import-state.local.json.lock
