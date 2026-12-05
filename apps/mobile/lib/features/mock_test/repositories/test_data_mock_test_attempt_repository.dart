@@ -70,6 +70,29 @@ class TestDataMockTestAttemptRepository implements MockTestAttemptRepository {
       _engine.getAttemptSession(attemptId);
 
   @override
+  Future<Map<String, List<String>>> loadReadingHighlights(String attemptId) =>
+      _engine.loadReadingHighlights(attemptId);
+
+  @override
+  Future<void> saveReadingHighlights({
+    required String attemptId,
+    required Map<String, List<String>> highlights,
+  }) => _engine.saveReadingHighlights(
+    attemptId: attemptId,
+    highlights: highlights,
+  );
+
+  @override
+  Future<Set<String>> loadReviewFlags(String attemptId) =>
+      _engine.loadReviewFlags(attemptId);
+
+  @override
+  Future<void> saveReviewFlags({
+    required String attemptId,
+    required Set<String> questionIds,
+  }) => _engine.saveReviewFlags(attemptId: attemptId, questionIds: questionIds);
+
+  @override
   Future<void> saveAnswer({
     required String attemptId,
     required String questionId,

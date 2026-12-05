@@ -140,6 +140,8 @@ class LearningVocabularyDto {
     required this.example,
     required this.audioUrl,
     required this.imageUrl,
+    this.partOfSpeech = '',
+    this.englishDefinition = '',
   });
 
   final String vocabularyId;
@@ -151,8 +153,13 @@ class LearningVocabularyDto {
   final String audioUrl;
   final String imageUrl;
 
+  // Thông tin bổ sung từ Learning API.
+  final String partOfSpeech;
+  final String englishDefinition;
+
   factory LearningVocabularyDto.fromObject(Object? value) {
     final json = learningJsonMap(value, context: 'Learning vocabulary');
+
     return LearningVocabularyDto(
       vocabularyId: learningRequiredString(json, 'vocabularyId'),
       topicId: learningRequiredString(json, 'topicId'),
@@ -162,6 +169,8 @@ class LearningVocabularyDto {
       example: learningOptionalString(json, 'example'),
       audioUrl: learningOptionalString(json, 'audioUrl'),
       imageUrl: learningOptionalString(json, 'imageUrl'),
+      partOfSpeech: learningOptionalString(json, 'partOfSpeech'),
+      englishDefinition: learningOptionalString(json, 'englishDefinition'),
     );
   }
 
@@ -176,6 +185,8 @@ class LearningVocabularyDto {
         example: example,
         audioUrl: audioUrl,
         imageUrl: imageUrl,
+        partOfSpeech: partOfSpeech,
+        englishDefinition: englishDefinition,
       );
 }
 

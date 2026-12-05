@@ -37,13 +37,16 @@ export function parseQuizResult(value: unknown) {
 }
 export function parseVocabularySession(value: unknown) {
   const r = record(value),
-    status = text(r.status);
+    status = text(r.status),
+    scope = r.scope ?? 'SHARED';
   if (!['IN_PROGRESS', 'COMPLETED', 'CANCELED', 'EXPIRED'].includes(status))
     throw new ContractError('session.status');
+  if (scope !== 'SHARED' && scope !== 'PERSONAL') throw new ContractError('session.scope');
   return {
     id: id(r.sessionId),
     topicId: id(r.topicId),
     status,
+    scope,
     words: list(r.vocabularies, parseWord),
     quiz: list(r.quiz, (value) => {
       const q = record(value);

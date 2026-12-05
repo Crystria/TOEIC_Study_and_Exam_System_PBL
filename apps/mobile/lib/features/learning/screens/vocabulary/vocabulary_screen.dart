@@ -366,18 +366,39 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                             color: AppColors.slate500,
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        GestureDetector(
-                          onTap: provider.playAudio,
-                          child: const AppPillBadge(
-                            label: '🔊  Nghe phát âm',
+                        if (item.partOfSpeech.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          AppPillBadge(
+                            label: 'Từ loại · ${item.partOfSpeech}',
                             bg: AppColors.blueChipBg,
                             fg: AppColors.blueChipFg,
                           ),
-                        ),
+                        ],
                         const SizedBox(height: 24),
                         Container(height: 1, color: AppColors.border),
                         const SizedBox(height: 20),
+                        if (item.englishDefinition.isNotEmpty) ...[
+                          const Text(
+                            'ĐỊNH NGHĨA TIẾNG ANH',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.slate400,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            item.englishDefinition,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              height: 1.45,
+                              color: AppColors.slate700,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                        ],
                         const Text(
                           'ĐỊNH NGHĨA',
                           style: TextStyle(
@@ -397,16 +418,29 @@ class _VocabularyScreenState extends State<VocabularyScreen> {
                             color: AppColors.slate900,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          item.example,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontStyle: FontStyle.italic,
-                            color: AppColors.brand,
+                        if (item.example.isNotEmpty) ...[
+                          const SizedBox(height: 18),
+                          const Text(
+                            'VÍ DỤ',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.slate400,
+                              letterSpacing: 0.5,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 8),
+                          Text(
+                            item.example,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.45,
+                              fontStyle: FontStyle.italic,
+                              color: AppColors.brand,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

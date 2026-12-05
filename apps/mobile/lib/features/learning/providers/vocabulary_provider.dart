@@ -18,6 +18,8 @@ class FlashcardItem {
     required this.masteryGrade,
     required this.topicId,
     required this.topicName,
+    this.partOfSpeech = '',
+    this.englishDefinition = '',
   });
 
   final String id;
@@ -30,6 +32,9 @@ class FlashcardItem {
   final String topicId;
   final String topicName;
 
+  final String partOfSpeech;
+  final String englishDefinition;
+
   FlashcardItem withGrade(int grade) => FlashcardItem(
     id: id,
     word: word,
@@ -40,6 +45,8 @@ class FlashcardItem {
     masteryGrade: grade,
     topicId: topicId,
     topicName: topicName,
+    partOfSpeech: partOfSpeech,
+    englishDefinition: englishDefinition,
   );
 }
 
@@ -230,6 +237,8 @@ class VocabularyProvider extends ChangeNotifier {
                   1,
               topicId: item.topicId,
               topicName: currentTopicName ?? item.topicName,
+              partOfSpeech: item.partOfSpeech,
+              englishDefinition: item.englishDefinition,
             ),
           )
           // Topic flow shows all words that have not been studied today.
@@ -286,6 +295,8 @@ class VocabularyProvider extends ChangeNotifier {
                       1,
                   topicId: item.topicId,
                   topicName: item.topicName,
+                  partOfSpeech: item.partOfSpeech,
+                  englishDefinition: item.englishDefinition,
                 ),
               )
               .map((item) => item.withGrade(_effectiveGrade(item)))

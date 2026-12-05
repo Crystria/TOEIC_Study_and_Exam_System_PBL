@@ -1449,4 +1449,87 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
       await conn.close();
     }
   });
+
+  it('keeps learner vocabulary bookmarks and mastery evidence independent of review scheduling', async () => {
+    const { topic: topicId, cards: words } = await createTopic(5);
+    const [viewed, manual, forgotten, uncertain, mastered] = words.map((word) => word.vocabularyId);
+    const base = 'student-vocabulary/';
+    const topicPath = base + 'topics/' + topicId;
+    const wordsPath = topicPath + '/words';
+    const change = (method: 'put' | 'delete', path: string) => {
+      const mutation = api()[method]('/api/v1/learning/' + path);
+      return mutation.auth(tokens.USER, { type: 'bearer' }).expect(204);
+    };
+    const recent = async () => {
+      const response = await get(base + 'recent').expect(200);
+      return response.body.items.find(
+        (item: object) => 'topicId' in item && item.topicId === topicId,
+      );
+    };
+    const grade = (vocabularyId: string, quality: number, baseEntityRevision = '0') =>
+      post('flashcards/' + vocabularyId + '/review', {
+        operationId: randomUUID(),
+        quality,
+        baseEntityRevision,
+      }).expect(200);
+
+    await change('put', topicPath + '/visit');
+    expect(await recent()).toMatchObject({ lastWord: null, resumeUnavailable: false });
+    await change('put', wordsPath + '/' + viewed + '/view');
+    await change('put', base + 'favorites/topics/' + topicId);
+    await change('put', base + 'favorites/words/' + viewed);
+    await change('delete', base + 'recent/' + topicId);
+    expect(await recent()).toBeUndefined();
+    await change('put', topicPath + '/visit');
+    expect(await recent()).toMatchObject({ lastWord: { vocabularyId: viewed } });
+    expect((await get(wordsPath + '/' + viewed).expect(200)).body).toMatchObject({
+      favorite: true,
+      viewed: true,
+      learned: false,
+      quality: null,
+    });
+    expect((await get(wordsPath + '/' + viewed, 'OTHER').expect(200)).body).toMatchObject({
+      favorite: false,
+      viewed: false,
+    });
+
+    await change('put', base + 'words/' + manual + '/learned');
+    await grade(forgotten, 0);
+    await grade(uncertain, 4);
+    await grade(mastered, 5);
+    expect((await get(topicPath).expect(200)).body).toMatchObject({
+      favorite: true,
+      progress: { total: 5, learned: 2, due: 0, mastered: 1 },
+    });
+    expect((await get(wordsPath + '?status=unlearned').expect(200)).body.items).toMatchObject([
+      { vocabularyId: viewed },
+    ]);
+    expect((await get(wordsPath + '?status=uncertain').expect(200)).body.items).toMatchObject([
+      { vocabularyId: uncertain, quality: 4, learned: false },
+    ]);
+    expect((await get(wordsPath + '?status=mastered').expect(200)).body.items).toMatchObject([
+      { vocabularyId: mastered, quality: 5, learned: true },
+    ]);
+    expect((await get(wordsPath + '/' + manual).expect(200)).body).toMatchObject({
+      learned: true,
+      quality: null,
+    });
+
+    await grade(mastered, 1, '1');
+    const secondForgotten = await get(wordsPath + '?status=forgot&page=2&size=1').expect(200);
+    expect(secondForgotten.body).toMatchObject({
+      total: 2,
+      items: [{ vocabularyId: mastered, quality: 1, learned: true }],
+    });
+    expect((await get(topicPath).expect(200)).body.progress).toMatchObject({
+      learned: 2,
+      mastered: 0,
+    });
+    expect((await get(topicPath, 'OTHER').expect(200)).body.progress).toMatchObject({
+      total: 5,
+      learned: 0,
+      due: 0,
+      mastered: 0,
+    });
+  });
 });

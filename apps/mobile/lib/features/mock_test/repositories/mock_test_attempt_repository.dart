@@ -36,4 +36,14 @@ abstract interface class MockTestAttemptRepository {
     bool expired = false,
     Map<String, String>? answers,
   });
+  Future<Map<String, List<String>>> loadReadingHighlights(String attemptId);
+  Future<void> saveReadingHighlights({
+    required String attemptId,
+    required Map<String, List<String>> highlights,
+  });
+  Future<Set<String>> loadReviewFlags(String attemptId);
+  Future<void> saveReviewFlags({
+    required String attemptId,
+    required Set<String> questionIds,
+  });
 }
