@@ -3,6 +3,7 @@ import { ContractError } from './contracts';
 const keys: Record<string, readonly string[]> = {
   words: ['keyword', 'topicId', 'page', 'size'],
   topics: ['keyword', 'page', 'size'],
+  studentWords: ['keyword', 'page', 'size', 'status'],
   lessons: ['keyword', 'category', 'page', 'size'],
   adminLessons: ['keyword', 'category', 'status', 'page', 'size'],
   tests: ['keyword', 'page', 'size'],
@@ -25,6 +26,12 @@ export function query(domain: string, input: URLSearchParams): string {
       output.set(key, String(n));
     } else {
       if (key === 'status' && domain === 'adminLessons' && !['DRAFT', 'PUBLISHED'].includes(value))
+        throw new ContractError('status');
+      if (
+        key === 'status' &&
+        domain === 'studentWords' &&
+        !['unlearned', 'forgot', 'uncertain', 'mastered'].includes(value)
+      )
         throw new ContractError('status');
       if (key === 'mode' && !['FULL', 'PART'].includes(value)) throw new ContractError('mode');
       if (key === 'timeRange' && !['LAST_7_DAYS', 'LAST_30_DAYS', 'ALL_TIME'].includes(value))

@@ -193,6 +193,7 @@ NEXT_PUBLIC_API_BASE_URL=http://localhost:3000/api/v1
 NEXT_PUBLIC_DATA_MODE=api
 FRONTEND_API_ENV=local
 FRONTEND_GATEWAY_URL=http://127.0.0.1:3000/api/v1
+FRONTEND_REGISTRATION=enabled
 FRONTEND_TEST_WRITES=enabled
 FRONTEND_EXAM_WRITES=enabled
 ```
@@ -208,7 +209,7 @@ FRONTEND_TEST_WRITES=enabled
 FRONTEND_METADATA_VERIFIED=false
 ```
 
-Các cờ ghi ở đây dành cho DB local của máy bạn. `FRONTEND_TEST_WRITES=enabled` cho phép đăng ký, thao tác Learning, profile và CRUD CMS; exam có thêm cờ riêng. `FRONTEND_METADATA_VERIFIED` không chặn màn hình Tests hiện tại.
+Các cờ ghi ở đây dành cho DB local của máy bạn. `FRONTEND_REGISTRATION=enabled` cho phép đăng ký, xác minh và gửi lại email kích hoạt. `FRONTEND_TEST_WRITES=enabled` cho phép các thao tác ghi thử nghiệm trong Learning, hồ sơ và quản trị. `FRONTEND_EXAM_WRITES` điều khiển thao tác ghi khi thi. `FRONTEND_METADATA_VERIFIED` không chặn màn hình Tests hiện tại.
 
 Mở **hai terminal riêng**, đều ở root repo:
 
@@ -393,7 +394,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Backend chưa sẵn sàng; kiểm tra logs' }
 | Hiện tượng                               | Cách kiểm tra/xử lý                                                                                              |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Thấy dữ liệu demo, sửa xong reload mất   | Kiểm tra `NEXT_PUBLIC_DATA_MODE=api` ở đúng `.env.local`, rồi restart FE                                         |
-| Báo thao tác ghi bị tắt                  | Kiểm tra `FRONTEND_TEST_WRITES=enabled`; thi còn cần `FRONTEND_EXAM_WRITES=enabled`                              |
+| Báo thao tác ghi bị tắt                  | Kiểm tra `FRONTEND_REGISTRATION=enabled` cho đăng ký, `FRONTEND_EXAM_WRITES=enabled` cho thi hoặc `FRONTEND_TEST_WRITES=enabled` cho các thao tác ghi thử nghiệm |
 | Gateway 503/chưa ready                   | Chạy `ps -a`, đọc logs service và hai job migrate/media-init; không mở FE để suy đoán DB đã sẵn sàng             |
 | CMS không thấy câu dù DB có dữ liệu      | Reindex bằng SYSTEM_ADMIN ở mục 7; xác nhận restore đúng `question_db`                                           |
 | Ảnh/audio lỗi 403/404                    | Kiểm tra bucket/object đã restore, giữ nguyên key, URL localhost:19000 và policy media-init; avatar không public |

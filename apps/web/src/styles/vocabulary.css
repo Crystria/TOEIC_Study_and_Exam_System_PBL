@@ -179,6 +179,157 @@
   background: #eef4ff;
 }
 
+.vocabulary-list-grid.shared-vocabulary-list-grid {
+  max-width: none;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+}
+
+.shared-vocabulary-list-grid .vocabulary-list-card > .vocabulary-list-content {
+  min-height: 0;
+  padding-block-start: 2.75rem;
+}
+
+.vocabulary-progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: 0.65rem;
+}
+
+.vocabulary-progress > div {
+  min-width: 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.55rem;
+  background: var(--color-surface);
+}
+
+.vocabulary-progress dt {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.vocabulary-progress dd {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.vocabulary-progress-compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.vocabulary-progress-compact > div {
+  padding: 0.3rem 0.45rem;
+}
+
+.vocabulary-progress-compact dd {
+  font-size: 0.95rem;
+}
+
+.shared-vocabulary-topic-progress {
+  display: grid;
+  gap: 0.85rem;
+  margin-block: 1rem;
+}
+
+.vocabulary-status-filters,
+.shared-vocabulary-entry-actions,
+.vocabulary-word-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-block: 0.75rem;
+}
+
+.vocabulary-status-filter,
+.vocabulary-favorite-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.vocabulary-status-filter[aria-pressed='true'],
+.vocabulary-favorite-button[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+}
+
+.vocabulary-favorite {
+  display: inline-grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.vocabulary-favorite-compact .vocabulary-favorite-button {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.1rem 0.3rem;
+}
+
+.vocabulary-favorite-button span {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.vocabulary-action-error {
+  color: var(--color-danger, #aa2635);
+  font-size: 0.8rem;
+}
+
+.vocabulary-favorite-compact .vocabulary-action-error {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  width: 10rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+}
+
+.vocabulary-word-status {
+  padding: 0;
+  list-style: none;
+}
+
+.vocabulary-word-status li {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.vocabulary-word-status li[data-positive] {
+  color: var(--color-primary-hover);
+}
+
+.shared-vocabulary-entry-actions > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  font-weight: 600;
+}
+
+.shared-vocabulary-detail .vocabulary-entry-image img {
+  max-height: 14rem;
+}
+
 .vocabulary-flashcard {
   display: flex;
   flex-direction: column;

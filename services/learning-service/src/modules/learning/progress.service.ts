@@ -144,6 +144,7 @@ export class ProgressService {
     operationId: string,
     at: Date,
     sessionId: string | null = null,
+    recordStudentMastery = true,
   ) {
     if (sessionId === null) await activeVocabulary(tx, id);
     const current = await tx.userVocabularyProgress.findUnique({
@@ -157,6 +158,13 @@ export class ProgressService {
       create: { userId, vocabularyId: id, ...data },
       update: data,
     });
+    if (quality === 5 && recordStudentMastery) {
+      await tx.studentVocabularyState.upsert({
+        where: { userId_vocabularyId: { userId, vocabularyId: id } },
+        create: { userId, vocabularyId: id, everMastered: true },
+        update: { everMastered: true },
+      });
+    }
     await event(
       tx,
       id,

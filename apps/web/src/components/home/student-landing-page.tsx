@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/icon';
 import { StudentAuthLink, StudentAuthProvider } from '@/components/auth/student-auth-panel';
+import { studentRegistrationEnabled } from '@/lib/integration/registration-access';
 import '@/styles/home.css';
 
 export function StudentLandingPage({ initialAuth }: { initialAuth?: 'login' | 'register' }) {
@@ -9,7 +10,7 @@ export function StudentLandingPage({ initialAuth }: { initialAuth?: 'login' | 'r
   return (
     <StudentAuthProvider
       api={api}
-      writes={process.env.FRONTEND_TEST_WRITES === 'enabled'}
+      registrationEnabled={studentRegistrationEnabled()}
       initialIntent={initialAuth}
     >
       <div className="home-page">

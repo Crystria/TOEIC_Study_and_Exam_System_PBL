@@ -22,6 +22,7 @@ import { SearchForm } from './search-form';
 import { LearningLibraryCard } from './learning-library-card';
 import { ServerPagination } from './server-pagination';
 import { flashcardTopicHref, VocabularySessionStart } from './vocabulary-session';
+import { FavoriteVocabularyLibrary } from './vocabulary-saved';
 import {
   PersonalContentEditor,
   PersonalDialog,
@@ -55,6 +56,41 @@ export function LearningLibraryNav({
 }
 
 export function PersonalLearningLibrary({ kind, ownerId }: { kind: LibraryKind; ownerId: string }) {
+  const search = useSearchParams();
+  if (kind === 'vocabulary' && search.get('view') === 'favorites' && !search.get('topic')) {
+    return (
+      <section className="personal-learning-library">
+        <h1>Từ vựng & Flashcard</h1>
+        <LearningLibraryNav kind="vocabulary" personal />
+        <PersonalVocabularyNav favorites />
+        <FavoriteVocabularyLibrary />
+      </section>
+    );
+  }
+
+  return <PersonalLearningContent kind={kind} ownerId={ownerId} />;
+}
+
+function PersonalVocabularyNav({ favorites = false }: { favorites?: boolean }) {
+  return (
+    <nav className="personal-learning-tabs" aria-label="Từ vựng của tôi">
+      <Link
+        href="/study/vocabulary?library=personal"
+        aria-current={!favorites ? 'page' : undefined}
+      >
+        Danh sách của tôi
+      </Link>
+      <Link
+        href="/study/vocabulary?library=personal&view=favorites"
+        aria-current={favorites ? 'page' : undefined}
+      >
+        Yêu thích
+      </Link>
+    </nav>
+  );
+}
+
+function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId: string }) {
   const search = useSearchParams();
   const router = useRouter();
   const path = usePathname();
@@ -138,6 +174,7 @@ export function PersonalLearningLibrary({ kind, ownerId }: { kind: LibraryKind; 
     <section className="personal-learning-library">
       <h1>{kind === 'vocabulary' ? 'Từ vựng & Flashcard' : 'Thư viện ngữ pháp'}</h1>
       <LearningLibraryNav kind={kind} personal />
+      {kind === 'vocabulary' && <PersonalVocabularyNav />}
       <p className="personal-learning-intro">
         Tạo và lưu{' '}
         {kind === 'vocabulary'

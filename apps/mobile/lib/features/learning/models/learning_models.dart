@@ -21,6 +21,8 @@ class LearningVocabulary {
     required this.example,
     required this.audioUrl,
     required this.imageUrl,
+    this.partOfSpeech = '',
+    this.englishDefinition = '',
   });
 
   final String id;
@@ -32,6 +34,8 @@ class LearningVocabulary {
   final String example;
   final String audioUrl;
   final String imageUrl;
+  final String partOfSpeech;
+  final String englishDefinition;
 }
 
 class LearningReviewProgress {

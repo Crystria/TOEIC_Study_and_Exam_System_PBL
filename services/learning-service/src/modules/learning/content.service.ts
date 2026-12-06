@@ -32,31 +32,39 @@ markdown.validateLink = (url: string) => {
     return false;
   }
 };
+
+const timestamps = (row: VocabularyTopic | Vocabulary | GrammarLesson) => ({
+  createdAt: row.createdAt.toISOString(),
+  updatedAt: row.updatedAt.toISOString(),
+  deletedAt: row.deletedAt?.toISOString() ?? null,
+});
+
 @Injectable()
 export class ContentService {
   constructor(
     private readonly db: PrismaService,
     private readonly media: LearningMediaService,
   ) {}
+  presentTopic(row: VocabularyTopic, vocabularyCount: number) {
+    return {
+      ...timestamps(row),
+      topicId: row.id,
+      topicName: row.name,
+      vocabularyCount,
+    };
+  }
+
   async present(
     kind: ContentKind,
     row: VocabularyTopic | Vocabulary | GrammarLesson,
     tx: Tx = this.db,
   ) {
-    const base = {
-      createdAt: row.createdAt.toISOString(),
-      updatedAt: row.updatedAt.toISOString(),
-      deletedAt: row.deletedAt?.toISOString() ?? null,
-    };
     if (kind === 'topics') {
       const r = row as VocabularyTopic;
-      return {
-        ...base,
-        topicId: r.id,
-        topicName: r.name,
-        vocabularyCount: await tx.vocabulary.count({ where: { topicId: r.id, deletedAt: null } }),
-      };
+      const count = await tx.vocabulary.count({ where: { topicId: r.id, deletedAt: null } });
+      return this.presentTopic(r, count);
     }
+    const base = timestamps(row);
     if (kind === 'vocabularies') {
       const r = row as Vocabulary;
       return {

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ApiStudentApplication } from '@/components/integration/student-application';
 import { examWritesEnabled } from '@/lib/integration/exam-access';
+import { studentRegistrationEnabled } from '@/lib/integration/registration-access';
 import { sidebarInitializationScript } from '@/lib/sidebar';
 import { themeInitializationScript } from '@/lib/theme';
 
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Suspense fallback={<p role="status">Đang tải giao diện…</p>}>
             <ApiStudentApplication
               writes={process.env.FRONTEND_TEST_WRITES === 'enabled'}
+              registrationEnabled={studentRegistrationEnabled()}
               examWrites={examWritesEnabled(
                 process.env.FRONTEND_API_ENV,
                 process.env.FRONTEND_EXAM_WRITES,
