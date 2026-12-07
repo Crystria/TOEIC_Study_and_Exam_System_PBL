@@ -4,6 +4,8 @@ Cập nhật theo code ngày **10/11/2026**. Các lệnh dùng **Windows PowerSh
 
 **Để có ngay đề và nội dung đang chạy trên máy người bàn giao:** người bàn giao chuẩn bị gói dữ liệu ở mục 1; người nhận làm lần lượt mục 2–7. GitHub chỉ chuyển code và các file được commit; **không chuyển PostgreSQL, MinIO, tài khoản hay cấu hình local**.
 
+Danh sách link cho năm đề ETS SUMMER 2021 và hướng dẫn nhận gói dữ liệu nằm ở [Link làm đề ETS SUMMER 2021](ETS%20SUMMER%202021/README.md).
+
 ## 1. Người bàn giao chuẩn bị trước khi gửi cho bạn
 
 ### 1.1. Code cần có trên GitHub
