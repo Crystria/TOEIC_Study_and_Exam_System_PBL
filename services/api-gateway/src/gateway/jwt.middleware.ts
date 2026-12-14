@@ -2,7 +2,7 @@ import { JwtService } from '@nestjs/jwt';
 import { JwtPayload, RoleCode } from '@toeic/common';
 import { Request, RequestHandler } from 'express';
 import { sendGatewayError } from './http-error';
-import { isPublicPath, normalizePath } from './route-policy';
+import { isPublicPath, matchPrefix } from './route-policy';
 
 export interface JwtMiddlewareOptions {
   secret: string;
@@ -32,12 +32,30 @@ export function createJwtMiddleware(
 ): RequestHandler {
   return async (req, res, next) => {
     stripClientUserHeaders(req);
+    const path = req.path;
+    if (matchPrefix(path, '/api/v1/guest')) {
+      if (!isPublicPath(path, req.method)) {
+        sendGatewayError(req, res, 404, 'NOT_FOUND', 'Route not found');
+        return;
+      }
+      // Strip credentials before proxy creation, including on queued sockets.
+      delete req.headers.authorization;
+      delete req.headers.cookie;
+      if (req.method === 'POST') {
+        const secret = req.headers['x-guest-secret'];
+        if (typeof secret !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(secret)) {
+          sendGatewayError(req, res, 400, 'VALIDATION_ERROR', 'Invalid guest session');
+          return;
+        }
+      } else delete req.headers['x-guest-secret'];
+      return next();
+    }
+    delete req.headers['x-guest-secret'];
 
     if (req.method === 'OPTIONS') {
       return next();
     }
 
-    const path = normalizePath(req.path);
     if (isPublicPath(path, req.method) || !path.startsWith('/api/v1')) {
       return next();
     }

@@ -106,7 +106,8 @@ async function screenshot(page, name) {
   const noScript = await browser.newContext({ javaScriptEnabled: false });
   const staticLogin = await noScript.newPage();
   await staticLogin.goto(web + '/login');
-  assert.ok(await staticLogin.getByRole('button', { name: 'Đăng nhập', exact: true }).isDisabled());
+  // Without hydration the modal can be absent or closed. It must never submit.
+  assert.equal(await staticLogin.locator('form button[type="submit"]:enabled').count(), 0);
   check(1440, 'authentication form cannot submit before hydration');
   await noScript.close();
   for (const width of [1440, 768, 390, 320]) {
@@ -326,7 +327,8 @@ async function screenshot(page, name) {
     await page.goto(web);
     await page.getByRole('heading', { level: 1 }).waitFor();
     await geometry(page);
-    assert.ok(await page.getByText('API · Môi trường local / test.', { exact: false }).isVisible());
+    assert.ok(await page.locator('.landing-hero').isVisible());
+    assert.equal(await page.locator('dialog[open]').count(), 0);
     if (width === 1440) await screenshot(page, 'home-1440.png');
     check(width, 'home / focus / no overflow');
     await page.goto(web + '/login');
@@ -423,10 +425,11 @@ async function screenshot(page, name) {
     check(width, 'wrong profile acknowledgement retains input without success');
     accountLocked = true;
     await page.getByRole('button', { name: 'Lưu hồ sơ' }).click();
-    await page.getByRole('link', { name: 'Đăng nhập để tiếp tục' }).waitFor();
+    await page.getByRole('heading', { name: 'Tài khoản chưa sẵn sàng' }).waitFor();
+    await page.locator('main a[href="/login"]').waitFor();
     assert.equal(await page.getByRole('button', { name: 'Lưu hồ sơ' }).count(), 0);
     accountLocked = false;
-    await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+    await page.reload();
     await page.getByRole('heading', { name: 'Hồ sơ của bạn', exact: true }).waitFor();
     check(
       width,
@@ -539,14 +542,15 @@ async function screenshot(page, name) {
     roles = [...safeUser.roles];
     sessionExpired = true;
     await page.goto(web + '/dashboard');
-    await page.getByRole('link', { name: 'Đăng nhập để tiếp tục' }).waitFor();
+    await page.getByRole('heading', { name: 'Phiên đăng nhập đã hết hạn' }).waitFor();
+    await page.locator('main a[href="/login"]').waitFor();
     check(width, 'expired session / no private or demo view');
     sessionExpired = false;
-    await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+    await page.reload();
     await page
       .getByRole('heading', { name: 'Mỗi ngày, tiến thêm một bước', exact: true })
       .waitFor();
-    check(width, 'session retry succeeds without reloading or showing stale private data');
+    check(width, 'restored session is revalidated after reload');
     emptyTopics = true;
     await page.goto(web + '/study/vocabulary');
     await page.getByText('Chưa có dữ liệu phù hợp.', { exact: true }).waitFor();

@@ -1,0 +1,380 @@
+.landing main:has(.part-taking) {
+  background: var(--wash);
+}
+.part-taking {
+  max-width: 1080px;
+  padding-block: 22px 56px;
+  overflow-wrap: anywhere;
+  --flag: #f7ad24;
+}
+.part-taking button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.part-taking-bar,
+.part-timer,
+.part-question-heading,
+.part-flag,
+.part-option,
+.part-controls,
+.part-legend,
+.part-submit-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.part-taking-bar,
+.part-question-heading,
+.part-controls,
+.part-submit-error {
+  justify-content: space-between;
+}
+.part-taking-bar {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  padding-block: 12px 16px;
+  background: var(--wash);
+}
+.part-taking-bar p {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.part-taking-bar h1 {
+  font-size: clamp(24px, 3vw, 36px);
+}
+.part-timer {
+  gap: 8px;
+  flex: none;
+  color: var(--blue);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 21px;
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 8px 14px;
+}
+.part-timer[data-urgent='true'],
+.part-draft[data-state='failed'] p,
+.part-submit-error p,
+.part-taking .reference-exam-audio-error {
+  color: var(--theme-danger, #b52637);
+}
+.part-taking .progress {
+  height: 7px;
+  background: var(--line);
+  margin-bottom: 26px;
+}
+.part-taking .progress > span {
+  background: #3464f4;
+}
+.part-submit-error,
+.part-submit-status {
+  margin-bottom: 22px;
+  padding: 16px;
+  text-align: center;
+  flex-wrap: wrap;
+}
+.part-taking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+.part-paper,
+.part-side {
+  padding: 26px;
+  min-width: 0;
+}
+.part-question-heading h2 {
+  background: var(--soft);
+  color: var(--blue);
+  font-size: 15px;
+  padding: 7px 14px;
+  border-radius: 50px;
+  letter-spacing: 0;
+  outline: none;
+}
+.part-flag {
+  font-weight: 600;
+  color: var(--muted);
+  gap: 6px;
+  font-size: 14px;
+  min-height: 38px;
+}
+.part-flag[aria-pressed='true'] svg {
+  fill: var(--flag);
+  color: var(--flag);
+}
+
+/* A single player for the Part survives question changes. */
+.part-paper .reference-exam-audio-wrap {
+  margin-top: 16px;
+}
+.part-paper .reference-exam-audio {
+  background: var(--soft);
+  border-radius: 12px;
+  color: var(--blue);
+  padding: 8px 14px;
+  gap: 12px;
+}
+.part-paper .reference-exam-audio button {
+  min-height: 36px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.part-paper .reference-exam-audio .reference-exam-audio-volume {
+  width: 74px;
+}
+.part-paper .reference-exam-audio-menu,
+.part-paper .reference-exam-audio-menu select {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.part-paper .reference-exam-audio-error {
+  font-size: 14px;
+  margin: 8px 0 0;
+}
+.part-paper .reference-exam-audio-error button {
+  text-decoration: underline;
+}
+.part-paper .part-instruction {
+  margin-top: 16px;
+  font-size: 15px;
+}
+.part-paper .part-passage {
+  background: var(--wash);
+  color: var(--ink);
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 16px;
+  max-height: min(46dvh, 440px);
+  overflow: auto;
+}
+.part-passage > * + * {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.part-passage img,
+.part-photo {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 8px;
+}
+.part-photo {
+  margin-top: 18px;
+  max-height: 300px;
+}
+.part-prompt {
+  margin-block: 20px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.part-prompt .lesson-markdown,
+.part-prompt .lesson-markdown p {
+  font: inherit;
+  color: inherit;
+}
+.part-options {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.part-option {
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 16px;
+  min-width: 0;
+}
+.part-option span:first-child {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.part-option[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--blue);
+  font-weight: 600;
+}
+.part-option:is(:hover, [aria-pressed='true']),
+.part-map button:hover {
+  border-color: var(--blue);
+}
+.part-option[aria-pressed='true'] span:first-child,
+.part-map button[data-answered='true'] {
+  background: #2858e6;
+  color: white;
+  border-color: #2858e6;
+}
+.part-tip {
+  font-size: 13px;
+  margin-top: 10px;
+}
+.part-controls {
+  margin-top: 22px;
+}
+.part-controls button:first-child svg {
+  transform: rotate(180deg);
+}
+
+.part-side {
+  position: sticky;
+  top: 110px;
+  font-size: 14px;
+}
+.part-side h2 {
+  font-size: 21px;
+}
+.part-side > p {
+  margin-top: 10px;
+}
+.part-map {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 14px -4px;
+  gap: 10px;
+  padding: 4px;
+  max-height: min(38dvh, 340px);
+  overflow-y: auto;
+}
+.part-map button {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-weight: 650;
+}
+.part-map [aria-current] {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.part-map [data-flagged='true']::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  right: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: var(--flag);
+}
+.part-legend {
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.part-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  background: #2858e6;
+}
+.part-legend span:nth-child(2)::before {
+  background: none;
+  border: 1px solid var(--muted);
+}
+.part-legend span:last-child::before {
+  background: var(--flag);
+  border-radius: 50%;
+}
+.part-side .part-submit {
+  width: 100%;
+}
+.part-draft:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  color: var(--blue);
+  margin-top: 12px;
+}
+.part-taking-note {
+  text-align: center;
+  margin-top: 22px;
+  font-size: 14px;
+}
+@media (max-width: 860px) {
+  .part-taking-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .part-side {
+    position: static;
+  }
+  .part-map {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .part-taking {
+    padding-block: 10px 36px;
+  }
+  .part-taking-bar {
+    padding-block: 10px;
+  }
+  .part-taking-bar h1 {
+    font-size: 20px;
+  }
+  .part-taking-bar p {
+    font-size: 12px;
+  }
+  .part-timer {
+    font-size: 17px;
+    padding: 6px 10px;
+  }
+  .part-map {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .part-paper,
+  .part-side {
+    padding: 18px 14px;
+  }
+  .part-paper .part-passage,
+  .part-option {
+    padding: 12px;
+  }
+  .part-controls .landing-btn {
+    padding-inline: 12px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  .part-paper .reference-exam-audio {
+    gap: 8px;
+    padding: 5px 9px;
+  }
+  .part-paper .reference-exam-audio-time {
+    font-size: 12px;
+  }
+  .part-paper .reference-exam-audio-seek {
+    min-width: 0;
+  }
+}
+@media (max-width: 385px) {
+  .part-controls svg,
+  .part-timer svg {
+    display: none;
+  }
+  .part-taking .reference-exam-audio-mute {
+    display: none;
+  }
+}

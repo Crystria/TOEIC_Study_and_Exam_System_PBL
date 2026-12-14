@@ -9,6 +9,7 @@ import {
 } from './cms-access';
 import { isPersonalLearningMutation, isPersonalLearningRoute } from './personal-learning-access';
 import { isStudentVocabularyRoute } from './student-vocabulary-access';
+import { guestBridge, guestCookie } from './guest-bridge';
 
 export interface BridgeConfig {
   app: 'web' | 'cms';
@@ -20,6 +21,8 @@ export interface BridgeConfig {
   registrationEnabled?: boolean;
   contentWritesEnabled?: boolean;
   examWritesEnabled?: boolean;
+  guestFlashcardsEnabled?: boolean;
+  guestPartEnabled?: boolean;
   fetcher?: typeof fetch;
 }
 type Tokens = ReturnType<typeof parseTokens>;
@@ -183,6 +186,7 @@ export async function handleBridge(
         !p.trim() ||
         p === '.' ||
         p === '..' ||
+        // eslint-disable-next-line no-control-regex -- Reject ASCII control characters in paths.
         /[\u0000-\u001f]/.test(p) ||
         /^(demo-|local-)/i.test(p),
     )
@@ -300,6 +304,10 @@ export async function handleBridge(
         return respond({ code: 'INVALID_JSON' }, 400);
       }
     }
+    if (config.app === 'web' && path.startsWith('guest/')) {
+      // Guest requests never enter me(), rotate(), or member cookie error handling.
+      return guestBridge(request, path, body, cookie('guest'), upstream, config, headers);
+    }
     if (['auth/login', 'auth/register'].includes(path) && method === 'POST') {
       if (config.app === 'cms' && path === 'auth/register')
         return respond({ code: 'CMS_REGISTRATION_DISABLED' }, 403);
@@ -318,6 +326,7 @@ export async function handleBridge(
         return respond({ code: 'ACCOUNT_NOT_ACTIVE', status: user.status }, 403);
       }
       persist();
+      if (config.app === 'web') headers.append('Set-Cookie', guestCookie(url, ''));
       return respond({ user }); // Raw tokens never reach browser JavaScript.
     }
     if (
@@ -369,6 +378,9 @@ export async function handleBridge(
       return respond({ user });
     }
     if (path === 'auth/session' && method === 'GET') {
+      // An optional public-page probe must not clear a concurrent successful login.
+      if (config.app === 'web' && !tokens.accessToken && !tokens.refreshToken)
+        return respond({ code: 'GATEWAY_ERROR', details: { code: 'SESSION_REQUIRED' } }, 401);
       const user = await me();
       if (user.status !== 'ACTIVE') {
         clear();
@@ -406,6 +418,13 @@ export async function handleBridge(
   } catch (error) {
     if (error instanceof HttpFailure) {
       if (error.status === 401) clear();
+      if (
+        config.app === 'web' &&
+        path === 'auth/session' &&
+        method === 'GET' &&
+        error.status === 401
+      )
+        return respond({ code: 'GATEWAY_ERROR', details: { code: 'SESSION_EXPIRED' } }, 401);
       // Preserve validation detail; never forward arbitrary upstream headers/cookies.
       return respond({ code: 'GATEWAY_ERROR', details: error.payload }, error.status);
     }

@@ -1,9 +1,53 @@
+import { randomInt } from 'node:crypto';
 import { normalized, type Tx } from '../../core';
 
 interface Definition {
   word: string;
   definition: string;
   vocabularyId?: string;
+}
+
+export function shuffle<T>(values: readonly T[], draw: (max: number) => number = randomInt): T[] {
+  const a = [...values];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = draw(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export interface PracticeOption {
+  code: string;
+  text: string;
+  vocabularyId?: string;
+}
+
+const codes = ['A', 'B', 'C', 'D'] as const;
+
+export function quizFor(
+  definition: string,
+  distractors: Array<{ definition: string; vocabularyId?: string }>,
+) {
+  const confirmation = distractors.length === 0;
+  const choices: (Omit<PracticeOption, 'code'> & { correct: boolean })[] = confirmation
+    ? [
+        { text: 'Có', correct: true },
+        { text: 'Không', correct: false },
+      ]
+    : [
+        { text: definition, correct: true },
+        ...distractors.map((entry) => ({
+          text: entry.definition,
+          vocabularyId: entry.vocabularyId,
+          correct: false,
+        })),
+      ];
+  const options = shuffle(choices).map((choice, index) => ({ ...choice, code: codes[index] }));
+  return {
+    direction: confirmation ? 'MEANING_CONFIRMATION' : 'WORD_TO_MEANING',
+    options: options.map(({ code, text, vocabularyId }) => ({ code, text, vocabularyId })),
+    correctOption: options.find((option) => option.correct)!.code,
+  };
 }
 
 export function sharedQuizDefinitions(

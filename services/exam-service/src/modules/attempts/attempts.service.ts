@@ -15,7 +15,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { QuestionBankClient } from '../../grpc/question-bank.client';
 import { ScoringService, partStats } from '../../scoring/scoring.service';
 import { TestsService } from '../tests/tests.service';
-import { assertBundle, bundleErrors, fullStructureErrors } from '../tests/test-rules';
+import { examSettings, inspectParts, snapshotContent, validateChoices } from './exam-content';
 import { AnswerDto, HistoryQueryDto, PartAttemptDto, SubmitDto } from './dto/attempt.dto';
 import { SaveAnswerDto } from './dto/save-answer.dto';
 import { DraftAnswer, DraftStore } from './draft.store';
@@ -54,18 +54,10 @@ export class AttemptsService {
     private readonly scoring: ScoringService,
     config: ConfigService,
   ) {
-    this.publicBase =
-      config.get<string>('MEDIA_PUBLIC_BASE_URL') ?? 'http://localhost:19000/toeic-media';
-    this.minDuration = Number(config.get('PART_TEST_MIN_SECONDS') ?? 300);
-    this.maxDuration = Number(config.get('PART_TEST_MAX_SECONDS') ?? 10800);
-    if (
-      !Number.isInteger(this.minDuration) ||
-      !Number.isInteger(this.maxDuration) ||
-      this.minDuration < 300 ||
-      this.maxDuration > 10800 ||
-      this.minDuration > this.maxDuration
-    )
-      throw new Error('Invalid Part Test duration configuration');
+    const settings = examSettings(config);
+    this.publicBase = settings.publicBase;
+    this.minDuration = settings.minDuration;
+    this.maxDuration = settings.maxDuration;
   }
   private async record(
     id: string,
@@ -165,7 +157,7 @@ export class AttemptsService {
             if (a.status === 'IN_PROGRESS') await this.finalize(tx, a, [], true);
           }
         }
-        const content = await this.snapshotContent(test, parts, mode);
+        const content = await snapshotContent(this.bank, test, parts, mode);
         const attemptId = await this.createSnapshot(
           tx,
           test.id,
@@ -184,27 +176,6 @@ export class AttemptsService {
     );
     return attemptView(result, this.publicBase);
   }
-  private async snapshotContent(test: ExamTest, parts: number[], mode: AttemptMode) {
-    const items = test.questions.filter((q) => parts.includes(q.part));
-    const structural =
-      mode === 'FULL'
-        ? fullStructureErrors(items, test.durationSeconds)
-        : parts
-            .filter((p) => !items.some((q) => q.part === p))
-            .map((p) => `Part ${p} has no questions`);
-    if (structural.length)
-      throw new ConflictException({
-        message: 'Test structure is not available',
-        details: structural,
-      });
-    const ids = items.map((q) => q.questionId);
-    const [bundle, keys] = await Promise.all([
-      this.bank.getQuestionBundle(ids),
-      this.bank.getAnswerBundle(ids),
-    ]);
-    assertBundle(items, bundle, keys);
-    return { items, bundle, keys };
-  }
 
   private async createSnapshot(
     tx: Prisma.TransactionClient,
@@ -214,7 +185,7 @@ export class AttemptsService {
     parts: number[],
     durationSeconds: number,
     startedAt: Date,
-    { items, bundle, keys }: Awaited<ReturnType<AttemptsService['snapshotContent']>>,
+    { items, bundle, keys }: Awaited<ReturnType<typeof snapshotContent>>,
   ) {
     const byId = new Map(bundle.questions.map((q) => [q.id, q]));
     const answers = new Map(keys.answers.map((a) => [a.question_id, a.correct_option]));
@@ -304,7 +275,7 @@ export class AttemptsService {
 
   private seedCatalogHash(
     test: ExamTest,
-    { items, bundle, keys }: Awaited<ReturnType<AttemptsService['snapshotContent']>>,
+    { items, bundle, keys }: Awaited<ReturnType<typeof snapshotContent>>,
   ) {
     const totals = [6, 25, 39, 30, 30, 16, 54];
     if (!totals.every((total, index) => items.filter((q) => q.part === index + 1).length === total))
@@ -326,7 +297,7 @@ export class AttemptsService {
     this.scoring.provenance();
     const catalogHash = this.seedCatalogHash(
       test,
-      await this.snapshotContent(test, fullParts, 'FULL'),
+      await snapshotContent(this.bank, test, fullParts, 'FULL'),
     );
     const partDurationSeconds = Math.min(this.maxDuration, Math.max(this.minDuration, 1800));
     return { catalogHash, partDurationSeconds };
@@ -389,7 +360,7 @@ export class AttemptsService {
 
         await tx.$queryRaw`SELECT test_id FROM tests WHERE test_id = ${testId} FOR SHARE`;
         const test = await this.tests.record(testId, tx);
-        const content = await this.snapshotContent(test, fullParts, 'FULL');
+        const content = await snapshotContent(this.bank, test, fullParts, 'FULL');
         if (this.seedCatalogHash(test, content) !== catalogHash)
           throw new ConflictException('Exam catalog changed after preflight');
         const snapshot = {
@@ -436,42 +407,19 @@ export class AttemptsService {
     const bundle = await this.bank.getQuestionBundle(test.questions.map((q) => q.questionId));
     return {
       testId,
-      parts: [1, 2, 3, 4, 5, 6, 7].map((part) => {
-        const items = test.questions.filter((q) => q.part === part);
-        const active = bundle.questions.filter((q) => items.some((i) => i.questionId === q.id));
-        const relevant = {
-          ...bundle,
-          missing_ids: items
-            .filter((i) => !active.some((q) => q.id === i.questionId))
-            .map((i) => i.questionId),
-        };
-        const errors = items.length ? bundleErrors(items, relevant) : ['Part has no questions'];
-        return {
-          part,
-          totalQuestions: active.length,
-          groupCount: new Set(active.map((q) => q.group_id).filter(Boolean)).size,
-          available: errors.length === 0,
-          errors,
-        };
-      }),
+      parts: inspectParts(test.questions, bundle).map(({ part, active, errors }) => ({
+        part,
+        totalQuestions: active.length,
+        groupCount: new Set(active.map((q) => q.group_id).filter(Boolean)).size,
+        available: errors.length === 0,
+        errors,
+      })),
     };
   }
   private validateChoices(a: AttemptRecord, answers: AnswerDto[]) {
-    const seen = new Set<string>();
-    for (const answer of answers) {
-      if (seen.has(answer.questionId))
-        throw new BadRequestException('Duplicate question in answers');
-      seen.add(answer.questionId);
-      const q = a.questionSnapshots.find((q) => q.questionId === answer.questionId);
-      if (!q) throw new BadRequestException('Question does not belong to attempt snapshot');
-      if (
-        answer.selectedOption !== null &&
-        !(q.options as unknown as SnapshotOption[]).some(
-          (o) => o.optionCode === answer.selectedOption,
-        )
-      )
-        throw new BadRequestException('Invalid selected option for question');
-    }
+    validateChoices(a.questionSnapshots, answers, (q, selected) =>
+      (q.options as unknown as SnapshotOption[]).some((o) => o.optionCode === selected),
+    );
   }
   async saveDraft(attemptId: string, userId: string, answers: AnswerDto[]) {
     const saved = await this.prisma.$transaction(

@@ -1,10 +1,10 @@
 'use client';
-/* eslint-disable @next/next/no-img-element -- Snapshot media URLs are validated by the API adapter. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AttemptChoices, ServerAttempt } from '../../lib/integration/attempt-contract';
 import { formatPassageBlanks } from '../../lib/exams/passage';
 import { buildListeningAudioTracks } from '../../lib/exams/listening-audio';
 import { LessonMarkdown } from '../learning/lesson-markdown';
+import { ExamImage, ExamPassage } from '../exams/exam-passage';
 import { ExamToolbar, useExamHighlights } from '../exams/exam-toolbar';
 import { ExamMobileBar } from '../exams/exam-mobile-bar';
 
@@ -100,9 +100,7 @@ export function ServerExamTaking({
       tabIndex={-1}
       onFocus={() => setCurrentId(q.id)}
     >
-      {q.imageUrl && (
-        <img className="reference-exam-image" src={q.imageUrl} alt={`Hình câu ${q.orderNo}`} />
-      )}
+      {q.imageUrl && <ExamImage key={q.imageUrl} src={q.imageUrl} alt={`Hình câu ${q.orderNo}`} />}
       <div className="reference-exam-question-heading">
         <button
           type="button"
@@ -196,7 +194,6 @@ export function ServerExamTaking({
                 group?.assets.some((asset) => asset.content || asset.kind === 'IMAGE'),
               );
               const reading = part >= 6 && hasPassage;
-              const assets = group?.assets.filter((asset) => asset.kind !== 'AUDIO') ?? [];
               return (
                 <section
                   className={`reference-exam-group ${reading ? 'reference-exam-reading' : ''}`}
@@ -204,35 +201,17 @@ export function ServerExamTaking({
                   key={key}
                   aria-label={`Nhóm câu ${questions[0].orderNo}${questions.length > 1 ? `–${questions[questions.length - 1].orderNo}` : ''}`}
                 >
-                  {hasPassage && (
+                  {group && hasPassage && (
                     <div className="reference-exam-passage" data-highlightable>
-                      {group?.passage && (
-                        <LessonMarkdown
-                          content={
-                            part === 6
-                              ? formatPassageBlanks(group.passage, group.instruction)
-                              : group.passage
-                          }
-                          idPrefix={`passage-${key}-`}
-                        />
-                      )}
-                      {assets.map((asset) => (
-                        <div key={asset.id}>
-                          {asset.content && (
-                            <LessonMarkdown
-                              content={asset.content}
-                              idPrefix={`asset-${asset.id}-`}
-                            />
-                          )}
-                          {asset.kind === 'IMAGE' && asset.url && (
-                            <img
-                              className="reference-exam-image"
-                              src={asset.url}
-                              alt="Tài liệu nhóm câu hỏi"
-                            />
-                          )}
-                        </div>
-                      ))}
+                      <ExamPassage
+                        groupId={key}
+                        passage={
+                          part === 6 && group.passage
+                            ? formatPassageBlanks(group.passage, group.instruction)
+                            : group.passage
+                        }
+                        assets={group.assets}
+                      />
                     </div>
                   )}
                   <div className="reference-exam-questions">{questions.map(renderQuestion)}</div>

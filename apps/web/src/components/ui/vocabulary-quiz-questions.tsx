@@ -13,6 +13,51 @@ type QuizQuestion = {
   options: readonly { id: string; label: string }[];
 };
 
+export function VocabularyQuizOptions({
+  question,
+  selection,
+  onAnswer,
+  disabled,
+  showCodes = false,
+}: {
+  question: QuizQuestion;
+  selection?: string;
+  onAnswer: (questionId: string, optionId: string) => void;
+  disabled: boolean;
+  showCodes?: boolean;
+}) {
+  return (
+    <fieldset className="quiz-fieldset" disabled={disabled} key={question.id}>
+      <legend className="sr-only">
+        {question.confirmation ? 'Chọn đáp án' : 'Chọn nghĩa tiếng Việt'}
+      </legend>
+      <div className="quiz-options">
+        {question.options.map((option, index) => {
+          const selected = selection === option.id;
+          return (
+            <label
+              className={selected ? 'quiz-option quiz-option--selected' : 'quiz-option'}
+              key={option.id}
+            >
+              <input
+                type="radio"
+                name={question.id}
+                value={option.id}
+                checked={selected}
+                onChange={() => onAnswer(question.id, option.id)}
+              />
+              <span className="quiz-option-number" aria-hidden="true">
+                {showCodes ? option.id : index + 1}
+              </span>
+              <span>{option.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 export function VocabularyQuizQuestions({
   questions,
   answers,
@@ -80,38 +125,12 @@ export function VocabularyQuizQuestions({
           {question.prompt}
         </h3>
         {wordDetails && <p className="quiz-word-details">{wordDetails}</p>}
-        <fieldset
-          className="quiz-fieldset"
+        <VocabularyQuizOptions
+          question={question}
+          selection={answers[question.id]}
+          onAnswer={onAnswer}
           disabled={disabled || busy || answersLocked}
-          key={question.id}
-        >
-          <legend className="sr-only">
-            {question.confirmation ? 'Chọn đáp án' : 'Chọn nghĩa tiếng Việt'}
-          </legend>
-          <div className="quiz-options">
-            {question.options.map((option, index) => {
-              const selected = answers[question.id] === option.id;
-              return (
-                <label
-                  className={selected ? 'quiz-option quiz-option--selected' : 'quiz-option'}
-                  key={option.id}
-                >
-                  <input
-                    type="radio"
-                    name={question.id}
-                    value={option.id}
-                    checked={selected}
-                    onChange={() => onAnswer(question.id, option.id)}
-                  />
-                  <span className="quiz-option-number" aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <span>{option.label}</span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+        />
       </Panel>
       <div className="quiz-submit">
         <Button

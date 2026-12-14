@@ -4,6 +4,8 @@ import { AccountAnalytics } from './account-analytics';
 import { PasswordForm } from './password-forms';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
+import { rendersPublicPage } from '../../lib/integration/public-access';
+import { AccessPage } from '../home/public-page';
 import { learningApi, examApi, analyticsApi, profileApi } from '../../lib/integration/repositories';
 import { failureMessage, validationFields } from '../../lib/integration/client';
 import { matchingId, type User } from '../../lib/integration/contracts';
@@ -38,11 +40,15 @@ export function ApiStudentApplication({
   examWrites?: boolean;
 }) {
   const path = usePathname();
-  if (['/', '/login', '/register', '/forgot-password', '/reset-password'].includes(path))
-    return <>{children}</>;
+  if (rendersPublicPage(path)) return <>{children}</>;
   if (path === '/verify-email') return <EmailActivation enabled={registrationEnabled} />;
   return (
-    <SessionGate key={path}>
+    <SessionGate
+      key={path}
+      denied={(issue, retry) => (
+        <AccessPage issue={issue} retry={retry} registrationEnabled={registrationEnabled} />
+      )}
+    >
       {(user) => (
         <AuthenticatedStudent
           key={user.id}
@@ -216,8 +222,10 @@ function usePageQuery() {
     path = usePathname();
   const update = (values: Record<string, string>) => {
     const params = new URLSearchParams(search.toString());
-    for (const [key, value] of Object.entries(values))
-      value ? params.set(key, value) : params.delete(key);
+    for (const [key, value] of Object.entries(values)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
     router.push(`${path}?${params}`);
   };
   return { params: new URLSearchParams(search.toString()), update };

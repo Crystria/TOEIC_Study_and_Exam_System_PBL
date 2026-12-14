@@ -7,12 +7,19 @@ import { VocabularyFlashcard } from '../learning/vocabulary-flashcard';
 export function VocabularyWordCard({
   word,
   image,
+  backHeader,
   actions,
   flipped,
   onFlip,
 }: {
-  word: ReturnType<typeof parseWord>;
+  word: Pick<
+    ReturnType<typeof parseWord>,
+    'word' | 'pronunciation' | 'meaning' | 'englishDefinition'
+  > & {
+    example: ReactNode;
+  };
   image?: ReactNode;
+  backHeader?: ReactNode;
   actions?: ReactNode;
   flipped?: boolean;
   onFlip?: (flipped: boolean) => void;
@@ -33,6 +40,7 @@ export function VocabularyWordCard({
       }
       back={
         <>
+          {backHeader}
           <h3>{word.meaning}</h3>
           <VocabularyEnglishDefinition definition={word.englishDefinition} />
           {word.example && <p lang="en">{word.example}</p>}

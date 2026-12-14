@@ -42,6 +42,9 @@ const paths = {
   briefcase: 'M3 7h18v14H3V7Zm5 0V3h8v4M3 12l9 3 9-3m-9 1v4',
   plane: 'm3 11 7 1 7-9 3 1-5 9 5 3v2l-8-2-4 4H5l3-6-5-1v-2Z',
   bag: 'M4 7h16l1 14H3L4 7Zm4 0V5a4 4 0 0 1 8 0v2',
+  bookmark: 'M5 3h14v18l-7-5-7 5V3Z',
+  trophy: 'M6 3h12v6a6 6 0 0 1-12 0V3Zm0 2H2v2a6 6 0 0 0 6 6m10-8h4v2a6 6 0 0 1-6 6m-4 2v5m-5 1h10',
+  home: 'm3 10 9-7 9 7v11h-6v-7H9v7H3Z',
 } satisfies Record<string, string>;
 
 export type IconName = keyof typeof paths;

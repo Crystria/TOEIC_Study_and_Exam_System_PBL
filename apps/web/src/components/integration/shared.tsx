@@ -6,9 +6,11 @@ import {
   gateway,
   failureMessage,
   GatewayError,
+  inactiveAccountMessage,
   validationFields,
 } from '../../lib/integration/client';
 import { parseSessionUser, record, type User } from '../../lib/integration/contracts';
+import { sessionIssue, type SessionIssue } from '../../lib/integration/public-access';
 import { Icon } from '../ui/icon';
 
 export function useResource<T>(
@@ -19,7 +21,13 @@ export function useResource<T>(
   const ref = useRef(loader);
   ref.current = loader;
   const [revision, setRevision] = useState(0);
-  const [state, setState] = useState<{ key: string; data?: T; error?: string; loading: boolean }>({
+  const [state, setState] = useState<{
+    key: string;
+    data?: T;
+    error?: string;
+    cause?: unknown;
+    loading: boolean;
+  }>({
     key,
     loading: true,
   });
@@ -34,7 +42,8 @@ export function useResource<T>(
         if (!abort.signal.aborted) setState({ key, data, loading: false });
       })
       .catch((error) => {
-        if (!abort.signal.aborted) setState({ key, error: failureMessage(error), loading: false });
+        if (!abort.signal.aborted)
+          setState({ key, error: failureMessage(error), cause: error, loading: false });
       });
     return () => abort.abort();
   }, [key, revision, refreshVersion]);
@@ -46,6 +55,7 @@ export function useResource<T>(
     loading: state.key === key ? state.loading : true,
     data: state.key === key ? state.data : undefined,
     error: state.key === key ? state.error : undefined,
+    cause: state.key === key ? state.cause : undefined,
     reload,
   };
 }
@@ -88,8 +98,8 @@ export function ResourceState({
   ) : null;
 }
 export function useSession() {
-  const session = useResource('session', (signal) =>
-    gateway('auth/session', { signal }).then((v) => parseSessionUser(record(v).user)),
+  const session = useResource('session', async (signal) =>
+    parseSessionUser(record(await gateway('auth/session', { signal })).user),
   );
   const [expired, setExpired] = useState('');
   useEffect(() => {
@@ -105,6 +115,11 @@ export function useSession() {
   return {
     ...session,
     data: expired ? undefined : session.data,
+    issue: expired
+      ? expired === inactiveAccountMessage
+        ? ('inactive' as const)
+        : ('expired' as const)
+      : sessionIssue(session.cause),
     error: expired || session.error,
     reload: () => {
       session.reload();
@@ -112,8 +127,16 @@ export function useSession() {
     },
   };
 }
-export function SessionGate({ children }: { children: (user: User) => ReactNode }) {
+export function SessionGate({
+  children,
+  denied,
+}: {
+  children: (user: User) => ReactNode;
+  denied?: (issue: SessionIssue, retry: () => void) => ReactNode;
+}) {
   const session = useSession();
+  if (!session.data && !session.loading && denied)
+    return <>{denied(session.issue, session.reload)}</>;
   if (!session.data)
     return (
       <main className="api-login">
@@ -124,7 +147,7 @@ export function SessionGate({ children }: { children: (user: User) => ReactNode 
     );
   return <>{children(session.data)}</>;
 }
-export function LogoutButton() {
+export function LogoutButton({ redirectTo = '/login' }: { redirectTo?: '/' | '/login' }) {
   const router = useRouter(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -138,7 +161,7 @@ export function LogoutButton() {
           setError('');
           try {
             await gateway('auth/logout', { method: 'POST' });
-            router.push('/login');
+            router.push(redirectTo);
             router.refresh();
           } catch (e) {
             setError(`${failureMessage(e)} Chưa xác nhận thu hồi phiên trên server.`);
@@ -212,7 +235,11 @@ export function ApiAuth({
       <p className="api-auth-description">
         {cms
           ? 'Đăng nhập để quản lý nội dung và vận hành TOEIC Master.'
-          : 'Dùng tài khoản của môi trường kiểm thử đã cấu hình.'}
+          : registrationDisabled
+            ? 'Tạm thời chưa mở đăng ký. Bạn vẫn có thể đăng nhập bằng tài khoản hiện có.'
+            : register
+              ? 'Tạo tài khoản TOEIC Master và kích hoạt qua email để bắt đầu học.'
+              : 'Đăng nhập để tiếp tục học và xem tiến độ của bạn.'}
       </p>
       {!register && passwordUpdated && (
         <p role="status">Mật khẩu đã được cập nhật. Hãy đăng nhập lại.</p>
@@ -442,7 +469,6 @@ export function ApiAuth({
           )}
         </p>
       )}
-      {registrationDisabled && <Blocked>Đăng ký đang tắt trong cấu hình hiện tại.</Blocked>}
     </Container>
   );
 }

@@ -7,6 +7,7 @@ Hợp đồng dùng chung giữa các service.
   - File `.avsc` là contract chuẩn đang được CI validate.
   - Runtime gửi JSON envelope `{ eventId, eventType, occurredAt, payload }`.
 - `openapi/` — spec OpenAPI cho REST API (qua API Gateway).
+- [API khách v1](./guest/README.md) — hợp đồng D02 và ví dụ ngoại tuyến cho hai luồng dùng thử trên web. Kiểm tra bằng `npm run validate:guest -w @toeic/contracts`.
 - `p0/` — đặc tả đích Auth/Learning/Analytics, fixture và kiểm chứng offline; xem [P0 contracts](p0/README.md). Chưa phản ánh service đã triển khai.
 
 ## Quy ước thay đổi

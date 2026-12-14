@@ -43,6 +43,10 @@ async function consume(
     }
     return true;
   } catch (error) {
+    if (policy.failClosed) {
+      sendGatewayError(req, res, 503, 'DEPENDENCY_UNAVAILABLE', 'Service temporarily unavailable');
+      return false;
+    }
     logger.warn(
       `Rate limit Redis unavailable for ${key}; failing open: ${
         error instanceof Error ? error.message : String(error)
