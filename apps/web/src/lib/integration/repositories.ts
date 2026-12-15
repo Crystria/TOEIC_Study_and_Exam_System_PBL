@@ -22,6 +22,8 @@ import {
 import { parseAttempt, parseAttemptHistory } from './attempt-contract';
 import { query } from './query';
 
+export { studentVocabularyApi } from './student-vocabulary';
+
 export function parseProgressSnapshot(value: unknown) {
   const r = record(value),
     state = r.state == null ? null : record(r.state),

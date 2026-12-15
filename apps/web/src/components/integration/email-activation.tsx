@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { gateway, failureMessage } from '../../lib/integration/client';
-export function EmailActivation({ writes }: { writes: boolean }) {
+export function EmailActivation({ enabled }: { enabled: boolean }) {
   const search = useSearchParams(),
     [token, setToken] = useState(''),
     [email, setEmail] = useState('');
@@ -19,7 +19,7 @@ export function EmailActivation({ writes }: { writes: boolean }) {
     }
   }, [search]);
   const send = async (resend: boolean) => {
-    if (lock.current || !writes) return;
+    if (lock.current || !enabled) return;
     lock.current = true;
     setBusy(true);
     setError('');
@@ -60,7 +60,7 @@ export function EmailActivation({ writes }: { writes: boolean }) {
             autoComplete="off"
           />
         </label>
-        <button disabled={busy || !writes}>Xác minh email</button>
+        <button disabled={busy || !enabled}>Xác minh email</button>
       </form>
       <form
         onSubmit={(e) => {
@@ -72,9 +72,9 @@ export function EmailActivation({ writes }: { writes: boolean }) {
           Email cần gửi lại
           <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <button disabled={busy || !writes}>Gửi lại email kích hoạt</button>
+        <button disabled={busy || !enabled}>Gửi lại email kích hoạt</button>
       </form>
-      {!writes && <p>Thao tác ghi đang tắt trong cấu hình local/test.</p>}
+      {!enabled && <p>Xác minh và gửi lại email kích hoạt đang tạm tắt.</p>}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
       <Link href="/login">Đăng nhập</Link>

@@ -159,20 +159,21 @@ export function LogoutButton() {
 export function ApiAuth({
   cms = false,
   register = false,
-  writes = false,
+  registrationEnabled = false,
   embedded = false,
   onSwitch,
   onBusyChange,
 }: {
   cms?: boolean;
   register?: boolean;
-  writes?: boolean;
+  registrationEnabled?: boolean;
   embedded?: boolean;
   onSwitch?: (intent: 'login' | 'register') => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
   const inPanel = embedded;
   const Container = inPanel ? 'div' : 'main';
+  const registrationDisabled = register && !registrationEnabled;
   const passwordUpdated = useSearchParams().get('password') === 'updated';
   const [ready, setReady] = useState(false);
   const [registered, setRegistered] = useState(false);
@@ -223,7 +224,7 @@ export function ApiAuth({
         aria-busy={!ready || busy}
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!ready || busyRef.current || (register && !writes)) return;
+          if (!ready || busyRef.current || registrationDisabled) return;
           const next: Record<string, string> = {};
           if (register && values.fullName.trim().length < 2)
             next.fullName = 'Nhập họ tên ít nhất hai ký tự.';
@@ -294,7 +295,7 @@ export function ApiAuth({
           }
         }}
       >
-        <fieldset disabled={!ready || busy || registered || (register && !writes)}>
+        <fieldset disabled={!ready || busy || registered || registrationDisabled}>
           {(['fullName', 'email', 'password', 'confirm'] as const)
             .filter((key) => register || !['fullName', 'confirm'].includes(key))
             .map((key) => {
@@ -390,7 +391,7 @@ export function ApiAuth({
         <button
           type="submit"
           className="api-primary api-auth-submit"
-          disabled={!ready || busy || registered || (register && !writes)}
+          disabled={!ready || busy || registered || registrationDisabled}
         >
           {busy ? 'Đang gửi…' : register ? 'Tạo tài khoản' : 'Đăng nhập'}
           {!busy && <Icon name="arrow" width="20" height="20" />}
@@ -441,13 +442,7 @@ export function ApiAuth({
           )}
         </p>
       )}
-      {register && (
-        <Blocked>
-          {!writes && 'Đăng ký đang tắt cho đến khi xác nhận dữ liệu kiểm thử cô lập. '}
-          Tài khoản mới ở trạng thái INACTIVE. Email kích hoạt được backend xử lý; chỉ đăng nhập sau
-          khi xác minh thành công.
-        </Blocked>
-      )}
+      {registrationDisabled && <Blocked>Đăng ký đang tắt trong cấu hình hiện tại.</Blocked>}
     </Container>
   );
 }

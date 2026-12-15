@@ -14,6 +14,7 @@ import type { MemoryQuality } from '../../lib/learning/types';
 import { Button } from '../ui/button';
 import { Progress } from '../ui/feedback';
 import { VocabularyQuizQuestions } from '../ui/vocabulary-quiz-questions';
+import { FlashcardFavorite } from './flashcard-favorite';
 import { ResourceState, useResource } from './shared';
 import { VocabularyWordCard } from './vocabulary-word-card';
 
@@ -335,6 +336,9 @@ function Session({
             label="Tiến độ luyện tập flashcard"
           />
           <VocabularyWordCard key={card.id} word={card} flipped={revealed} onFlip={setRevealed} />
+          {initial.scope === 'SHARED' && (
+            <FlashcardFavorite topicId={initial.topicId} wordId={card.id} name={card.word} />
+          )}
           <div className="flashcard-rating">
             <h3>Bạn nhớ từ này đến mức nào?</h3>
             {!revealed && <p>Bấm vào thẻ để xem nghĩa.</p>}
@@ -377,7 +381,10 @@ function Session({
                 confirmation: question.confirmsMeaning,
                 pronunciation: word?.pronunciation,
                 partOfSpeech: word?.partOfSpeech,
-                options: question.options.map((option) => ({ id: option.code, label: option.text })),
+                options: question.options.map((option) => ({
+                  id: option.code,
+                  label: option.text,
+                })),
               };
             })}
             answers={answers}

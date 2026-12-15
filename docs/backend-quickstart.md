@@ -61,7 +61,7 @@ Trong terminal khác:
 Invoke-RestMethod http://localhost:3000/ready
 ```
 
-`status: ready` nghĩa là Gateway và các upstream đã qua readiness check. Nếu trả 503, kiểm tra `docker compose ps`, log terminal service và `/api/v1/ready` tại từng cổng 3001–3005.
+`status: ready` nghĩa là Gateway và các upstream đã qua readiness check. Gateway dùng `/ready` (không có tiền tố `/api/v1`); nếu trả 503, kiểm tra `docker compose ps`, log terminal service và `/api/v1/ready` tại từng cổng 3001–3005.
 
 - Gọi API qua Gateway: `http://localhost:3000/api/v1/...`.
 - Email kích hoạt xem tại [Mailpit](http://localhost:8025). Khi chưa chạy frontend, lấy token trong email rồi gọi `POST /api/v1/auth/verify-email` với body `{"token":"..."}`.

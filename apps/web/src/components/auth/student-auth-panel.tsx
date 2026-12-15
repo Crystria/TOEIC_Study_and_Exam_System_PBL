@@ -64,12 +64,12 @@ export function StudentAuthLink({
 
 export function StudentAuthProvider({
   api,
-  writes,
+  registrationEnabled,
   initialIntent,
   children,
 }: {
   api: boolean;
-  writes: boolean;
+  registrationEnabled: boolean;
   initialIntent?: AuthIntent;
   children: ReactNode;
 }) {
@@ -202,7 +202,7 @@ export function StudentAuthProvider({
                 {api ? (
                   <ApiAuth
                     register={intent === 'register'}
-                    writes={writes}
+                    registrationEnabled={registrationEnabled}
                     embedded
                     onSwitch={switchIntent}
                     onBusyChange={handleBusy}

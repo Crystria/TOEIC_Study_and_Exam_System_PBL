@@ -467,6 +467,7 @@ export class FlashcardSessionService {
               operationId,
               at,
               round.id,
+              !historicalAt,
             );
       if (round.scope === 'SHARED') {
         const action = { kind: 'REVIEW_VOCABULARY_SESSION_CARD', sessionId: round.id, ...review };

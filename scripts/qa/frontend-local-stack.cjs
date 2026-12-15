@@ -206,6 +206,7 @@ process.on('exit', stop);
           NEXT_PUBLIC_DATA_MODE: 'api',
           FRONTEND_API_ENV: 'local',
           FRONTEND_GATEWAY_URL: 'http://127.0.0.1:3000/api/v1',
+          FRONTEND_REGISTRATION: values.writes ? 'enabled' : 'disabled',
           FRONTEND_TEST_WRITES: values.writes ? 'enabled' : 'disabled',
           FRONTEND_BUILD_DIR: '.next-' + namespace,
           NEXT_TELEMETRY_DISABLED: '1',

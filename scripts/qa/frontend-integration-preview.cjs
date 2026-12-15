@@ -62,6 +62,7 @@ async function freePort(port) {
           PORT: String(ports[index]),
           HOSTNAME: '127.0.0.1',
           NEXT_PUBLIC_DATA_MODE: manifest.mode,
+          FRONTEND_REGISTRATION: manifest.writes ? 'enabled' : 'disabled',
           FRONTEND_TEST_WRITES: manifest.writes ? 'enabled' : 'disabled',
           FRONTEND_METADATA_VERIFIED: 'false',
           FRONTEND_API_ENV: values.environment,
