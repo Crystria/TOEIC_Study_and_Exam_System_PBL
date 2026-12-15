@@ -419,20 +419,25 @@ function ExamLibrary({ practice }: { practice: boolean }) {
     ),
   );
   return (
-    <>
+    <section className="member-exam-library">
       <h1>Thư viện đề thi</h1>
+      <p>
+        {practice
+          ? 'Chọn đề để luyện một hoặc nhiều Part theo thời lượng bạn đặt.'
+          : 'Chọn đề để thi Full Test hoặc luyện theo Part.'}
+      </p>
       <SearchForm
         value={params.get('keyword') ?? ''}
         onSearch={(keyword) => update({ keyword, page: '1' })}
       />
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      <div className="api-grid">
+      <div className="member-exam-list">
         {state.data?.items.map((test) => (
           <ExamLibraryCard test={test} key={test.id} practice={practice} />
         ))}
       </div>
       {state.data && <ServerPagination result={state.data} />}
-    </>
+    </section>
   );
 }
 function Profile({
