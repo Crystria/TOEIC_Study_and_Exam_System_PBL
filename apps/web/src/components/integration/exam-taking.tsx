@@ -7,6 +7,7 @@ import { LessonMarkdown } from '../learning/lesson-markdown';
 import { ExamImage, ExamPassage } from '../exams/exam-passage';
 import { ExamToolbar, useExamHighlights } from '../exams/exam-toolbar';
 import { ExamMobileBar } from '../exams/exam-mobile-bar';
+import { Icon } from '../ui/icon';
 
 type Question = ServerAttempt['questions'][number];
 
@@ -155,6 +156,8 @@ export function ServerExamTaking({
     <div className="reference-exam">
       <header className="reference-exam-header">
         <h1 className="reference-exam-title">{a.title}</h1>
+        <span>{a.mode === 'FULL' ? 'Full Test' : 'Luyện theo Part'}</span>
+        <progress aria-label="Số câu đã trả lời" value={answered} max={a.totalQuestions} />
       </header>
       {navigationBlocked && (
         <p className="reference-exam-status" role="status">
@@ -238,7 +241,8 @@ export function ServerExamTaking({
           aria-label="Thời gian và bảng câu hỏi"
         >
           <div className={`reference-exam-timer ${seconds <= 60 ? 'is-urgent' : ''}`}>
-            <span>Thời gian còn lại:</span>
+            <Icon name="clock" />
+            <span>Thời gian còn lại</span>
             <strong role="timer" aria-label="Thời gian còn lại" aria-live="off">
               {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
             </strong>
@@ -258,7 +262,7 @@ export function ServerExamTaking({
             {dirty && <p>Lưu thay đổi trước khi khôi phục để giữ lựa chọn.</p>}
           </details>
           <p className="reference-exam-review-note">
-            Chú ý: bạn có thể click vào số thứ tự câu hỏi trong bài để đánh dấu review
+            Nhấn vào số câu trong đề để đánh dấu xem lại.
           </p>
           <p className="reference-exam-progress">
             Đã trả lời {answered}/{a.totalQuestions} câu

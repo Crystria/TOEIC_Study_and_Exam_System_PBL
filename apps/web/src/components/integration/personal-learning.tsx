@@ -16,10 +16,11 @@ import { useFlashcardPracticeLimit } from '../learning/use-flashcard-practice-li
 import { VocabularyEnglishDefinition } from '../learning/vocabulary-english-definition';
 import { VocabularyFlashcard } from '../learning/vocabulary-flashcard';
 import { VocabularyListCard } from '../learning/vocabulary-list-card';
+import { TopicArt } from '../learning/vocabulary-topic-art';
 import { Icon } from '../ui/icon';
 import { ResourceState, useResource } from './shared';
 import { SearchForm } from './search-form';
-import { LearningLibraryCard } from './learning-library-card';
+import { GrammarCategory, LearningLibraryCard } from './learning-library-card';
 import { ServerPagination } from './server-pagination';
 import { flashcardTopicHref, VocabularySessionStart } from './vocabulary-session';
 import { FavoriteVocabularyLibrary } from './vocabulary-saved';
@@ -73,7 +74,7 @@ export function PersonalLearningLibrary({ kind, ownerId }: { kind: LibraryKind; 
 
 function PersonalVocabularyNav({ favorites = false }: { favorites?: boolean }) {
   return (
-    <nav className="personal-learning-tabs" aria-label="Từ vựng của tôi">
+    <nav className="personal-learning-tabs personal-vocabulary-nav" aria-label="Từ vựng của tôi">
       <Link
         href="/study/vocabulary?library=personal"
         aria-current={!favorites ? 'page' : undefined}
@@ -171,7 +172,13 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
   };
   const pagination = state.data;
   return (
-    <section className="personal-learning-library">
+    <section
+      className={
+        kind === 'grammar'
+          ? 'personal-learning-library grammar-library'
+          : 'personal-learning-library'
+      }
+    >
       <h1>{kind === 'vocabulary' ? 'Từ vựng & Flashcard' : 'Thư viện ngữ pháp'}</h1>
       <LearningLibraryNav kind={kind} personal />
       {kind === 'vocabulary' && <PersonalVocabularyNav />}
@@ -188,7 +195,6 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
         </Link>
       )}
       {topicId && <ResourceState {...topic} retry={topic.reload} />}
-      {kind === 'vocabulary' && <FlashcardPracticeSettings limit={limit} onSave={setLimit} />}
       <div className="personal-learning-heading">
         <div>
           <h2>
@@ -221,6 +227,7 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
           + {kind === 'grammar' ? 'Thêm bài ngữ pháp' : topicId ? 'Thêm từ vựng' : 'Thêm chủ đề'}
         </button>
       </div>
+      {kind === 'vocabulary' && <FlashcardPracticeSettings limit={limit} onSave={setLimit} />}
       {topicId && topic.data && (
         <VocabularySessionStart topicId={topicId} scope="PERSONAL" limit={limit} />
       )}
@@ -256,9 +263,10 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
       <ResourceState {...state} retry={state.reload} empty={pagination?.total === 0} />
       {kind === 'vocabulary' && !topicId && (
         <div className="vocabulary-list-grid">
-          {topics.data?.items.map((item) => (
+          {topics.data?.items.map((item, index) => (
             <VocabularyListCard
               key={item.id}
+              art={<TopicArt className="vocabulary-topic-art" name={item.name} index={index} />}
               title={item.name}
               wordCount={item.wordCount}
               href={flashcardTopicHref(item.id, 'PERSONAL')}
@@ -329,7 +337,7 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
               title={item.title}
               openLabel={`Xem bài: ${item.title}`}
               onOpen={() => setViewing(item)}
-              eyebrow={<span className="personal-learning-category">{item.level}</span>}
+              eyebrow={<GrammarCategory level={item.level} />}
               actions={
                 <>
                   <button

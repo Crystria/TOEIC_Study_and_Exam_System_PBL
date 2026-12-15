@@ -251,6 +251,9 @@ main:focus {
   gap: 5px;
   padding: 0 14px;
 }
+.student-nav .nav-link[href='/practice'] {
+  display: none;
+}
 .nav-link {
   display: flex;
   align-items: center;

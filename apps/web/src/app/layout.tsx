@@ -22,6 +22,9 @@ import '@/styles/attempt-review-dialog.css';
 import '@/styles/vocabulary.css';
 import '@/styles/numbered-pagination.css';
 import '@/styles/theme.css';
+import '@/styles/member-exam.css';
+import '@/styles/member-grammar.css';
+import '@/styles/member-dashboard.css';
 import '@/styles/theme-toggle.css';
 import '@/styles/sidebar-toggle.css';
 
