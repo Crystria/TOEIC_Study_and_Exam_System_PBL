@@ -237,20 +237,32 @@ function ProgressCards() {
     <>
       <ResourceState {...state} retry={state.reload} />
       {state.data && (
-        <div className="api-grid">
-          <article className="api-card">
-            <h2>Từ vựng</h2>
-            <p>
-              {state.data.vocabulary.reviewed + (state.data.libraries?.PERSONAL.reviewed ?? 0)} từ
-              đã ôn
+        <div className="api-grid study-progress">
+          <article className="api-card study-metric">
+            <h2>
+              <Icon name="layers" /> Từ vựng
+            </h2>
+            <p className="study-metric-value">
+              <strong>
+                {state.data.vocabulary.reviewed + (state.data.libraries?.PERSONAL.reviewed ?? 0)}
+              </strong>{' '}
+              từ đã ôn
             </p>
             <p>{state.data.vocabulary.dueToday} từ thư viện chung đến lịch ôn</p>
-            <Link href="/study/vocabulary?review=today">Luyện tập bằng flashcard</Link>
+            <Link href="/study/vocabulary?review=today">
+              Luyện tập bằng flashcard <Icon name="arrow" />
+            </Link>
           </article>
-          <article className="api-card">
-            <h2>Ngữ pháp</h2>
-            <p>{state.data.lessons.completed} bài đã hoàn thành</p>
-            <Link href="/study/grammar">Đọc bài học</Link>
+          <article className="api-card study-metric study-metric-grammar">
+            <h2>
+              <Icon name="book" /> Ngữ pháp
+            </h2>
+            <p className="study-metric-value">
+              <strong>{state.data.lessons.completed}</strong> bài đã hoàn thành
+            </p>
+            <Link href="/study/grammar">
+              Đọc bài học <Icon name="arrow" />
+            </Link>
           </article>
         </div>
       )}
@@ -260,25 +272,32 @@ function ProgressCards() {
 function ApiDashboard() {
   const state = useResource('streak', (signal) => analyticsApi.streak(signal));
   return (
-    <>
-      <h1>Mỗi ngày, tiến thêm một bước</h1>
-      <p>Tiến độ của tài khoản từ server. Tải lại sau hoạt động học để nhận số liệu mới nhất.</p>
+    <section className="member-dashboard">
+      <header>
+        <h1>Mỗi ngày, tiến thêm một bước</h1>
+        <p>Tải lại trang sau khi học để xem tiến độ mới nhất.</p>
+      </header>
       <RecentVocabularyLists />
-      <ProgressCards />
-      <ResourceState {...state} retry={state.reload} />
-      {state.data && (
-        <article className="api-card">
-          <h2>Chuỗi ngày học</h2>
-          <p>
-            {state.data.current} ngày hiện tại · Dài nhất {state.data.longest} ngày
-          </p>
-        </article>
-      )}
+      <div className="dashboard-metrics">
+        <ProgressCards />
+        <ResourceState {...state} retry={state.reload} />
+        {state.data && (
+          <article className="api-card study-metric study-metric-streak">
+            <h2>
+              <Icon name="flame" /> Chuỗi ngày học
+            </h2>
+            <p className="study-metric-value">
+              <strong>{state.data.current}</strong> ngày liên tiếp
+            </p>
+            <p>Dài nhất {state.data.longest} ngày</p>
+          </article>
+        )}
+      </div>
       <Blocked>
-        Mục tiêu và thời gian học chưa có API. Điểm Full Test và thống kê được đọc từ backend tại
+        Mục tiêu và thời gian học chưa có dữ liệu. Xem điểm Full Test và tiến độ chi tiết tại{' '}
         <Link href="/analytics">trang Thống kê</Link>.
       </Blocked>
-    </>
+    </section>
   );
 }
 function GrammarLibrary() {
