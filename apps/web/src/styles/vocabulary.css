@@ -730,6 +730,11 @@
   border-radius: 14px;
 }
 
+/* Temporarily hide the list/practice switch on the vocabulary catalog only. */
+.api-root:has(.shared-vocabulary-list-grid) .vocabulary-nav {
+  display: none;
+}
+
 .api-root .vocabulary-nav > span {
   display: none;
 }
