@@ -366,7 +366,7 @@ function Session({
             {!revealed && (
               <p>
                 <Icon name="flip" width="16" height="16" />
-                Bấm vào thẻ để xem nghĩa.
+                Đánh giá ngay hoặc lật thẻ để xem nghĩa.
               </p>
             )}
             <div className="rating-grid">
@@ -375,7 +375,7 @@ function Session({
                   key={quality}
                   className={`rating-button rating-button--${quality}`}
                   variant="secondary"
-                  disabled={!writes || !revealed || busy || reviewUncertain}
+                  disabled={!writes || busy || reviewUncertain}
                   onClick={() => void rate(quality)}
                 >
                   <strong>{label}</strong>
