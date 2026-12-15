@@ -16,6 +16,7 @@ import { useFlashcardPracticeLimit } from '../learning/use-flashcard-practice-li
 import { VocabularyEnglishDefinition } from '../learning/vocabulary-english-definition';
 import { VocabularyFlashcard } from '../learning/vocabulary-flashcard';
 import { VocabularyListCard } from '../learning/vocabulary-list-card';
+import { TopicArt } from '../learning/vocabulary-topic-art';
 import { Icon } from '../ui/icon';
 import { ResourceState, useResource } from './shared';
 import { SearchForm } from './search-form';
@@ -73,7 +74,7 @@ export function PersonalLearningLibrary({ kind, ownerId }: { kind: LibraryKind; 
 
 function PersonalVocabularyNav({ favorites = false }: { favorites?: boolean }) {
   return (
-    <nav className="personal-learning-tabs" aria-label="Từ vựng của tôi">
+    <nav className="personal-learning-tabs personal-vocabulary-nav" aria-label="Từ vựng của tôi">
       <Link
         href="/study/vocabulary?library=personal"
         aria-current={!favorites ? 'page' : undefined}
@@ -188,7 +189,6 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
         </Link>
       )}
       {topicId && <ResourceState {...topic} retry={topic.reload} />}
-      {kind === 'vocabulary' && <FlashcardPracticeSettings limit={limit} onSave={setLimit} />}
       <div className="personal-learning-heading">
         <div>
           <h2>
@@ -221,6 +221,7 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
           + {kind === 'grammar' ? 'Thêm bài ngữ pháp' : topicId ? 'Thêm từ vựng' : 'Thêm chủ đề'}
         </button>
       </div>
+      {kind === 'vocabulary' && <FlashcardPracticeSettings limit={limit} onSave={setLimit} />}
       {topicId && topic.data && (
         <VocabularySessionStart topicId={topicId} scope="PERSONAL" limit={limit} />
       )}
@@ -256,9 +257,10 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
       <ResourceState {...state} retry={state.reload} empty={pagination?.total === 0} />
       {kind === 'vocabulary' && !topicId && (
         <div className="vocabulary-list-grid">
-          {topics.data?.items.map((item) => (
+          {topics.data?.items.map((item, index) => (
             <VocabularyListCard
               key={item.id}
+              art={<TopicArt className="vocabulary-topic-art" name={item.name} index={index} />}
               title={item.name}
               wordCount={item.wordCount}
               href={flashcardTopicHref(item.id, 'PERSONAL')}

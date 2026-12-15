@@ -136,6 +136,40 @@
 }
 
 .favoriteModes a[aria-current='page'] {
-  border-color: #adbef5;
-  background: #eaf0ff;
+  border-color: var(--theme-accent-border, #adbef5);
+  background: var(--vocab-soft);
+}
+
+.favorites .row,
+.favorites .removeFavorite,
+.favorites .favoriteModes a:not([aria-current]) {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.favorites .row {
+  padding: 16px;
+  border-radius: 16px;
+  gap: 16px;
+  box-shadow: var(--vocab-shadow);
+}
+
+.favorites .itemLink span {
+  color: var(--color-muted);
+}
+
+.favorites .removeFavorite {
+  color: var(--theme-danger, #b13a48);
+}
+
+.favorites .removeFavorite:hover:enabled {
+  border-color: currentColor;
+  background: var(--theme-danger-surface, #fff0f1);
+}
+
+@media (max-width: 540px) {
+  .favorites .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }

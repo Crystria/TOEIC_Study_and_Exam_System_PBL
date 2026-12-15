@@ -11,6 +11,7 @@ import { useFlashcardPracticeLimit } from '../learning/use-flashcard-practice-li
 import { VocabularyEnglishDefinition } from '../learning/vocabulary-english-definition';
 import { VocabularyEntryCard } from '../learning/vocabulary-entry-card';
 import { VocabularyListCard } from '../learning/vocabulary-list-card';
+import { TopicArt } from '../learning/vocabulary-topic-art';
 import { AudioPlayer } from '../ui/audio-player';
 import { LearningLibraryNav } from './personal-learning';
 import { SearchForm } from './search-form';
@@ -177,14 +178,21 @@ function VocabularyCatalog({ ownerId }: { ownerId: string }) {
       <h1>Từ vựng &amp; Flashcard</h1>
       <VocabularyNavigation catalog review={review} />
       <VocabularyNotice />
-      <FlashcardPracticeSettings limit={limit} onSave={setLimit} />
       {review && <h2>Chọn danh sách để luyện tập</h2>}
-      <SearchForm key={keyword} value={keyword} onSearch={(value) => update({ keyword: value })} />
+      <div className="vocabulary-tools">
+        <FlashcardPracticeSettings limit={limit} onSave={setLimit} />
+        <SearchForm
+          key={keyword}
+          value={keyword}
+          onSearch={(value) => update({ keyword: value })}
+        />
+      </div>
       <ResourceState {...topics} retry={topics.reload} empty={topics.data?.items.length === 0} />
       <div className="vocabulary-list-grid shared-vocabulary-list-grid">
-        {topics.data?.items.map((topic) => (
+        {topics.data?.items.map((topic, index) => (
           <VocabularyListCard
             key={topic.id}
+            art={<TopicArt className="vocabulary-topic-art" name={topic.name} index={index} />}
             title={topic.name}
             wordCount={topic.wordCount}
             href={`${topicHref(topic.id)}${review ? '?review=today' : ''}`}
