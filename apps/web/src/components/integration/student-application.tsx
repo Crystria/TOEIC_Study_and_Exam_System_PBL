@@ -22,7 +22,8 @@ import { EmailActivation } from './email-activation';
 import { Blocked, ResourceState, SessionGate, useResource } from './shared';
 import { SearchForm } from './search-form';
 import { LearningLibraryNav, PersonalLearningLibrary } from './personal-learning';
-import { LearningLibraryCard } from './learning-library-card';
+import { GrammarCategory, LearningLibraryCard } from './learning-library-card';
+import { Icon } from '../ui/icon';
 import { ServerPagination } from './server-pagination';
 import { RecentVocabularyLists } from './vocabulary-saved';
 
@@ -284,44 +285,49 @@ function GrammarLibrary() {
   const { params, update } = usePageQuery();
   const state = useResource(`lessons:${params}`, (signal) => learningApi.lessons(params, signal));
   return (
-    <>
+    <section className="grammar-library">
       <h1>Thư viện ngữ pháp</h1>
       <LearningLibraryNav kind="grammar" />
-      <SearchForm
-        value={params.get('keyword') ?? ''}
-        onSearch={(keyword) => update({ keyword, page: '1' })}
-      />
-      <form
-        className="api-search-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          update({
-            category: String(new FormData(e.currentTarget).get('category') ?? '').trim(),
-            page: '1',
-          });
-        }}
-      >
-        <label className="api-field">
-          Danh mục
-          <input name="category" defaultValue={params.get('category') ?? ''} />
-        </label>
-        <button>Lọc bài học</button>
-      </form>
+      <div className="personal-learning-filters">
+        <SearchForm
+          value={params.get('keyword') ?? ''}
+          onSearch={(keyword) => update({ keyword, page: '1' })}
+        />
+        <form
+          className="api-search-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            update({
+              category: String(new FormData(e.currentTarget).get('category') ?? '').trim(),
+              page: '1',
+            });
+          }}
+        >
+          <label className="api-field">
+            Danh mục
+            <input name="category" defaultValue={params.get('category') ?? ''} />
+          </label>
+          <button>Lọc bài học</button>
+        </form>
+      </div>
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      <div className="api-grid">
+      <div className="api-grid personal-learning-grid">
         {state.data?.items.map((lesson) => (
           <LearningLibraryCard
             key={lesson.id}
             title={lesson.title}
             openLabel={`Xem bài: ${lesson.title}`}
             href={`/study/grammar/${encodeURIComponent(lesson.id)}`}
+            eyebrow={<GrammarCategory level={lesson.level} />}
           >
-            <p>Danh mục: {lesson.level}</p>
+            <span className="grammar-read-link" aria-hidden="true">
+              Đọc bài học <Icon name="arrow" />
+            </span>
           </LearningLibraryCard>
         ))}
       </div>
       {state.data && <ServerPagination result={state.data} />}
-    </>
+    </section>
   );
 }
 function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
@@ -335,22 +341,27 @@ function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
     [error, setError] = useState(''),
     lock = useRef(false);
   return (
-    <>
+    <section className="grammar-reader">
       <Link href="/study/grammar">← Thư viện ngữ pháp</Link>
       <ResourceState {...state} retry={state.reload} />
       {state.data &&
         (state.data.status !== 'PUBLISHED' ? (
           <Blocked>Bài học chưa được công bố. Cần backend kiểm soát trạng thái truy cập.</Blocked>
         ) : (
-          <article className="api-card">
-            <h1>{state.data.title}</h1>
-            <p>Danh mục: {state.data.level}</p>
+          <article className="api-card grammar-paper">
+            <header>
+              <span className="personal-learning-category">
+                <Icon name="book" /> Danh mục: {state.data.level}
+              </span>
+              <h1>{state.data.title}</h1>
+            </header>
             {state.data.content ? (
               <LessonMarkdown content={state.data.content} />
             ) : (
               <p>Server chưa có nội dung bài học.</p>
             )}
             <button
+              className="api-primary grammar-complete"
               disabled={
                 busy ||
                 !writes ||
@@ -407,7 +418,7 @@ function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
             <ResourceState {...progress} retry={progress.reload} />
           </article>
         ))}
-    </>
+    </section>
   );
 }
 function ExamLibrary({ practice }: { practice: boolean }) {

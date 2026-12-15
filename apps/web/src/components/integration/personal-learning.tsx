@@ -20,7 +20,7 @@ import { TopicArt } from '../learning/vocabulary-topic-art';
 import { Icon } from '../ui/icon';
 import { ResourceState, useResource } from './shared';
 import { SearchForm } from './search-form';
-import { LearningLibraryCard } from './learning-library-card';
+import { GrammarCategory, LearningLibraryCard } from './learning-library-card';
 import { ServerPagination } from './server-pagination';
 import { flashcardTopicHref, VocabularySessionStart } from './vocabulary-session';
 import { FavoriteVocabularyLibrary } from './vocabulary-saved';
@@ -172,7 +172,13 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
   };
   const pagination = state.data;
   return (
-    <section className="personal-learning-library">
+    <section
+      className={
+        kind === 'grammar'
+          ? 'personal-learning-library grammar-library'
+          : 'personal-learning-library'
+      }
+    >
       <h1>{kind === 'vocabulary' ? 'Từ vựng & Flashcard' : 'Thư viện ngữ pháp'}</h1>
       <LearningLibraryNav kind={kind} personal />
       {kind === 'vocabulary' && <PersonalVocabularyNav />}
@@ -331,7 +337,7 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
               title={item.title}
               openLabel={`Xem bài: ${item.title}`}
               onOpen={() => setViewing(item)}
-              eyebrow={<span className="personal-learning-category">{item.level}</span>}
+              eyebrow={<GrammarCategory level={item.level} />}
               actions={
                 <>
                   <button
