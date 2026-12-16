@@ -427,21 +427,12 @@ function VocabularyTopicWords({ topicId }: { topicId: string }) {
   );
 }
 
-function WordStatus({
-  viewed,
-  learned,
-  quality,
-}: {
-  viewed: boolean;
-  learned: boolean;
-  quality: number | null;
-}) {
+function WordStatus({ learned, quality }: { learned: boolean; quality: number | null }) {
   const rating =
     quality === null ? null : quality === 5 ? 'Đã thuộc' : quality >= 3 ? 'Mơ hồ' : 'Chưa thuộc';
   return (
     <ul className="vocabulary-word-status" aria-label="Trạng thái học">
       <li data-positive={learned || undefined}>{learned ? 'Đã học' : 'Chưa học'}</li>
-      {viewed && <li>Đã xem</li>}
       {rating && <li data-positive={quality === 5 || undefined}>{rating}</li>}
     </ul>
   );
@@ -488,11 +479,7 @@ function VocabularyWordRow({
           <span className="word-meaning">{word.meaning}</span>
         </td>
         <td>
-          <WordStatus
-            viewed={word.viewed || visit.saved}
-            learned={word.learned}
-            quality={word.quality}
-          />
+          <WordStatus learned={word.learned} quality={word.quality} />
         </td>
         <td>
           <div className="word-actions">
