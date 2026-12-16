@@ -131,27 +131,71 @@ class _SelectTestPartsScreenState extends State<SelectTestPartsScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _ModeCard(
-                          title: 'Thi đầy đủ',
-                          subtitle: 'FULL',
-                          selected: provider.mode == TestAttemptMode.full,
-                          onTap: () => provider.setMode(TestAttemptMode.full),
+                  if (provider.supportsFullMode)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _ModeCard(
+                            title: 'Thi đầy đủ',
+                            subtitle: 'FULL',
+                            selected: provider.mode == TestAttemptMode.full,
+                            onTap: () => provider.setMode(TestAttemptMode.full),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _ModeCard(
-                          title: 'Luyện theo Part',
-                          subtitle: 'PART',
-                          selected: provider.mode == TestAttemptMode.part,
-                          onTap: () => provider.setMode(TestAttemptMode.part),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ModeCard(
+                            title: 'Luyện theo Part',
+                            subtitle: 'PART',
+                            selected: provider.mode == TestAttemptMode.part,
+                            onTap: () => provider.setMode(TestAttemptMode.part),
+                          ),
                         ),
+                      ],
+                    )
+                  else ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: _ModeCard(
+                        title: 'Luyện theo Part',
+                        subtitle: 'PART',
+                        selected: true,
+                        onTap: () => provider.setMode(TestAttemptMode.part),
                       ),
-                    ],
-                  ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.blueChipBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 19,
+                            color: AppColors.brand,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Đề thi này chưa đủ 200 câu để thi Full Test. '
+                              'Bạn có thể luyện những Part đã hoàn thành.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.slate700,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   if (provider.mode == TestAttemptMode.full) ...[
                     _FullModeSummary(

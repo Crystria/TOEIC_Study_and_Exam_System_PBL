@@ -120,6 +120,13 @@ final class LearningEndpoints {
   /// POST /api/v1/learning/vocabulary-sessions/:id/cancel
   String cancelVocabularySession(String sessionId) =>
       '${vocabularySession(sessionId)}/cancel';
+
+  /// GET /api/v1/learning/personal/lessons
+  final String listPersonalLessons = 'learning/personal/lessons';
+
+  /// GET/PATCH/DELETE /api/v1/learning/personal/lessons/:id
+  String personalLesson(String lessonId) =>
+      'learning/personal/lessons/${_pathSegment(lessonId, 'lessonId')}';
 }
 
 /// TOEIC tests and attempt lifecycle endpoints.

@@ -1,4 +1,6 @@
 // ignore_for_file: prefer_initializing_formals
+import 'package:toeic_mobile/features/learning/services/learning_api_service.dart';
+
 import '../../../core/errors/app_exception.dart';
 import '../data_sources/remote/learning_remote_data_source.dart';
 import '../mappers/learning_dto_mapper.dart';
@@ -35,6 +37,26 @@ abstract interface class LearningRepository {
     required String userId,
     required String operationId,
   });
+  Future<List<GrammarLesson>> getPersonalGrammarLessons({
+    String? keyword,
+    String? category,
+  });
+
+  Future<GrammarLesson> getPersonalGrammarLesson(String lessonId);
+
+  Future<GrammarLesson> createPersonalGrammarLesson({
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
+  });
+
+  Future<GrammarLesson> updatePersonalGrammarLesson({
+    required String lessonId,
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
+  });
+  Future<void> deletePersonalGrammarLesson(String lessonId);
   void resetForUserScopeChange();
 }
 
@@ -52,9 +74,11 @@ class ApiLearningRepository implements LearningRepository {
     required LearningRemoteDataSource remoteDataSource,
     required String? Function() currentUserId,
     LearningSyncJournal? syncJournal,
+    LearningApiService? personalContentService,
   }) : _remote = remoteDataSource,
        _currentUserId = currentUserId,
-       _syncJournal = syncJournal ?? LearningSyncJournal();
+       _syncJournal = syncJournal ?? LearningSyncJournal(),
+       _personalContentService = personalContentService;
 
   static const int _pageSize = 50;
   static const int _maximumPages = 500;
@@ -69,6 +93,17 @@ class ApiLearningRepository implements LearningRepository {
   final Map<String, LearningVocabulary> _vocabularyByIdCache = {};
   List<LearningVocabulary>? _allVocabularyCache;
   List<GrammarLesson>? _grammarCache;
+  final LearningApiService? _personalContentService;
+
+  LearningApiService get _personalService {
+    final service = _personalContentService;
+
+    if (service == null) {
+      throw StateError('Personal grammar API is not configured.');
+    }
+
+    return service;
+  }
 
   @override
   void resetForUserScopeChange() {
@@ -482,6 +517,109 @@ class ApiLearningRepository implements LearningRepository {
       );
     }
     await _syncJournal.remove(userId: scope.userId, operationId: operationId);
+    _ensureScope(scope);
+  }
+
+  @override
+  Future<List<GrammarLesson>> getPersonalGrammarLessons({
+    String? keyword,
+    String? category,
+  }) async {
+    final scope = _captureScope();
+
+    final dtos = await _collectPages<LearningGrammarLessonDto>(
+      scope: scope,
+      loadPage: (page) => _personalService.listPersonalGrammarLessons(
+        query: LearningPageQueryDto(
+          page: page,
+          size: _pageSize,
+          keyword: keyword,
+          category: category,
+        ),
+      ),
+    );
+
+    _ensureScope(scope);
+
+    return List.unmodifiable(
+      dtos.map(LearningDtoMapper.grammarLesson).toList(),
+    );
+  }
+
+  @override
+  Future<GrammarLesson> getPersonalGrammarLesson(String lessonId) async {
+    final scope = _captureScope();
+
+    final dto = await _personalService.getPersonalGrammarLesson(lessonId);
+
+    _ensureScope(scope);
+
+    if (dto.lessonId != lessonId || dto.status != 'PRIVATE') {
+      throw const FormatException('Invalid personal grammar lesson.');
+    }
+
+    return LearningDtoMapper.grammarLesson(dto);
+  }
+
+  @override
+  Future<GrammarLesson> createPersonalGrammarLesson({
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
+  }) async {
+    final scope = _captureScope();
+
+    final key =
+        'mobile-${Uri.encodeComponent(scope.userId)}-'
+        '${DateTime.now().microsecondsSinceEpoch}';
+
+    final dto = await _personalService.createPersonalGrammarLesson(
+      lessonTitle: lessonTitle,
+      category: category,
+      contentMarkdown: contentMarkdown,
+      idempotencyKey: key,
+    );
+
+    _ensureScope(scope);
+
+    if (dto.status != 'PRIVATE') {
+      throw const FormatException('Created personal lesson is not PRIVATE.');
+    }
+
+    return LearningDtoMapper.grammarLesson(dto);
+  }
+
+  @override
+  Future<GrammarLesson> updatePersonalGrammarLesson({
+    required String lessonId,
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
+  }) async {
+    final scope = _captureScope();
+
+    final dto = await _personalService.updatePersonalGrammarLesson(
+      lessonId: lessonId,
+      lessonTitle: lessonTitle,
+      category: category,
+      contentMarkdown: contentMarkdown,
+    );
+
+    _ensureScope(scope);
+
+    if (dto.lessonId != lessonId || dto.status != 'PRIVATE') {
+      throw const FormatException('Invalid updated personal grammar lesson.');
+    }
+
+    return LearningDtoMapper.grammarLesson(dto);
+  }
+
+  @override
+  Future<void> deletePersonalGrammarLesson(String lessonId) async {
+    final scope = _captureScope();
+
+    await _personalService.deletePersonalGrammarLesson(lessonId);
+
     _ensureScope(scope);
   }
 

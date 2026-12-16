@@ -208,4 +208,96 @@ class LearningApiService {
 
     LearningSessionActionReceiptDto.fromObject(response.data);
   }
+
+  Future<LearningPageDto<LearningGrammarLessonDto>> listPersonalGrammarLessons({
+    required LearningPageQueryDto query,
+  }) async {
+    final response = await _client.get<Object?>(
+      Endpoints.learning.listPersonalLessons,
+      queryParameters: query.toQueryParameters(),
+    );
+
+    return LearningPageDto<LearningGrammarLessonDto>.fromObject(
+      response.data,
+      parseItem: LearningGrammarLessonDto.fromObject,
+    );
+  }
+
+  Future<LearningGrammarLessonDto> getPersonalGrammarLesson(
+    String lessonId,
+  ) async {
+    final response = await _client.get<Object?>(
+      Endpoints.learning.personalLesson(lessonId),
+    );
+
+    return LearningGrammarLessonDto.fromObject(response.data);
+  }
+
+  Future<LearningGrammarLessonDto> createPersonalGrammarLesson({
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
+    required String idempotencyKey,
+  }) async {
+    final key = idempotencyKey.trim();
+
+    if (key.isEmpty) {
+      throw ArgumentError.value(idempotencyKey, 'idempotencyKey');
+    }
+
+    final response = await _client.post<Object?>(
+      Endpoints.learning.listPersonalLessons,
+      data: {
+        'lessonTitle': lessonTitle.trim(),
+        'category': category.trim(),
+        'contentMarkdown': contentMarkdown.trim(),
+      },
+      options: Options(headers: <String, Object>{'Idempotency-Key': key}),
+    );
+
+    return LearningGrammarLessonDto.fromObject(response.data);
+  }
+
+  Future<LearningGrammarLessonDto> updatePersonalGrammarLesson({
+    required String lessonId,
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
+  }) async {
+    final response = await _client.patch<Object?>(
+      Endpoints.learning.personalLesson(lessonId),
+      data: {
+        'lessonTitle': lessonTitle.trim(),
+        'category': category.trim(),
+        'contentMarkdown': contentMarkdown.trim(),
+      },
+    );
+
+    final lesson = LearningGrammarLessonDto.fromObject(response.data);
+
+    if (lesson.lessonId != lessonId) {
+      throw const FormatException(
+        'Personal grammar update returned a mismatched lesson ID.',
+      );
+    }
+
+    return lesson;
+  }
+
+  Future<void> deletePersonalGrammarLesson(String lessonId) async {
+    final response = await _client.delete<Object?>(
+      Endpoints.learning.personalLesson(lessonId),
+    );
+
+    final result = learningJsonMap(
+      response.data,
+      context: 'Personal grammar delete receipt',
+    );
+
+    if (result['success'] != true || result['id'] != lessonId) {
+      throw const FormatException(
+        'Personal grammar delete receipt is invalid.',
+      );
+    }
+  }
 }

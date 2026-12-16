@@ -111,12 +111,14 @@ class AppFeatureDependencies implements AppFeatureGraph {
     late final LearningSessionRepository learningSessionRepository;
 
     if (config.isLearningApiEnabled) {
+      final learningApiService = LearningApiService(client: app.apiClient);
       final remoteDataSource = ApiLearningDataSource(
-        service: LearningApiService(client: app.apiClient),
+        service: learningApiService,
       );
       learningRepository = ApiLearningRepository(
         remoteDataSource: remoteDataSource,
         currentUserId: currentUserId,
+        personalContentService: learningApiService,
       );
       learningSessionRepository = ApiLearningSessionRepository(
         remoteDataSource: remoteDataSource,

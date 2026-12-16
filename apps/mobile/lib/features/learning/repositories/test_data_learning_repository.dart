@@ -337,6 +337,48 @@ class TestDataLearningRepository implements LearningRepository {
 
   String _newOperationId(String? userId, String type, String entityId) =>
       'test-${Uri.encodeComponent(userId ?? 'anonymous')}-$type-${Uri.encodeComponent(entityId)}-${++_operationSequence}';
+
+  @override
+  Future<GrammarLesson> createPersonalGrammarLesson({
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
+  }) {
+    // TODO: implement createPersonalGrammarLesson
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> deletePersonalGrammarLesson(String lessonId) {
+    // TODO: implement deletePersonalGrammarLesson
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<GrammarLesson> getPersonalGrammarLesson(String lessonId) {
+    // TODO: implement getPersonalGrammarLesson
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<List<GrammarLesson>> getPersonalGrammarLessons({
+    String? keyword,
+    String? category,
+  }) {
+    // TODO: implement getPersonalGrammarLessons
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<GrammarLesson> updatePersonalGrammarLesson({
+    required String lessonId,
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
+  }) {
+    // TODO: implement updatePersonalGrammarLesson
+    throw UnimplementedError();
+  }
 }
 
 class _TestDataScope {

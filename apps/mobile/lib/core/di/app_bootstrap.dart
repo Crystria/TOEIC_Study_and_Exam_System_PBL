@@ -27,6 +27,7 @@ import '../../features/mock_test/providers/mock_test_taking_provider.dart';
 import '../../features/mock_test/providers/select_test_parts_provider.dart';
 import '../../features/mock_test/providers/test_history_detail_provider.dart';
 import '../../features/mock_test/providers/test_history_provider.dart';
+import '../../features/learning/providers/personal_grammar_provider.dart';
 import '../session/user_scoped_data_coordinator.dart';
 import '../storage/grammar_progress_storage.dart';
 import '../storage/vocabulary_progress_storage.dart';
@@ -151,6 +152,10 @@ Future<void> startToeicApp({
   final emailVerificationProvider = EmailVerificationProvider(
     repository: authRepository,
   );
+  final personalGrammarProvider = PersonalGrammarProvider(
+    repository: learningRepository,
+    currentUserId: () => userDataCoordinator.currentUserId,
+  );
 
   userDataCoordinator = UserScopedDataCoordinator(
     vocabularyStorage: vocabularyStorage,
@@ -168,6 +173,7 @@ Future<void> startToeicApp({
       reviewFlashcardProvider.reset,
       grammarListProvider.resetForUserScopeChange,
       grammarLessonProvider.resetForUserScopeChange,
+      personalGrammarProvider.resetForUserScopeChange,
       aiChatHistoryProvider.resetForUserScopeChange,
       aiChatProvider.resetForUserScopeChange,
       aiChatRepository.resetForUserScopeChange,
@@ -253,6 +259,9 @@ Future<void> startToeicApp({
         ),
         ChangeNotifierProvider<GrammarLessonProvider>.value(
           value: grammarLessonProvider,
+        ),
+        ChangeNotifierProvider<PersonalGrammarProvider>.value(
+          value: personalGrammarProvider,
         ),
         ChangeNotifierProvider<QuickQuizProvider>.value(
           value: quickQuizProvider,
