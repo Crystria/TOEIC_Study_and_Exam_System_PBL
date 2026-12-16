@@ -1811,7 +1811,7 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
 
   it('keeps learner vocabulary bookmarks and mastery evidence independent of review scheduling', async () => {
     const { topic: topicId, cards: words } = await createTopic(5);
-    const [viewed, manual, forgotten, uncertain, mastered] = words.map((word) => word.vocabularyId);
+    const [viewed, legacy, forgotten, uncertain, mastered] = words.map((word) => word.vocabularyId);
     const base = 'student-vocabulary/';
     const topicPath = base + 'topics/' + topicId;
     const wordsPath = topicPath + '/words';
@@ -1852,24 +1852,27 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
       viewed: false,
     });
 
-    await change('put', base + 'words/' + manual + '/learned');
+    // Older accounts can still have manual credit without a review history.
+    await db.studentVocabularyState.create({
+      data: { userId: ids.USER, vocabularyId: legacy, learnedManually: true },
+    });
     await grade(forgotten, 0);
     await grade(uncertain, 4);
     await grade(mastered, 5);
     expect((await get(topicPath).expect(200)).body).toMatchObject({
       favorite: true,
-      progress: { total: 5, learned: 2, due: 0, mastered: 1 },
+      progress: { total: 5, learned: 4, due: 0, mastered: 1 },
     });
     expect((await get(wordsPath + '?status=unlearned').expect(200)).body.items).toMatchObject([
       { vocabularyId: viewed },
     ]);
     expect((await get(wordsPath + '?status=uncertain').expect(200)).body.items).toMatchObject([
-      { vocabularyId: uncertain, quality: 4, learned: false },
+      { vocabularyId: uncertain, quality: 4, learned: true },
     ]);
     expect((await get(wordsPath + '?status=mastered').expect(200)).body.items).toMatchObject([
       { vocabularyId: mastered, quality: 5, learned: true },
     ]);
-    expect((await get(wordsPath + '/' + manual).expect(200)).body).toMatchObject({
+    expect((await get(wordsPath + '/' + legacy).expect(200)).body).toMatchObject({
       learned: true,
       quality: null,
     });
@@ -1881,7 +1884,7 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
       items: [{ vocabularyId: mastered, quality: 1, learned: true }],
     });
     expect((await get(topicPath).expect(200)).body.progress).toMatchObject({
-      learned: 2,
+      learned: 4,
       mastered: 0,
     });
     expect((await get(topicPath, 'OTHER').expect(200)).body.progress).toMatchObject({

@@ -94,8 +94,10 @@ export async function benchmark({ base, env, out }) {
           { algorithm: 'RS256', issuer: 'toeic-auth', audience: 'toeic-api', expiresIn: 900 },
         );
     let tokens = users.map((_, i) => sign(i));
-    const golden = require(join(root, 'packages/contracts/p0/fixtures/events.valid.json'))[0].data
-      .payload;
+    const events = require(join(root, 'packages/contracts/p0/fixtures/events.valid.json'));
+    const fullCompleted = events.find((fixture) => fixture.name === 'full-completed');
+    assert.ok(fullCompleted, 'Missing full-completed event fixture');
+    const golden = fullCompleted.data.payload;
     const attempts = [],
       scores = [],
       parts = [],

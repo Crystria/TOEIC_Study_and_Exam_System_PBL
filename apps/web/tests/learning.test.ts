@@ -344,6 +344,8 @@ test('lesson tables keep escaped pipes and single columns after editing', () => 
   );
   assert.deepEqual(starts, [0, 2, 6]);
   assert.deepEqual(blocks[1], { kind: 'table', headers: ['Word'], rows: [['study']] });
+});
+
 test('topic priority spans server pages, preserves ties and leaves the source intact', async () => {
   const items = [
     [0, 9, 8],
