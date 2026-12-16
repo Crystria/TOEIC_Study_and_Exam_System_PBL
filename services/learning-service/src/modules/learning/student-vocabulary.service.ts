@@ -105,7 +105,10 @@ export class StudentVocabularyService {
       this.countByTopic(tx, where),
       this.countByTopic(tx, {
         ...where,
-        studentStates: { some: { userId, OR: learnedStates } },
+        OR: [
+          { progress: { some: { userId } } },
+          { studentStates: { some: { userId, OR: learnedStates } } },
+        ],
       }),
       this.countByTopic(tx, {
         ...where,
@@ -186,7 +189,7 @@ export class StudentVocabularyService {
       ...(await this.content.present('vocabularies', word)),
       favorite: state?.favorite ?? false,
       viewed: state?.viewed ?? false,
-      learned: Boolean(state?.learnedManually || state?.everMastered),
+      learned: Boolean(word.progress.length || state?.learnedManually || state?.everMastered),
       quality: word.progress[0]?.quality ?? null,
     };
   }
@@ -257,13 +260,6 @@ export class StudentVocabularyService {
     });
   }
 
-  markLearned(userId: string, vocabularyId: string) {
-    return this.mutate(userId, async (tx) => {
-      await activeVocabulary(tx, vocabularyId);
-      await this.setWordState(tx, userId, vocabularyId, { learnedManually: true });
-    });
-  }
-
   favoriteTopic(userId: string, topicId: string) {
     return this.mutate(userId, async (tx) => {
       await this.content.get('topics', topicId, false, tx);
@@ -315,7 +311,7 @@ export class StudentVocabularyService {
     tx: Tx,
     userId: string,
     vocabularyId: string,
-    changes: { favorite?: boolean; viewed?: boolean; learnedManually?: boolean },
+    changes: { favorite?: boolean; viewed?: boolean },
   ) {
     return tx.studentVocabularyState.upsert({
       where: { userId_vocabularyId: { userId, vocabularyId } },

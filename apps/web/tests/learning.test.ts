@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
+import { isStudentVocabularyRoute } from '../src/lib/integration/student-vocabulary-access';
 import { parseLessonMarkdown, safeMarkdownHref } from '../src/lib/learning/markdown';
 import { createLearningCatalog, createLearningProgress } from '../src/lib/learning/mock-data';
 import { parseLearningProgress } from '../src/lib/learning/persistence';
@@ -18,6 +19,13 @@ import {
   startVocabularySession,
 } from '../src/lib/learning/study';
 import type { LearningProgress } from '../src/lib/learning/types';
+
+test('word views and favorites remain available without manual learning credit', () => {
+  const base = 'learning/student-vocabulary/';
+  assert.equal(isStudentVocabularyRoute(base + 'words/w/learned', 'PUT'), false);
+  assert.equal(isStudentVocabularyRoute(base + 'topics/t/words/w/view', 'PUT'), true);
+  assert.equal(isStudentVocabularyRoute(base + 'favorites/words/w', 'PUT'), true);
+});
 
 const now = '2026-10-23T12:00:00.000Z';
 const catalog = createLearningCatalog();

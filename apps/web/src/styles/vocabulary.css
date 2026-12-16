@@ -226,7 +226,6 @@
 }
 
 .vocabulary-status-filters,
-.shared-vocabulary-entry-actions,
 .vocabulary-word-status {
   display: flex;
   align-items: center;
@@ -307,13 +306,6 @@
 
 .vocabulary-word-status li[data-positive] {
   color: var(--color-primary-hover);
-}
-
-.shared-vocabulary-entry-actions > a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.5rem;
-  font-weight: 600;
 }
 
 .shared-vocabulary-detail .vocabulary-entry-image img {
@@ -780,7 +772,6 @@
 }
 
 .api-root:has(.vocabulary-nav, .personal-vocabulary-nav) .api-search-form button,
-.api-root .shared-vocabulary-entry-actions button.api-primary,
 .api-root .vocabulary-session-start button.api-primary,
 .api-root .vocabulary-session .button--primary {
   background: #2858e6;
@@ -792,7 +783,6 @@
 }
 
 .api-root:has(.vocabulary-nav, .personal-vocabulary-nav) .api-search-form button:hover,
-.api-root .shared-vocabulary-entry-actions button.api-primary:enabled:hover,
 .api-root .vocabulary-session-start button.api-primary:enabled:hover,
 .api-root .vocabulary-session .button--primary:enabled:hover {
   background: #1947d4;
@@ -983,11 +973,6 @@
   .api-root .flashcard-practice-settings > span {
     flex: 1 1 110px;
     line-height: 1.4;
-  }
-
-  .word-panel .shared-vocabulary-entry-actions > * {
-    width: 100%;
-    border-radius: 12px;
   }
 }
 
@@ -1368,13 +1353,6 @@
 }
 .word-panel .vocabulary-entry-image {
   margin-top: 12px;
-}
-.word-panel .shared-vocabulary-entry-actions {
-  justify-content: flex-end;
-  margin: 14px 0 0;
-}
-.word-panel .shared-vocabulary-entry-actions:empty {
-  display: none;
 }
 @container words (max-width: 48rem) {
   .word-list thead {

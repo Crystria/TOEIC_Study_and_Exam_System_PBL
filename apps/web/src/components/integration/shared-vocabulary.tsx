@@ -238,11 +238,8 @@ function WordFavorite({ word }: { word: Word }) {
 function VocabularyTopicPage({ topicId, ownerId }: { topicId: string; ownerId: string }) {
   const review = useSearchParams().get('review') === 'today';
   const [limit, setLimit] = useFlashcardPracticeLimit(ownerId);
-  const [progressVersion, setProgressVersion] = useState(0);
-  const state = useResource(
-    `shared-vocabulary-topic:${topicId}`,
-    (signal) => missingAsNull(studentVocabularyApi.topic(topicId, signal)),
-    progressVersion,
+  const state = useResource(`shared-vocabulary-topic:${topicId}`, (signal) =>
+    missingAsNull(studentVocabularyApi.topic(topicId, signal)),
   );
   useUnavailableFallback(state.data === null, `${vocabularyPath}?unavailable=topic`);
 
@@ -262,12 +259,7 @@ function VocabularyTopicPage({ topicId, ownerId }: { topicId: string; ownerId: s
             limit={limit}
             initialMode={review ? 'REVIEW' : 'NEW'}
           />
-          {!review && (
-            <VocabularyTopicWords
-              topicId={topicId}
-              onLearned={() => setProgressVersion((v) => v + 1)}
-            />
-          )}
+          {!review && <VocabularyTopicWords topicId={topicId} />}
         </>
       )}
     </>
@@ -286,7 +278,7 @@ function TopicProgressHeader({ topic }: { topic: Topic }) {
   );
 }
 
-function VocabularyTopicWords({ topicId, onLearned }: { topicId: string; onLearned: () => void }) {
+function VocabularyTopicWords({ topicId }: { topicId: string }) {
   const search = useSearchParams();
   const router = useRouter();
   const selected = search.get('word');
@@ -357,7 +349,6 @@ function VocabularyTopicWords({ topicId, onLearned }: { topicId: string; onLearn
                   expanded={selected === word.id}
                   unavailableHref={unavailableHref}
                   onToggle={() => toggle(word.id)}
-                  onLearned={onLearned}
                 />
               ))}
             </tbody>
@@ -394,13 +385,11 @@ function VocabularyWordRow({
   expanded,
   unavailableHref,
   onToggle,
-  onLearned,
 }: {
   word: Word;
   expanded: boolean;
   unavailableHref: string;
   onToggle: () => void;
-  onLearned: () => void;
 }) {
   const panelId = useId();
   const row = useRef<HTMLTableRowElement>(null);
@@ -412,28 +401,6 @@ function VocabularyWordRow({
   }, [expanded]);
   const visit = useVocabularyVisit(word.topicId, word.id, expanded);
   useUnavailableFallback(expanded && visit.unavailable, unavailableHref);
-  const [confirmed, setConfirmed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const pending = useRef(false);
-  const learned = word.learned || confirmed;
-
-  async function markLearned() {
-    if (learned || pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      await studentVocabularyApi.learn(word.id);
-      setConfirmed(true);
-      onLearned();
-    } catch (error) {
-      setError(failureMessage(error));
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  }
 
   return (
     <>
@@ -456,7 +423,7 @@ function VocabularyWordRow({
         <td>
           <WordStatus
             viewed={word.viewed || visit.saved}
-            learned={learned}
+            learned={word.learned}
             quality={word.quality}
           />
         </td>
@@ -531,23 +498,6 @@ function VocabularyWordRow({
                   stopKey={word.id}
                   missingMessage="Bạn vẫn có thể học qua văn bản."
                 />
-              )}
-              <div className="shared-vocabulary-entry-actions">
-                {!learned && (
-                  <button
-                    type="button"
-                    className="api-primary"
-                    disabled={busy}
-                    onClick={() => void markLearned()}
-                  >
-                    {busy ? 'Đang lưu…' : 'Xác nhận đã học'}
-                  </button>
-                )}
-              </div>
-              {error && (
-                <p className="api-error" role="alert">
-                  {error}
-                </p>
               )}
             </>
           )}
