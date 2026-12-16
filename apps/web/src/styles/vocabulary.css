@@ -730,8 +730,8 @@
   border-radius: 14px;
 }
 
-/* Temporarily hide the list/practice switch on the vocabulary catalog only. */
-.api-root:has(.shared-vocabulary-list-grid) .vocabulary-nav {
+/* Hide the list/practice switch on the catalog and topic pages, including review. */
+.api-root nav.vocabulary-nav {
   display: none;
 }
 
