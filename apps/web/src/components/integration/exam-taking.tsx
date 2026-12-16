@@ -1,4 +1,5 @@
 'use client';
+import { ChoiceButtons } from '../ui/choice-buttons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AttemptChoices, ServerAttempt } from '../../lib/integration/attempt-contract';
 import { formatPassageBlanks } from '../../lib/exams/passage';
@@ -288,14 +289,12 @@ export function ServerExamTaking({
           {uncertain && (
             <p>Đang giữ lựa chọn. Thử nộp lại để kiểm tra kết quả trước khi chỉnh sửa.</p>
           )}
-          <label className="reference-exam-filter">
-            Hiển thị câu hỏi
-            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-              <option value="ALL">Tất cả</option>
-              <option value="BLANK">Chưa trả lời</option>
-              <option value="FLAGGED">Đánh dấu xem lại</option>
-            </select>
-          </label>
+          <ChoiceButtons
+            label="Hiển thị câu hỏi"
+            value={filter}
+            onChange={setFilter}
+            options={{ ALL: 'Tất cả', BLANK: 'Chưa trả lời', FLAGGED: 'Đánh dấu xem lại' }}
+          />
           <nav aria-label="Điều hướng câu hỏi">
             {parts.map((value) => (
               <section className="reference-exam-map-part" key={value}>

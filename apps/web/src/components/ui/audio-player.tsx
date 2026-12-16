@@ -1,5 +1,6 @@
 'use client';
 
+import { PlaybackRateButtons } from './choice-buttons';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from './button';
@@ -104,22 +105,14 @@ function AudioSource({
     <div className="player-audio" role="group" aria-label={label}>
       <div className="player-audio-heading">
         <strong>{label}</strong>
-        <label>
-          Tốc độ
-          <select
-            aria-label={`Tốc độ · ${label}`}
-            value={rate}
-            disabled={locked || state === 'error'}
-            onChange={(event) => {
-              setRate(event.target.value);
-              if (audio.current) audio.current.playbackRate = Number(event.target.value);
-            }}
-          >
-            <option value="0.8">0.8×</option>
-            <option value="1">1×</option>
-            <option value="1.2">1.2×</option>
-          </select>
-        </label>
+        <PlaybackRateButtons
+          value={rate}
+          disabled={locked || state === 'error'}
+          onChange={(next) => {
+            setRate(next);
+            if (audio.current) audio.current.playbackRate = Number(next);
+          }}
+        />
       </div>
       <audio
         ref={audio}

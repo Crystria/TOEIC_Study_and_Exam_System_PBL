@@ -95,13 +95,7 @@ export function MediaUpload({
         }
       }}
     >
-      <h3>
-        {scope === 'avatar'
-          ? 'Thay ảnh đại diện'
-          : kind === 'AUDIO'
-            ? 'Gắn / thay audio'
-            : 'Gắn / thay ảnh'}
-      </h3>
+      {!isAvatar && <h3>{kind === 'AUDIO' ? 'Gắn / thay audio' : 'Gắn / thay ảnh'}</h3>}
       <label className="api-field">
         {questionFile ? (
           <>

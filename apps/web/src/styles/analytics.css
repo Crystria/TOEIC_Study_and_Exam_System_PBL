@@ -354,86 +354,394 @@
   }
 }
 
-.analytics-filters--account {
+.api-root:has(> .analytics-page) {
+  --api-blue: var(--theme-link, #2454dc);
+  --analytics-soft: var(--theme-accent-surface, #edf3ff);
+  padding: 0;
+  max-width: 1080px;
+}
+
+.api-root .analytics-page {
+  grid-template-columns: minmax(0, 1fr);
+  container: analytics / inline-size;
+  gap: 20px;
+}
+
+.api-root .analytics-page .page-heading,
+.account-history-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
-  max-width: 26rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.api-root .analytics-page h1 {
+  margin: 0 0 6px;
+  letter-spacing: -0.035em;
+}
+
+.api-root .analytics-page .page-heading p {
+  max-width: none;
+  font-size: 0.95rem;
+}
+
+.analytics-filters--account {
+  display: flex;
+  align-items: end;
   padding: 0;
+  gap: 10px;
 }
 
 .analytics-filters--account > div {
-  flex: 1 1 11rem;
+  flex: 1;
   min-width: 0;
 }
 
-.analytics-filters--account label {
-  margin-bottom: 6px;
+.analytics-filters--account label,
+.account-history-header label {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 4px;
 }
 
-.analytics-filters--account :is(select, button) {
-  height: 44px;
-  line-height: 1.25;
+.api-root .analytics-page select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 500;
 }
 
-.analytics-page .account-metrics {
-  container: account-metrics / inline-size;
-  margin: 0;
-  padding: 0;
+.api-root .analytics-page .page-heading .analytics-filters--account button,
+.api-root .analytics-page .api-card.account-scores button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-weight: 600;
+  color: white;
+  border: none;
+  background: #2858e6;
+}
+
+.api-root .analytics-page .analytics-filters--account button:hover,
+.api-root .analytics-page .account-scores button:enabled:hover {
+  background: #1947d4;
 }
 
 .account-metrics dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.api-root .analytics-page > .api-card,
+.account-metrics dl > div {
   margin: 0;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
 }
 
 .account-metrics dl > div {
+  --accent: var(--api-blue);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 12px;
-  padding: 10px 16px;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  gap: 8px;
+  padding: 16px 20px;
 }
 
-.account-metrics dl > div + div {
-  border-block-start: 1px solid var(--color-border);
+.account-metrics dl > div:nth-child(2),
+.account-metrics dl > div:nth-child(5) {
+  --accent: var(--color-success);
+}
+
+.account-metrics dl > div:nth-child(3) {
+  --accent: var(--theme-purple, #7542bc);
+}
+
+.account-metrics dl > div:nth-child(6) {
+  --accent: var(--theme-warning, #b9510a);
+}
+
+.account-metrics dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.account-metrics dt svg {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 11%, var(--color-surface));
 }
 
 .account-metrics dd {
-  margin: 0;
+  align-self: end;
+  color: var(--accent);
+  font-size: 2rem;
   font-weight: 700;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
-@container account-metrics (min-width: 34rem) {
-  .account-metrics dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.api-root .analytics-page h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+  line-height: 1.35;
+}
 
-  .account-metrics dl > div:nth-child(2) {
-    border-block-start: 0;
-  }
+.api-root .analytics-page h2 span {
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.8125rem;
+  color: var(--api-blue);
+  background: var(--analytics-soft);
+}
 
-  .account-metrics dl > div:nth-child(even) {
-    border-inline-start: 1px solid var(--color-border);
-  }
+.api-root .analytics-page .api-card > p,
+.api-root .analytics-page > small {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.api-root .analytics-page .api-card > p:last-child {
+  margin-bottom: 0;
+}
+
+.account-highlights,
+.account-forecast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+
+.account-highlights strong,
+.account-forecast strong {
+  color: var(--api-ink);
+  font-size: 1rem;
+}
+
+.account-forecast {
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--analytics-soft);
 }
 
 .account-activity {
   display: flex;
-  gap: 1px;
   align-items: end;
-  min-height: 84px;
-  border-bottom: 1px solid currentColor;
-  margin-block: 1rem;
+  gap: 3px;
+  min-height: 96px;
+  padding: 8px;
+  margin: 16px 0;
+  background: var(--background);
+  border-radius: 12px;
+  overflow-x: auto;
 }
+
 .account-activity span {
   flex: 1;
+  min-width: 3px;
+  background: var(--api-blue);
+  border-radius: 5px 5px 1px 1px;
+}
+
+.api-root .analytics-page summary {
+  cursor: pointer;
+  color: var(--api-blue);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.account-scores .score-chart {
+  max-width: 800px;
+  margin: auto;
+}
+
+@container analytics (min-width: 574px) {
+  .account-chart-hint {
+    display: none;
+  }
+}
+
+.account-scores .analytics-chart-scroll {
+  container-type: inline-size;
+}
+
+.account-scores .score-chart-legend {
+  position: sticky;
+  left: 0;
+  max-width: 100cqi;
+  margin: 0;
+}
+
+.account-scores .chart-grid-line {
+  stroke: var(--color-border);
+}
+
+.account-scores .chart-score-label {
+  fill: var(--api-blue);
+}
+
+.account-scores :is(.chart-axis-label, .chart-score-label) {
+  font-size: 17px;
+}
+
+.account-scores button {
+  margin-top: 12px;
+}
+
+.api-root .analytics-page .analytics-table-scroll {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.api-root .analytics-table-scroll table {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+
+.api-root .analytics-table-scroll :is(td, th) {
   min-width: 0;
-  background: var(--primary, #2563eb);
-  border-radius: 3px 3px 0 0;
+  padding: 12px 16px;
+  white-space: nowrap;
+}
+
+.api-root .analytics-table-scroll tbody tr:last-child > * {
+  border: 0;
+}
+
+.api-root .analytics-table-scroll tbody tr:hover,
+.api-root .account-libraries tbody tr:last-child {
+  background: var(--analytics-soft);
+}
+
+.api-root .account-libraries tbody tr:last-child > *,
+.api-root .analytics-table-scroll a {
+  font-weight: 700;
+}
+
+.account-history-header label,
+.analytics-exam-history nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.api-root .account-history-header select {
+  width: auto;
+}
+
+.analytics-exam-history nav {
+  justify-content: center;
+  font-size: 0.9rem;
+}
+
+.api-root .analytics-exam-history nav button {
+  padding: 8px 12px;
+}
+
+.account-next ul {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.account-next a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--analytics-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.account-next a::after {
+  content: '→';
+}
+
+.account-next a:hover {
+  box-shadow: inset 0 0 0 1px var(--api-blue);
+}
+
+@container analytics (max-width: 48rem) {
+  .analytics-filters--account {
+    width: 100%;
+  }
+
+  .account-metrics dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .account-metrics dl > div {
+    padding: 14px;
+  }
+
+  .api-root .analytics-page .analytics-scroll-hint {
+    display: block;
+    font-size: 0.8125rem;
+  }
+}
+
+@container analytics (max-width: 32rem) {
+  .api-root .analytics-page .page-heading {
+    align-items: stretch;
+  }
+
+  .account-metrics dt {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 0.875rem;
+  }
+
+  .account-metrics dd {
+    font-size: 1.75rem;
+  }
+
+  .api-root .analytics-page h2 {
+    font-size: 1.125rem;
+  }
+
+  .api-root .analytics-table-scroll :is(td, th) {
+    padding: 10px 12px;
+  }
+
+  .api-root .analytics-exam-history nav button {
+    padding-inline: 8px;
+  }
+
+  .api-root .analytics-exam-history .analytics-table-scroll :is(th, td) {
+    padding-inline: 6px;
+    font-size: 0.8125rem;
+    white-space: normal;
+  }
+
+  .api-root .analytics-page .analytics-exam-history .analytics-scroll-hint {
+    display: none;
+  }
 }

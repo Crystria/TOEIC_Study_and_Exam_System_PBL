@@ -82,12 +82,6 @@ export class StudentVocabularyController {
     return this.vocabulary.hideRecent(user, id);
   }
 
-  @Put('words/:id/learned')
-  @HttpCode(204)
-  learn(@CurrentUser('sub') user: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.vocabulary.markLearned(user, id);
-  }
-
   @Put('favorites/topics/:id')
   @HttpCode(204)
   favoriteTopic(@CurrentUser('sub') user: string, @Param('id', ParseUUIDPipe) id: string) {

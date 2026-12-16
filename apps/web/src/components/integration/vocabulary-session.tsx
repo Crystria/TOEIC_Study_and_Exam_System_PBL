@@ -1,5 +1,6 @@
 'use client';
 
+import { ChoiceButtons } from '../ui/choice-buttons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -105,20 +106,16 @@ export function VocabularySessionStart({
     <section className="api-card vocabulary-session-start">
       <h2>Luyện tập bằng flashcard</h2>
       <p>Lịch ôn được cập nhật sau mỗi lần đánh giá thẻ.</p>
-      <label className="api-field">
-        Loại phiên
-        <select
-          disabled={busy || uncertain}
-          value={mode}
-          onChange={(event) => {
-            setMode(event.target.value as FlashcardMode);
-            setError('');
-          }}
-        >
-          <option value="NEW">Học từ mới</option>
-          <option value="REVIEW">Ôn từ đến hạn</option>
-        </select>
-      </label>
+      <ChoiceButtons
+        label="Loại phiên"
+        disabled={busy || uncertain}
+        value={mode}
+        options={{ NEW: 'Học từ mới', REVIEW: 'Ôn từ đến hạn' }}
+        onChange={(next) => {
+          setMode(next as FlashcardMode);
+          setError('');
+        }}
+      />
       <button type="button" className="api-primary" disabled={busy} onClick={() => void start()}>
         {busy ? 'Đang tạo phiên…' : uncertain ? 'Thử bắt đầu lại' : 'Bắt đầu flashcard → quiz'}
       </button>

@@ -10,8 +10,8 @@ import { learningApi, examApi, analyticsApi, profileApi } from '../../lib/integr
 import { failureMessage, validationFields } from '../../lib/integration/client';
 import { matchingId, type User } from '../../lib/integration/contracts';
 import { StudentShell } from '../layout/student-shell';
-import { LessonMarkdown } from '../learning/lesson-markdown';
-import { ServerExamDetail, ServerHistory, ServerAttemptScreen } from './exam-flow';
+import { GrammarContent } from './grammar-content';
+import { RecentAttempts, ServerExamDetail, ServerHistory, ServerAttemptScreen } from './exam-flow';
 import { ExamLibraryCard } from '../exams/exam-library-card';
 import { flashcardTopicHref, VocabularySession } from './vocabulary-session';
 import { SharedVocabulary } from './shared-vocabulary';
@@ -22,7 +22,7 @@ import { EmailActivation } from './email-activation';
 import { Blocked, ResourceState, SessionGate, useResource } from './shared';
 import { SearchForm } from './search-form';
 import { LearningLibraryNav, PersonalLearningLibrary } from './personal-learning';
-import { GrammarCategory, LearningLibraryCard } from './learning-library-card';
+import { GrammarRow, GrammarTable } from '../learning/grammar-table';
 import { Icon } from '../ui/icon';
 import { ServerPagination } from './server-pagination';
 import { RecentVocabularyLists } from './vocabulary-saved';
@@ -83,7 +83,10 @@ function AuthenticatedStudent({
   ) {
     viewParams.delete('keyword');
     viewParams.delete('status');
+    viewParams.delete('word');
     viewParams.delete('size');
+    viewParams.delete('sort');
+    viewParams.delete('direction');
     viewParams.delete('unavailable');
   }
   const practiceEntry = /^\/exam\/[^/]+$/.test(path) && search.get('entry') === 'practice';
@@ -143,7 +146,7 @@ function StudentDomain({
       /* transport rejects invalid IDs */
     }
   }
-  if (path === '/dashboard') return <ApiDashboard />;
+  if (path === '/dashboard') return <ApiDashboard name={user.fullName} />;
   if (path.startsWith('/study/vocabulary')) {
     const personal = search.get('library') === 'personal';
     const topicId = personal ? search.get('topic') : parts[2];
@@ -269,17 +272,66 @@ function ProgressCards() {
     </>
   );
 }
-function ApiDashboard() {
+
+function LatestFullTest() {
+  const state = useResource('dashboard-full-test', (signal) =>
+    analyticsApi.progress('ALL_TIME', signal),
+  );
+  const summary = state.data;
+  // Trend pages run oldest first. For equal completion times the API picks the first attempt ID.
+  const last = summary?.scoreTrend.at(-1);
+  const score =
+    summary && !summary.trendTruncated && last
+      ? summary.scoreTrend.find((row) => row.completedAt === last.completedAt)
+      : undefined;
+  return (
+    <article className="api-card study-metric study-metric-score">
+      <h2>
+        <Icon name="trophy" /> Full Test gần nhất
+      </h2>
+      <ResourceState {...state} retry={state.reload} />
+      {summary &&
+        (summary.latest === null ? (
+          <>
+            <p>Chưa có điểm Full Test</p>
+            <Link href="/exam">
+              Thi thử ngay <Icon name="arrow" />
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="study-metric-value">
+              <strong>{summary.latest}</strong> / 990
+            </p>
+            {score?.totalScore === summary.latest && (
+              <p>
+                Listening {score.scoreListening} · Reading {score.scoreReading}
+              </p>
+            )}
+          </>
+        ))}
+    </article>
+  );
+}
+
+const shortcuts = [
+  ['layers', 'Flashcard', '/study/vocabulary?review=today'],
+  ['target', 'Quiz', '/study/vocabulary'],
+  ['clipboard', 'Thi thử', '/exam'],
+  ['book', 'Ngữ pháp', '/study/grammar'],
+] as const;
+
+function ApiDashboard({ name }: { name: string }) {
   const state = useResource('streak', (signal) => analyticsApi.streak(signal));
   return (
     <section className="member-dashboard">
       <header>
-        <h1>Mỗi ngày, tiến thêm một bước</h1>
-        <p>Tải lại trang sau khi học để xem tiến độ mới nhất.</p>
+        <h1>{name.trim() ? `Xin chào, ${name.trim()}!` : 'Xin chào!'}</h1>
+        <Link href="/analytics">
+          <Icon name="chart" /> Xem thống kê chi tiết <Icon name="arrow" />
+        </Link>
       </header>
-      <RecentVocabularyLists />
       <div className="dashboard-metrics">
-        <ProgressCards />
         <ResourceState {...state} retry={state.reload} />
         {state.data && (
           <article className="api-card study-metric study-metric-streak">
@@ -292,11 +344,20 @@ function ApiDashboard() {
             <p>Dài nhất {state.data.longest} ngày</p>
           </article>
         )}
+        <ProgressCards />
+        <LatestFullTest />
       </div>
-      <Blocked>
-        Mục tiêu và thời gian học chưa có dữ liệu. Xem điểm Full Test và tiến độ chi tiết tại{' '}
-        <Link href="/analytics">trang Thống kê</Link>.
-      </Blocked>
+      <nav className="dashboard-shortcuts" aria-label="Truy cập nhanh">
+        {shortcuts.map(([icon, label, href]) => (
+          <Link key={label} href={href}>
+            <Icon name={icon} />
+            {label}
+            <Icon name="chevron" width="16" height="16" />
+          </Link>
+        ))}
+      </nav>
+      <RecentVocabularyLists />
+      <RecentAttempts />
     </section>
   );
 }
@@ -309,42 +370,27 @@ function GrammarLibrary() {
       <LearningLibraryNav kind="grammar" />
       <div className="personal-learning-filters">
         <SearchForm
+          key={params.get('keyword') ?? ''}
+          title="Danh sách bài học"
+          total={state.data?.total}
+          unit="bài"
+          placeholder="Tìm bài học…"
           value={params.get('keyword') ?? ''}
           onSearch={(keyword) => update({ keyword, page: '1' })}
         />
-        <form
-          className="api-search-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            update({
-              category: String(new FormData(e.currentTarget).get('category') ?? '').trim(),
-              page: '1',
-            });
-          }}
-        >
-          <label className="api-field">
-            Danh mục
-            <input name="category" defaultValue={params.get('category') ?? ''} />
-          </label>
-          <button>Lọc bài học</button>
-        </form>
       </div>
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      <div className="api-grid personal-learning-grid">
-        {state.data?.items.map((lesson) => (
-          <LearningLibraryCard
-            key={lesson.id}
-            title={lesson.title}
-            openLabel={`Xem bài: ${lesson.title}`}
-            href={`/study/grammar/${encodeURIComponent(lesson.id)}`}
-            eyebrow={<GrammarCategory level={lesson.level} />}
-          >
-            <span className="grammar-read-link" aria-hidden="true">
-              Đọc bài học <Icon name="arrow" />
-            </span>
-          </LearningLibraryCard>
-        ))}
-      </div>
+      {!!state.data?.items.length && (
+        <GrammarTable label="Thư viện ngữ pháp chung">
+          {state.data.items.map((lesson) => (
+            <GrammarRow
+              key={lesson.id}
+              title={lesson.title}
+              href={`/study/grammar/${encodeURIComponent(lesson.id)}`}
+            />
+          ))}
+        </GrammarTable>
+      )}
       {state.data && <ServerPagination result={state.data} />}
     </section>
   );
@@ -369,13 +415,10 @@ function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
         ) : (
           <article className="api-card grammar-paper">
             <header>
-              <span className="personal-learning-category">
-                <Icon name="book" /> Danh mục: {state.data.level}
-              </span>
               <h1>{state.data.title}</h1>
             </header>
             {state.data.content ? (
-              <LessonMarkdown content={state.data.content} />
+              <GrammarContent key={id} content={state.data.content} />
             ) : (
               <p>Server chưa có nội dung bài học.</p>
             )}
@@ -457,6 +500,11 @@ function ExamLibrary({ practice }: { practice: boolean }) {
           : 'Chọn đề để thi Full Test hoặc luyện theo Part.'}
       </p>
       <SearchForm
+        key={params.get('keyword') ?? ''}
+        title="Danh sách đề"
+        total={state.data?.total}
+        unit="đề"
+        placeholder="Tìm tên đề thi…"
         value={params.get('keyword') ?? ''}
         onSearch={(keyword) => update({ keyword, page: '1' })}
       />
@@ -487,18 +535,29 @@ function Profile({
     form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   return (
-    <>
+    <section className="member-profile">
       <h1>Hồ sơ của bạn</h1>
-      <article className="api-card">
-        <AccountAvatar
-          source={user.avatarUrl}
-          name={user.fullName}
-          label="Ảnh đại diện của bạn"
-          large
-        />
-        <p>Email: {user.email}</p>
-        <p>Vai trò: {user.roles.join(', ')}</p>
-        <p>Trạng thái: {user.status}</p>
+      <article className="api-card profile-account">
+        <h2>
+          <Icon name="user" /> Thông tin tài khoản
+        </h2>
+        <dl className="profile-identity" aria-label="Thông tin chỉ đọc">
+          <div>
+            <dt>Email</dt>
+            <dd className="email-value">
+              <Icon name="mail" width="16" height="16" />
+              {user.email}
+            </dd>
+          </div>
+          <div>
+            <dt>Vai trò</dt>
+            <dd className="profile-role">{user.roles.join(', ')}</dd>
+          </div>
+          <div>
+            <dt>Trạng thái</dt>
+            <dd data-status={user.status}>{user.status}</dd>
+          </div>
+        </dl>
         <form
           ref={form}
           onSubmit={async (e) => {
@@ -575,19 +634,37 @@ function Profile({
         </form>
         {saveStatus && <ProfileUpdateStatus status={saveStatus} />}
       </article>
-      <MediaUpload
-        scope="avatar"
-        resourceId={user.id}
-        kind="IMAGE"
-        writes={writes}
-        saved={async () => {
-          const { avatarUrl } = matchingId(await profileApi.read(), user.id);
-          onSaved({ avatarUrl });
-        }}
-      />
-      <article className="api-card">
+      <article className="api-card profile-photo">
+        <h2>
+          <Icon name="pencil" /> Ảnh đại diện
+        </h2>
+        <div className="profile-current-photo">
+          <AccountAvatar
+            source={user.avatarUrl}
+            name={user.fullName}
+            label="Ảnh đại diện của bạn"
+            large
+          />
+          <div>
+            <strong>Ảnh hiện tại</strong>
+            <p>PNG, JPEG hoặc WebP, tối đa 2 MB.</p>
+          </div>
+        </div>
+        <MediaUpload
+          scope="avatar"
+          resourceId={user.id}
+          kind="IMAGE"
+          writes={writes}
+          saved={async () => {
+            const { avatarUrl } = matchingId(await profileApi.read(), user.id);
+            onSaved({ avatarUrl });
+          }}
+        />
+      </article>
+      <article className="api-card profile-password">
+        <Icon name="lock" />
         <PasswordForm mode="change" profileUpdateFeedback />
       </article>
-    </>
+    </section>
   );
 }

@@ -412,6 +412,7 @@ export class FlashcardSessionService {
     )
       fail(400, 'INVALID_SESSION_REVIEWS');
     const at = historicalAt ?? new Date();
+    const source = historicalAt ? 'historical' : 'flashcard';
     for (const review of reviews) {
       const item = items.get(review.vocabularyId)!;
       if (item.quality === review.quality) continue;
@@ -429,6 +430,7 @@ export class FlashcardSessionService {
               at,
               operationId,
               round.id,
+              source,
             )
           : await this.progress.reviewInTx(
               tx,
@@ -439,7 +441,7 @@ export class FlashcardSessionService {
               operationId,
               at,
               round.id,
-              !historicalAt,
+              source,
             );
       if (round.scope === 'SHARED') {
         const action = { kind: 'REVIEW_VOCABULARY_SESSION_CARD', sessionId: round.id, ...review };

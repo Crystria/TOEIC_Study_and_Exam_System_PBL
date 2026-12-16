@@ -1,4 +1,5 @@
 'use client';
+import { ChoiceButtons } from '../ui/choice-buttons';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -72,13 +73,12 @@ export function ServerExamDetail({
           <div className="member-exam-columns">
             <fieldset disabled={busy || uncertain || !writes}>
               <legend className="sr-only">Chuẩn bị làm bài</legend>
-              <label className="api-field">
-                Chế độ
-                <select aria-label="Chế độ" value={mode} onChange={(e) => setMode(e.target.value)}>
-                  {state.data.type === 'FULL' && <option value="FULL">Thi thử Full Test</option>}
-                  <option value="PART">Luyện một hoặc nhiều Part</option>
-                </select>
-              </label>
+              <ChoiceButtons
+                label="Chế độ"
+                value={mode}
+                onChange={setMode}
+                options={{ FULL: 'Thi thử Full Test', PART: 'Luyện một hoặc nhiều Part' }}
+              />
               {mode === 'PART' && (
                 <>
                   <ResourceState {...available} retry={available.reload} />
@@ -230,41 +230,125 @@ export function ServerHistory() {
     router.push(`/history?${p}`);
   };
   return (
-    <>
-      <h1>Lịch sử làm bài</h1>
-      <label className="api-field">
-        Chế độ
-        <select value={search.get('mode') ?? ''} onChange={(e) => changeMode(e.target.value)}>
-          <option value="">Tất cả</option>
-          <option value="FULL">Full Test</option>
-          <option value="PART">Luyện Part</option>
-        </select>
-      </label>
+    <section className="member-history">
+      <header>
+        <h1>Lịch sử làm bài</h1>
+        <ChoiceButtons
+          label="Chế độ"
+          value={search.get('mode') ?? ''}
+          onChange={changeMode}
+          options={{ '': 'Tất cả', FULL: 'Full Test', PART: 'Luyện Part' }}
+        />
+      </header>
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      {state.data?.items.map((a) => (
-        <Link
-          className="api-card api-exam-card"
-          key={a.attemptId}
-          href={attemptUrl(a)}
-          aria-label={`${a.status === 'IN_PROGRESS' && !a.readOnly ? 'Tiếp tục làm bài' : 'Xem chi tiết bài làm'}: ${a.title}, Part ${a.parts.join(', ')}, ${new Date(a.startedAt).toLocaleString('vi-VN')}`}
-        >
-          <h2>{a.title}</h2>
-          <p>
-            {modeLabel(a.mode)} · Part {a.parts.join(', ')} · {statusLabel[a.status]} ·{' '}
-            {new Date(a.startedAt).toLocaleString('vi-VN')}
-          </p>
-          {a.score !== null && <p>Điểm TOEIC tham khảo: {a.score}</p>}
-          <span className="history-entry-cta">
-            {a.status === 'IN_PROGRESS' && !a.readOnly
-              ? 'Tiếp tục làm bài →'
-              : 'Xem chi tiết bài làm →'}
-          </span>
-        </Link>
-      ))}
+      {!!state.data?.items.length && <AttemptHistoryTable items={state.data.items} />}
       {state.data && <ServerPagination result={state.data} />}
-    </>
+    </section>
   );
 }
+
+function AttemptHistoryTable({
+  items,
+  compact = false,
+}: {
+  items: Awaited<ReturnType<typeof examApi.history>>['items'];
+  compact?: boolean;
+}) {
+  return (
+    <table aria-label={compact ? 'Lịch sử làm bài gần đây' : 'Lịch sử làm bài'}>
+      <thead>
+        <tr>
+          <th scope="col">Tên đề thi</th>
+          <th scope="col">Chế độ</th>
+          {!compact && <th scope="col">Bắt đầu</th>}
+          {!compact && <th scope="col">Số câu</th>}
+          <th scope="col">Kết quả</th>
+          <th scope="col">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((a) => {
+          const resume = a.status === 'IN_PROGRESS' && !a.readOnly;
+          const action = resume ? 'Tiếp tục làm bài' : 'Xem chi tiết bài làm';
+          const started = new Date(a.startedAt).toLocaleString('vi-VN');
+          return (
+            <tr key={a.attemptId}>
+              <th scope="row">
+                <div className="attempt-name">
+                  <strong>{a.title}</strong>
+                  <span data-status={a.status}>{statusLabel[a.status]}</span>
+                </div>
+                {compact && (
+                  <small>
+                    <time dateTime={a.startedAt}>{started}</time>
+                  </small>
+                )}
+              </th>
+              <td>
+                {modeLabel(a.mode)}
+                <small>Part {a.parts.join(', ')}</small>
+              </td>
+              {!compact && (
+                <>
+                  <td>
+                    <time dateTime={a.startedAt}>{started}</time>
+                  </td>
+                  <td>{a.totalQuestions} câu</td>
+                </>
+              )}
+              <td className="history-result">
+                <strong>
+                  {a.mode === 'FULL'
+                    ? a.score === null
+                      ? '—'
+                      : `${a.score} điểm`
+                    : a.accuracy === null
+                      ? '—'
+                      : `${(a.accuracy * 100).toFixed(1)}%`}
+                </strong>
+              </td>
+              <td>
+                <Link
+                  href={attemptUrl(a)}
+                  title={action}
+                  aria-label={`${action}: ${a.title}, Part ${a.parts.join(', ')}, ${started}`}
+                >
+                  <Icon name={resume ? 'pencil' : 'eye'} />
+                </Link>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+export function RecentAttempts() {
+  const state = useResource('dashboard-attempts', (signal) =>
+    examApi.history(new URLSearchParams({ page: '1', size: '3' }), signal),
+  );
+  return (
+    <section className="member-history" aria-labelledby="recent-attempts">
+      <header>
+        <h2 id="recent-attempts">Lịch sử làm bài gần đây</h2>
+        <Link href="/history">
+          Xem tất cả <Icon name="arrow" />
+        </Link>
+      </header>
+      <ResourceState {...state} retry={state.reload} />
+      {state.data &&
+        (state.data.items.length ? (
+          <AttemptHistoryTable compact items={state.data.items.slice(0, 3)} />
+        ) : (
+          <p className="api-state">
+            Bạn chưa có lượt làm bài. <Link href="/exam">Chọn đề thi</Link>
+          </p>
+        ))}
+    </section>
+  );
+}
+
 export function ServerAttemptScreen({
   writes,
   review = false,

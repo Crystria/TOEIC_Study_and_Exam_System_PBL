@@ -12,13 +12,55 @@
 }
 
 .api-root .member-dashboard h1 {
-  margin: 0 0 8px;
+  margin: 0;
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
-.member-dashboard > header p {
-  color: var(--color-muted);
+.member-dashboard > header,
+.member-dashboard .member-history header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.member-dashboard .member-history header {
+  margin-bottom: 14px;
+}
+.api-root .member-dashboard header h2 {
+  margin: 0;
+}
+.member-dashboard > header a,
+.member-dashboard .member-history header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dashboard-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.api-root .dashboard-shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-weight: 600;
+  color: var(--api-blue);
+  border: 1px solid var(--theme-accent-border, #dbe6ff);
+  background: var(--theme-accent-surface, #edf3ff);
+}
+.dashboard-shortcuts svg:last-child {
+  margin-left: auto;
+}
+.api-root .dashboard-shortcuts a:is(:hover, :focus-visible) {
+  border-color: currentColor;
+  background: var(--color-surface);
 }
 
 .member-dashboard .api-state {
@@ -34,17 +76,60 @@
 
 .dashboard-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
-@container (max-width: 44rem) {
-  .dashboard-metrics .study-metric-streak {
-    grid-column: 1 / -1;
+@container (max-width: 59rem) {
+  .dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
-/* On the dashboard the two progress cards share a row with the streak. */
+@container (max-width: 42rem) {
+  .dashboard-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .api-root .dashboard-shortcuts a {
+    padding: 12px;
+    gap: 6px;
+    font-size: 0.9375rem;
+  }
+}
+@container (max-width: 30rem) {
+  .dashboard-metrics {
+    gap: 10px;
+  }
+  .api-root .dashboard-metrics .study-metric {
+    padding: 12px;
+    gap: 6px;
+  }
+  .api-root .dashboard-metrics .study-metric h2 {
+    font-size: 0.875rem;
+    gap: 6px;
+  }
+  .dashboard-metrics .study-metric h2 svg {
+    width: 26px;
+    height: 26px;
+    padding: 4px;
+    flex: none;
+  }
+  .dashboard-metrics .study-metric p,
+  .dashboard-metrics .study-metric a {
+    font-size: 0.8125rem;
+  }
+  .dashboard-metrics .study-metric-value strong {
+    font-size: 1.625rem;
+  }
+}
+@container (max-width: 19rem) {
+  .dashboard-metrics {
+    grid-template-columns: 1fr;
+  }
+  .dashboard-shortcuts svg:last-child {
+    display: none;
+  }
+}
 .dashboard-metrics .study-progress {
   display: contents;
 }
@@ -72,6 +157,10 @@
 
 .api-root .study-metric-streak {
   --metric-color: var(--theme-warning, #b9510a);
+}
+
+.api-root .study-metric-score {
+  --metric-color: var(--color-success);
 }
 
 .api-root .study-metric h2 {
@@ -118,23 +207,6 @@
 
 .study-metric a svg {
   flex-shrink: 0;
-}
-
-.api-root .member-dashboard > .api-blocked {
-  margin: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: var(--color-surface);
-  color: var(--color-muted);
-  font-size: 0.9375rem;
-}
-
-.member-dashboard > .api-blocked strong {
-  color: var(--api-ink);
-}
-
-.member-dashboard > .api-blocked a {
-  font-weight: 700;
 }
 
 @container (min-width: 44rem) and (max-width: 50rem) {
