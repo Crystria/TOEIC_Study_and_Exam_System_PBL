@@ -487,18 +487,29 @@ function Profile({
     form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   return (
-    <>
+    <section className="member-profile">
       <h1>Hồ sơ của bạn</h1>
-      <article className="api-card">
-        <AccountAvatar
-          source={user.avatarUrl}
-          name={user.fullName}
-          label="Ảnh đại diện của bạn"
-          large
-        />
-        <p>Email: {user.email}</p>
-        <p>Vai trò: {user.roles.join(', ')}</p>
-        <p>Trạng thái: {user.status}</p>
+      <article className="api-card profile-account">
+        <h2>
+          <Icon name="user" /> Thông tin tài khoản
+        </h2>
+        <dl className="profile-identity" aria-label="Thông tin chỉ đọc">
+          <div>
+            <dt>Email</dt>
+            <dd className="email-value">
+              <Icon name="mail" width="16" height="16" />
+              {user.email}
+            </dd>
+          </div>
+          <div>
+            <dt>Vai trò</dt>
+            <dd className="profile-role">{user.roles.join(', ')}</dd>
+          </div>
+          <div>
+            <dt>Trạng thái</dt>
+            <dd data-status={user.status}>{user.status}</dd>
+          </div>
+        </dl>
         <form
           ref={form}
           onSubmit={async (e) => {
@@ -575,19 +586,37 @@ function Profile({
         </form>
         {saveStatus && <ProfileUpdateStatus status={saveStatus} />}
       </article>
-      <MediaUpload
-        scope="avatar"
-        resourceId={user.id}
-        kind="IMAGE"
-        writes={writes}
-        saved={async () => {
-          const { avatarUrl } = matchingId(await profileApi.read(), user.id);
-          onSaved({ avatarUrl });
-        }}
-      />
-      <article className="api-card">
+      <article className="api-card profile-photo">
+        <h2>
+          <Icon name="pencil" /> Ảnh đại diện
+        </h2>
+        <div className="profile-current-photo">
+          <AccountAvatar
+            source={user.avatarUrl}
+            name={user.fullName}
+            label="Ảnh đại diện của bạn"
+            large
+          />
+          <div>
+            <strong>Ảnh hiện tại</strong>
+            <p>PNG, JPEG hoặc WebP, tối đa 2 MB.</p>
+          </div>
+        </div>
+        <MediaUpload
+          scope="avatar"
+          resourceId={user.id}
+          kind="IMAGE"
+          writes={writes}
+          saved={async () => {
+            const { avatarUrl } = matchingId(await profileApi.read(), user.id);
+            onSaved({ avatarUrl });
+          }}
+        />
+      </article>
+      <article className="api-card profile-password">
+        <Icon name="lock" />
         <PasswordForm mode="change" profileUpdateFeedback />
       </article>
-    </>
+    </section>
   );
 }
