@@ -1,0 +1,115 @@
+.dialog {
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  max-height: 90dvh;
+  overflow: auto;
+  padding: clamp(18px, 4vw, 26px);
+  border: 1px solid var(--cms-line);
+  border-radius: 20px;
+  background: var(--cms-surface);
+  color: var(--cms-ink);
+  box-shadow: 0 20px 70px #101c3833;
+}
+.dialog::backdrop {
+  background: rgb(15 23 42 / 42%);
+  backdrop-filter: blur(3px);
+}
+.heading,
+.buttons,
+.counts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.heading span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  color: var(--cms-link);
+  background: var(--cms-blue-surface);
+}
+.heading span[data-danger='true'] {
+  background: light-dark(#fee2e2, #502528);
+  color: light-dark(#be123c, #fda4af);
+}
+.heading span[data-warning] {
+  background: light-dark(#fff3d7, #493616);
+  color: light-dark(#a15b08, #ffdf98);
+}
+.dialog .buttons {
+  flex-wrap: wrap;
+}
+@media (max-width: 420px) {
+  .dialog .buttons button {
+    width: 100%;
+  }
+}
+.heading svg {
+  width: 24px;
+  height: 24px;
+}
+.dialog .heading h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.35;
+  font-weight: 700;
+  color: inherit;
+}
+.dialog .body p {
+  margin: 16px 0 0;
+  line-height: 1.6;
+  font-size: 0.94rem;
+  color: var(--cms-muted);
+}
+.counts {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.counts strong {
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: light-dark(#e2f8ee, #143f31);
+  color: light-dark(#076648, #9af0c8);
+}
+.counts strong[data-draft] {
+  background: light-dark(#fff3d7, #493616);
+  color: light-dark(#874b00, #ffdf98);
+}
+.buttons {
+  margin-top: 22px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--cms-line);
+  padding-top: 18px;
+}
+.dialog .buttons button {
+  border-radius: 10px;
+  padding: 9px 20px;
+  min-height: 40px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  border: 1px solid transparent;
+}
+.buttons .cancel {
+  background: var(--cms-surface-muted);
+  color: var(--cms-ink);
+}
+.buttons .primary {
+  background: var(--cms-blue);
+  color: white;
+}
+.buttons .primary[data-danger='true'] {
+  background: #c82939;
+}
+.buttons button:hover {
+  filter: brightness(0.94);
+}
+.buttons button:focus-visible {
+  outline: 2px solid var(--cms-link);
+  outline-offset: 3px;
+}

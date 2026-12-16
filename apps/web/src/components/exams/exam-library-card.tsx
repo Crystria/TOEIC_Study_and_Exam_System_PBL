@@ -13,7 +13,7 @@ export function ExamLibraryCard({ test, practice }: { test: LibraryTest; practic
   const number = test.title.match(/\btest\s*(\d{1,3})\b/i)?.[1];
   return (
     <Link
-      href={`/exam/${encodeURIComponent(test.id)}${practice ? '?entry=practice' : ''}`}
+      href={`/exam/${encodeURIComponent(test.id)}${practice || test.type === 'PART' ? '?entry=practice' : ''}`}
       className="api-card api-exam-card"
       aria-label={`Mở đề thi: ${test.title}`}
     >
@@ -24,7 +24,8 @@ export function ExamLibraryCard({ test, practice }: { test: LibraryTest; practic
       <div>
         <h2>{test.title}</h2>
         <p>
-          {test.type} · {test.questionCount} câu · {test.durationSeconds / 60} phút
+          {test.type === 'PART' ? 'Luyện theo Part' : 'Full Test'} · {test.questionCount} câu{' '}
+          {test.type === 'FULL' && '· ' + test.durationSeconds / 60 + ' phút'}
         </p>
       </div>
       <Icon name="arrow" />

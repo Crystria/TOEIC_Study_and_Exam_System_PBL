@@ -124,3 +124,31 @@ export function assertBundle(items: TestItem[], bundle: QuestionBundle, key?: An
   if (errors.length)
     throw new ConflictException({ message: 'Test content is not available', details: errors });
 }
+
+export const partLimits = [6, 25, 39, 30, 30, 16, 54];
+export function publicationErrors(
+  items: TestItem[],
+  duration: number,
+  draft: boolean,
+  allowParts: boolean,
+) {
+  if (!draft && !allowParts) return fullStructureErrors(items, duration);
+  const errors: string[] = [];
+  if (duration !== 7200) errors.push('Thời lượng Full Test phải là 120 phút.');
+  if (new Set(items.map((q) => q.questionId)).size !== items.length) errors.push('Câu hỏi bị lặp.');
+  const ordered = [...items].sort((a, b) => a.orderNo - b.orderNo);
+  if (
+    ordered.some(
+      (q, i) =>
+        q.orderNo !== i + 1 || !partLimits[q.part - 1] || (i > 0 && q.part < ordered[i - 1].part),
+    )
+  )
+    errors.push('Thứ tự câu hoặc Part không hợp lệ.');
+  if (!draft && !items.length) errors.push('Cần ít nhất một Part để xuất bản.');
+  partLimits.forEach((limit, i) => {
+    const count = items.filter((q) => q.part === i + 1).length;
+    if (count > limit || (!draft && count > 0 && count !== limit))
+      errors.push('Part ' + (i + 1) + ' cần ' + limit + ' câu.');
+  });
+  return errors;
+}

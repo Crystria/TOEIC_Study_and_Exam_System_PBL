@@ -76,6 +76,7 @@ function permitted(app: BridgeConfig['app'], path: string, method: string): bool
       )
     )
       return true;
+    if (app === 'cms' && /^tests\/question-usage\/[^/]+$/.test(path)) return true;
     if (app === 'cms' && /^tests\/cms-metadata(?:\/[^/]+)?$/.test(path)) return true;
     if (
       app === 'cms' &&
@@ -95,7 +96,8 @@ function permitted(app: BridgeConfig['app'], path: string, method: string): bool
   if (
     app === 'cms' &&
     method === 'POST' &&
-    (/^(questions|question-groups)\/[^/]+\/media\/presign$/.test(path) ||
+    (path === 'tests/media/presign' ||
+      /^(questions|question-groups)\/[^/]+\/media\/presign$/.test(path) ||
       /^learning\/vocabularies\/[^/]+\/media\/(presign|confirm)$/.test(path))
   )
     return true;
@@ -131,6 +133,8 @@ export function requiredRoles(path: string, method: string): readonly string[] {
     return ['CONTENT_ADMIN'];
   if (/^(questions|question-groups)(?:\/|$)/.test(path))
     return writeMethods.has(method) ? ['CONTENT_ADMIN'] : ['CONTENT_ADMIN', 'SYSTEM_ADMIN'];
+  if (path === 'tests/media/presign') return ['CONTENT_ADMIN'];
+  if (path.startsWith('tests/question-usage/')) return ['CONTENT_ADMIN'];
   if (path.startsWith('tests/cms-metadata')) return ['CONTENT_ADMIN'];
   if (/^tests(?:\/[^/]+)?$/.test(path) && writeMethods.has(method)) return ['CONTENT_ADMIN'];
   return [];

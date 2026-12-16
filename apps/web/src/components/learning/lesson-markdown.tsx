@@ -3,25 +3,31 @@ import { Fragment, type ReactNode } from 'react';
 import { parseLessonMarkdown, safeMarkdownHref } from '../../lib/learning/markdown';
 
 function Inline({ text }: { text: string }) {
-  const pattern = /\*\*([^*]+)\*\*|`([^`]+)`|\*([^*]+)\*|\[([^\]]+)\]\(([^)]+)\)/g;
+  const pattern =
+    /\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|`([^`]+)`|\*([^*]+)\*|\[([^\]]+)\]\(([^)]+)\)/g;
   const content: ReactNode[] = [];
   let cursor = 0;
   for (const match of text.matchAll(pattern)) {
     const index = match.index ?? 0;
     if (index > cursor) content.push(text.slice(cursor, index));
-    const href = match[5] ? safeMarkdownHref(match[5]) : undefined;
+    const [, both, bold, code, italic, label, url] = match;
+    const href = url ? safeMarkdownHref(url) : undefined;
     content.push(
       <Fragment key={index}>
-        {match[1] ? (
-          <strong>{match[1]}</strong>
-        ) : match[2] ? (
-          <code>{match[2]}</code>
-        ) : match[3] ? (
-          <em>{match[3]}</em>
+        {both ? (
+          <strong>
+            <em>{both}</em>
+          </strong>
+        ) : bold ? (
+          <strong>{bold}</strong>
+        ) : code ? (
+          <code>{code}</code>
+        ) : italic ? (
+          <em>{italic}</em>
         ) : href ? (
-          <a href={href}>{match[4]}</a>
+          <a href={href}>{label}</a>
         ) : (
-          match[4]
+          label
         )}
       </Fragment>,
     );

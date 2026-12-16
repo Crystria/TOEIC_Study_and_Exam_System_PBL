@@ -22,7 +22,8 @@ export function isCmsContentMutation(path: string, method: string) {
     isTopicVocabularyDeletion(path, method) ||
     (['PATCH', 'DELETE'].includes(method) && new RegExp(`^${collection}/[^/]+$`).test(path)) ||
     (method === 'POST' &&
-      (/^(questions|question-groups)\/[^/]+\/media\/presign$/.test(path) ||
+      (path === 'tests/media/presign' ||
+        /^(questions|question-groups)\/[^/]+\/media\/presign$/.test(path) ||
         /^learning\/vocabularies\/[^/]+\/media\/(presign|confirm)$/.test(path)))
   );
 }

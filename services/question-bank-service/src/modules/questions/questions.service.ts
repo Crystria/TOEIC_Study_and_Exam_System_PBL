@@ -1,5 +1,12 @@
+import { existingQuestion } from './duplicates';
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ServiceUnavailableException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { writeOutbox } from '@toeic/common';
 import { Prisma } from '../../generated/prisma';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -68,11 +75,15 @@ export class QuestionsService {
     }));
   }
   async create(dto: CreateQuestionDto, createdBy?: string) {
-    const id = randomUUID();
-    await contentTransaction(this.prisma, async (tx) =>
-      this.createInTransaction(tx, id, dto, createdBy),
-    );
-    return this.findById(id, true);
+    assertQuestion(dto);
+    const result = await contentTransaction(this.prisma, async (tx) => {
+      const existing = await existingQuestion(tx, dto);
+      if (existing) return { id: existing, reused: true };
+      const id = randomUUID();
+      await this.createInTransaction(tx, id, dto, createdBy);
+      return { id, reused: false };
+    });
+    return { ...(await this.findById(result.id, true)), reused: result.reused };
   }
   async createInTransaction(
     tx: Prisma.TransactionClient,
@@ -124,7 +135,44 @@ export class QuestionsService {
     });
     return this.findById(id, true);
   }
-  async remove(id: string) {
+  private async assertUnused(id: string, authorization: string) {
+    const base = process.env.EXAM_SERVICE_URL || 'http://localhost:3003';
+    let inUse: boolean;
+    try {
+      const response = await fetch(
+        new URL('/api/v1/tests/question-usage/' + encodeURIComponent(id), base),
+        {
+          headers: { authorization },
+          redirect: 'error',
+          signal: AbortSignal.timeout(4000),
+        },
+      );
+      if (!response.ok) throw new Error('Exam service unavailable');
+      const usage: unknown = await response.json();
+      if (
+        !usage ||
+        typeof usage !== 'object' ||
+        !('questionId' in usage) ||
+        usage.questionId !== id ||
+        !('inUse' in usage) ||
+        typeof usage.inUse !== 'boolean'
+      )
+        throw new Error('Invalid usage response');
+      inUse = usage.inUse;
+    } catch {
+      throw new ServiceUnavailableException({
+        code: 'QUESTION_USAGE_UNAVAILABLE',
+        message: 'Cannot verify question usage',
+      });
+    }
+    if (inUse)
+      throw new ConflictException({
+        code: 'QUESTION_IN_USE',
+        message: 'Question belongs to a published test or saved draft',
+      });
+  }
+  async remove(id: string, authorization: string) {
+    await this.assertUnused(id, authorization);
     await contentTransaction(this.prisma, async (tx) => {
       const q = await this.record(id, tx);
       if (q.groupId) await this.assertNotLastMember(tx, q.groupId);
