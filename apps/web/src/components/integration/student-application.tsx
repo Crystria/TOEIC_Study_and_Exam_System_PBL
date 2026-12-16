@@ -11,7 +11,7 @@ import { failureMessage, validationFields } from '../../lib/integration/client';
 import { matchingId, type User } from '../../lib/integration/contracts';
 import { StudentShell } from '../layout/student-shell';
 import { GrammarContent } from './grammar-content';
-import { ServerExamDetail, ServerHistory, ServerAttemptScreen } from './exam-flow';
+import { RecentAttempts, ServerExamDetail, ServerHistory, ServerAttemptScreen } from './exam-flow';
 import { ExamLibraryCard } from '../exams/exam-library-card';
 import { flashcardTopicHref, VocabularySession } from './vocabulary-session';
 import { SharedVocabulary } from './shared-vocabulary';
@@ -143,7 +143,7 @@ function StudentDomain({
       /* transport rejects invalid IDs */
     }
   }
-  if (path === '/dashboard') return <ApiDashboard />;
+  if (path === '/dashboard') return <ApiDashboard name={user.fullName} />;
   if (path.startsWith('/study/vocabulary')) {
     const personal = search.get('library') === 'personal';
     const topicId = personal ? search.get('topic') : parts[2];
@@ -269,17 +269,66 @@ function ProgressCards() {
     </>
   );
 }
-function ApiDashboard() {
+
+function LatestFullTest() {
+  const state = useResource('dashboard-full-test', (signal) =>
+    analyticsApi.progress('ALL_TIME', signal),
+  );
+  const summary = state.data;
+  // Trend pages run oldest first. For equal completion times the API picks the first attempt ID.
+  const last = summary?.scoreTrend.at(-1);
+  const score =
+    summary && !summary.trendTruncated && last
+      ? summary.scoreTrend.find((row) => row.completedAt === last.completedAt)
+      : undefined;
+  return (
+    <article className="api-card study-metric study-metric-score">
+      <h2>
+        <Icon name="trophy" /> Full Test gần nhất
+      </h2>
+      <ResourceState {...state} retry={state.reload} />
+      {summary &&
+        (summary.latest === null ? (
+          <>
+            <p>Chưa có điểm Full Test</p>
+            <Link href="/exam">
+              Thi thử ngay <Icon name="arrow" />
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="study-metric-value">
+              <strong>{summary.latest}</strong> / 990
+            </p>
+            {score?.totalScore === summary.latest && (
+              <p>
+                Listening {score.scoreListening} · Reading {score.scoreReading}
+              </p>
+            )}
+          </>
+        ))}
+    </article>
+  );
+}
+
+const shortcuts = [
+  ['layers', 'Flashcard', '/study/vocabulary?review=today'],
+  ['target', 'Quiz', '/study/vocabulary'],
+  ['clipboard', 'Thi thử', '/exam'],
+  ['book', 'Ngữ pháp', '/study/grammar'],
+] as const;
+
+function ApiDashboard({ name }: { name: string }) {
   const state = useResource('streak', (signal) => analyticsApi.streak(signal));
   return (
     <section className="member-dashboard">
       <header>
-        <h1>Mỗi ngày, tiến thêm một bước</h1>
-        <p>Tải lại trang sau khi học để xem tiến độ mới nhất.</p>
+        <h1>{name.trim() ? `Xin chào, ${name.trim()}!` : 'Xin chào!'}</h1>
+        <Link href="/analytics">
+          <Icon name="chart" /> Xem thống kê chi tiết <Icon name="arrow" />
+        </Link>
       </header>
-      <RecentVocabularyLists />
       <div className="dashboard-metrics">
-        <ProgressCards />
         <ResourceState {...state} retry={state.reload} />
         {state.data && (
           <article className="api-card study-metric study-metric-streak">
@@ -292,11 +341,20 @@ function ApiDashboard() {
             <p>Dài nhất {state.data.longest} ngày</p>
           </article>
         )}
+        <ProgressCards />
+        <LatestFullTest />
       </div>
-      <Blocked>
-        Mục tiêu và thời gian học chưa có dữ liệu. Xem điểm Full Test và tiến độ chi tiết tại{' '}
-        <Link href="/analytics">trang Thống kê</Link>.
-      </Blocked>
+      <nav className="dashboard-shortcuts" aria-label="Truy cập nhanh">
+        {shortcuts.map(([icon, label, href]) => (
+          <Link key={label} href={href}>
+            <Icon name={icon} />
+            {label}
+            <Icon name="chevron" width="16" height="16" />
+          </Link>
+        ))}
+      </nav>
+      <RecentVocabularyLists />
+      <RecentAttempts />
     </section>
   );
 }
