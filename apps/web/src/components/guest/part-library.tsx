@@ -1,5 +1,6 @@
 'use client';
 
+import { SearchForm } from '../integration/search-form';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { GatewayError } from '../../lib/integration/client';
@@ -81,16 +82,15 @@ export function PartLibrary({
           Thi Full Test
         </MemberAction>
       </div>
-      <label className="part-search">
-        <Icon name="search" />
-        <input
-          type="search"
-          placeholder="Tìm theo tên đề thi"
-          aria-label="Tìm theo tên đề thi"
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-        />
-      </label>
+      <SearchForm
+        title="Danh sách đề"
+        total={pending ? undefined : data?.total}
+        unit="đề"
+        placeholder="Tìm theo tên đề thi"
+        value={initial.keyword}
+        onInput={setInput}
+        onSearch={(value) => setSearch({ keyword: value, page: 1 })}
+      />
       {pending || loading ? (
         <p role="status">Đang tải đề thi…</p>
       ) : !data ? (

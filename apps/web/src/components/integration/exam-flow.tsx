@@ -1,4 +1,5 @@
 'use client';
+import { ChoiceButtons } from '../ui/choice-buttons';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -68,13 +69,12 @@ export function ServerExamDetail({
           <div className="member-exam-columns">
             <fieldset disabled={busy || uncertain || !writes}>
               <legend className="sr-only">Chuẩn bị làm bài</legend>
-              <label className="api-field">
-                Chế độ
-                <select aria-label="Chế độ" value={mode} onChange={(e) => setMode(e.target.value)}>
-                  <option value="FULL">Thi thử Full Test</option>
-                  <option value="PART">Luyện một hoặc nhiều Part</option>
-                </select>
-              </label>
+              <ChoiceButtons
+                label="Chế độ"
+                value={mode}
+                onChange={setMode}
+                options={{ FULL: 'Thi thử Full Test', PART: 'Luyện một hoặc nhiều Part' }}
+              />
               {mode === 'PART' && (
                 <>
                   <ResourceState {...available} retry={available.reload} />
@@ -229,14 +229,12 @@ export function ServerHistory() {
     <section className="member-history">
       <header>
         <h1>Lịch sử làm bài</h1>
-        <label className="api-field">
-          Chế độ
-          <select value={search.get('mode') ?? ''} onChange={(e) => changeMode(e.target.value)}>
-            <option value="">Tất cả</option>
-            <option value="FULL">Full Test</option>
-            <option value="PART">Luyện Part</option>
-          </select>
-        </label>
+        <ChoiceButtons
+          label="Chế độ"
+          value={search.get('mode') ?? ''}
+          onChange={changeMode}
+          options={{ '': 'Tất cả', FULL: 'Full Test', PART: 'Luyện Part' }}
+        />
       </header>
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
       {!!state.data?.items.length && <AttemptHistoryTable items={state.data.items} />}

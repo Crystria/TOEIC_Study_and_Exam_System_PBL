@@ -85,6 +85,8 @@ function AuthenticatedStudent({
     viewParams.delete('status');
     viewParams.delete('word');
     viewParams.delete('size');
+    viewParams.delete('sort');
+    viewParams.delete('direction');
     viewParams.delete('unavailable');
   }
   const practiceEntry = /^\/exam\/[^/]+$/.test(path) && search.get('entry') === 'practice';
@@ -368,6 +370,11 @@ function GrammarLibrary() {
       <LearningLibraryNav kind="grammar" />
       <div className="personal-learning-filters">
         <SearchForm
+          key={params.get('keyword') ?? ''}
+          title="Danh sách bài học"
+          total={state.data?.total}
+          unit="bài"
+          placeholder="Tìm bài học…"
           value={params.get('keyword') ?? ''}
           onSearch={(keyword) => update({ keyword, page: '1' })}
         />
@@ -493,6 +500,11 @@ function ExamLibrary({ practice }: { practice: boolean }) {
           : 'Chọn đề để thi Full Test hoặc luyện theo Part.'}
       </p>
       <SearchForm
+        key={params.get('keyword') ?? ''}
+        title="Danh sách đề"
+        total={state.data?.total}
+        unit="đề"
+        placeholder="Tìm tên đề thi…"
         value={params.get('keyword') ?? ''}
         onSearch={(keyword) => update({ keyword, page: '1' })}
       />

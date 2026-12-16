@@ -195,49 +195,54 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
         </Link>
       )}
       {topicId && <ResourceState {...topic} retry={topic.reload} />}
-      <div className="personal-learning-heading">
-        <div>
-          <h2>
-            {kind === 'grammar'
-              ? 'Bài ngữ pháp của tôi'
-              : topicId
-                ? (topic.data?.name ?? 'Từ vựng của tôi')
-                : 'Danh sách từ vựng của tôi'}
-          </h2>
-          <p>
-            {pagination
-              ? `${pagination.total} ${kind === 'grammar' ? 'bài học' : topicId ? 'từ vựng' : 'chủ đề'}`
-              : 'Nội dung cá nhân'}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="api-primary"
-          title={kind === 'grammar' ? 'Thêm bài ngữ pháp' : undefined}
-          aria-label={kind === 'grammar' ? 'Thêm bài ngữ pháp' : undefined}
-          disabled={Boolean(topicId && !topic.data)}
-          onClick={() => {
-            setEditing(
-              kind === 'grammar'
-                ? { kind: 'lessons' }
-                : topicId
-                  ? { kind: 'words', topicId }
-                  : { kind: 'topics' },
-            );
-          }}
-        >
-          {kind === 'grammar' ? <Icon name="plus" /> : topicId ? '+ Thêm từ vựng' : '+ Thêm chủ đề'}
-        </button>
-      </div>
+
       {kind === 'vocabulary' && <FlashcardPracticeSettings limit={limit} onSave={setLimit} />}
       {topicId && topic.data && (
         <VocabularySessionStart topicId={topicId} scope="PERSONAL" limit={limit} />
       )}
       <div className="personal-learning-filters">
         <SearchForm
+          key={search.get('keyword') ?? ''}
+          total={pagination?.total}
+          title={
+            kind === 'grammar'
+              ? 'Bài học của tôi'
+              : topicId
+                ? (topic.data?.name ?? 'Từ vựng của tôi')
+                : 'Chủ đề của tôi'
+          }
+          unit={kind === 'grammar' ? 'bài' : topicId ? 'từ' : 'chủ đề'}
+          placeholder={
+            kind === 'grammar' ? 'Tìm bài học…' : topicId ? 'Tìm từ hoặc nghĩa…' : 'Tìm chủ đề…'
+          }
           value={search.get('keyword') ?? ''}
           onSearch={(keyword) => update({ keyword, page: '1' })}
-        />
+        >
+          <button
+            type="button"
+            className="api-primary"
+            title={kind === 'grammar' ? 'Thêm bài ngữ pháp' : undefined}
+            aria-label={kind === 'grammar' ? 'Thêm bài ngữ pháp' : undefined}
+            disabled={Boolean(topicId && !topic.data)}
+            onClick={() => {
+              setEditing(
+                kind === 'grammar'
+                  ? { kind: 'lessons' }
+                  : topicId
+                    ? { kind: 'words', topicId }
+                    : { kind: 'topics' },
+              );
+            }}
+          >
+            {kind === 'grammar' ? (
+              <Icon name="plus" />
+            ) : topicId ? (
+              '+ Thêm từ vựng'
+            ) : (
+              '+ Thêm chủ đề'
+            )}
+          </button>
+        </SearchForm>
       </div>
       {notice && (
         <p role="status" className="personal-learning-notice">

@@ -26,13 +26,6 @@
   color: var(--api-blue);
 }
 
-.grammar-library .personal-learning-heading {
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  margin: 20px 0 12px;
-}
-
 .grammar-library .personal-learning-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -59,7 +52,6 @@
   font-weight: 400;
 }
 
-.api-root .grammar-library .personal-learning-filters .api-search-form button,
 .api-root .grammar-library.personal-learning-library button.api-primary,
 .api-root .grammar-reader button.grammar-complete {
   background: #2858e6;
@@ -71,13 +63,12 @@
   padding-inline: 14px;
 }
 
-.api-root .grammar-library .personal-learning-filters .api-search-form button:hover,
 .api-root .grammar-library button.api-primary:enabled:hover,
 .api-root .grammar-reader button.grammar-complete:enabled:hover {
   background: #1947d4;
 }
 
-.api-root .grammar-library .personal-learning-heading button.api-primary {
+.api-root .grammar-library .library-title button.api-primary {
   display: grid;
   place-items: center;
   width: 44px;
@@ -420,10 +411,6 @@ aside.grammar-outline {
 }
 
 @media (max-width: 480px) {
-  .grammar-library .api-search-form button {
-    width: 8rem;
-  }
-
   .grammar-library .personal-learning-preview {
     padding: 12px;
   }

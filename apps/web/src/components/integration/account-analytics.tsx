@@ -1,4 +1,5 @@
 'use client';
+import { ChoiceButtons } from '../ui/choice-buttons';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -38,19 +39,15 @@ function ExamHistory({ revision }: { revision: number }) {
         <h2>
           Lịch sử làm bài <span>Toàn bộ</span>
         </h2>
-        <label>
-          Loại bài{' '}
-          <select
-            value={mode}
-            onChange={(e) => {
-              setMode(e.target.value === 'FULL' ? 'FULL' : 'PART');
-              setPage(1);
-            }}
-          >
-            <option value="FULL">Full Test</option>
-            <option value="PART">Luyện Part</option>
-          </select>
-        </label>
+        <ChoiceButtons
+          label="Loại bài"
+          value={mode}
+          options={{ FULL: 'Full Test', PART: 'Luyện Part' }}
+          onChange={(next) => {
+            setMode(next === 'FULL' ? 'FULL' : 'PART');
+            setPage(1);
+          }}
+        />
       </div>
       <ResourceState {...state} retry={state.reload} empty={history?.items.length === 0} />
       {history && history.items.length > 0 && (
@@ -234,20 +231,12 @@ export function AccountAnalytics() {
           className="analytics-filters analytics-filters--account"
           aria-label="Bộ lọc thống kê"
         >
-          <div>
-            <label htmlFor="account-analytics-range">Khoảng thời gian</label>
-            <select
-              id="account-analytics-range"
-              value={range}
-              onChange={(e) => router.push('/analytics?timeRange=' + e.target.value)}
-            >
-              {Object.entries(ranges).map(([key, v]) => (
-                <option key={key} value={key}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ChoiceButtons
+            label="Khoảng thời gian"
+            value={range}
+            options={ranges}
+            onChange={(next) => router.push('/analytics?timeRange=' + next)}
+          />
           <button type="button" onClick={refresh}>
             <Icon name="refresh" width="18" height="18" /> Làm mới
           </button>

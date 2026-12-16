@@ -460,27 +460,31 @@
   gap: 10px;
   margin: 14px 0;
 }
-.api-search-form {
-  display: flex;
+.student-main:has(.api-root) {
+  max-width: none;
+  padding-inline: clamp(16px, 2vw, 24px);
+}
+.student-main .api-root:not(.api-root-exam) {
+  padding-inline: 0;
+}
+.student-main .api-root:has(.library-toolbar, .analytics-page, .member-history, .member-dashboard) {
+  max-width: none;
+  padding-top: 0;
+}
+
+.api-root .reference-exam .choice-buttons {
+  margin-bottom: 12px;
+}
+.api-root .reference-exam .choice-buttons label span {
+  padding: 6px 8px;
+  min-height: 36px;
+  font-size: 0.8rem;
+}
+.api-root .analytics-filters--account {
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin: 20px 0;
 }
-.api-search-form .api-field {
-  flex: 1 1 220px;
-  max-width: 420px;
-  min-width: 0;
-  margin: 0;
-}
-.api-root .api-search-form input,
-.api-root .api-search-form button {
-  height: 46px;
-  min-height: 46px;
-  margin: 0;
-}
-.api-search-form button {
-  flex-shrink: 0;
+.api-root .analytics-filters--account .choice-buttons {
+  flex: 1 1 auto;
 }
 .personal-learning-tabs {
   display: flex;
@@ -541,9 +545,7 @@
   flex-wrap: wrap;
   gap: 0 24px;
 }
-.personal-learning-filters > form {
-  flex: 1 1 300px;
-}
+
 .personal-learning-notice {
   padding: 10px 14px;
   margin: 16px 0;
@@ -682,13 +684,6 @@
   list-style: revert;
 }
 @media (max-width: 480px) {
-  .api-search-form {
-    gap: 10px;
-    flex-wrap: nowrap;
-  }
-  .api-search-form .api-field {
-    flex: 1 1 0;
-  }
   .personal-learning-heading {
     align-items: stretch;
     flex-direction: column;

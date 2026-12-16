@@ -1,5 +1,6 @@
 'use client';
 
+import { PlaybackRateButtons } from '../ui/choice-buttons';
 import { useEffect, useRef, useState } from 'react';
 import {
   buildAudioTimeline,
@@ -321,19 +322,7 @@ export function ExamAudio({
             </svg>
           </summary>
           <div className="reference-exam-audio-menu">
-            <label>
-              Tốc độ phát
-              <select
-                aria-label="Tốc độ phát audio"
-                value={rate}
-                disabled={disabled}
-                onChange={(event) => setRate(event.target.value)}
-              >
-                <option value="0.8">0.8×</option>
-                <option value="1">1×</option>
-                <option value="1.2">1.2×</option>
-              </select>
-            </label>
+            <PlaybackRateButtons value={rate} disabled={disabled} onChange={setRate} />
             <button type="button" disabled={disabled} onClick={() => seekTo(0, 0)}>
               Nghe lại từ đầu
             </button>

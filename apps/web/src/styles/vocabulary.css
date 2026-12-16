@@ -757,12 +757,6 @@
   margin-bottom: 24px;
 }
 
-.api-root .vocabulary-tools .api-search-form {
-  flex: 1 1 340px;
-  max-width: 480px;
-  margin: 0;
-}
-
 .api-root:has(.vocabulary-nav, .personal-vocabulary-nav) .api-search-form .api-field {
   min-width: 0;
   flex: 1 1 0;
@@ -771,7 +765,6 @@
   font-weight: 600;
 }
 
-.api-root:has(.vocabulary-nav, .personal-vocabulary-nav) .api-search-form button,
 .api-root .vocabulary-session-start button.api-primary,
 .api-root .vocabulary-session .button--primary {
   background: #2858e6;
@@ -782,7 +775,6 @@
   box-shadow: 0 5px 12px #2858e61c;
 }
 
-.api-root:has(.vocabulary-nav, .personal-vocabulary-nav) .api-search-form button:hover,
 .api-root .vocabulary-session-start button.api-primary:enabled:hover,
 .api-root .vocabulary-session .button--primary:enabled:hover {
   background: #1947d4;
@@ -945,15 +937,15 @@
   font-size: 0.92rem;
 }
 
-.api-root .vocabulary-session-start .api-field {
-  flex: 1 1 230px;
-  min-width: 0;
-  margin: 0;
+.api-root .vocabulary-session-start button.api-primary {
+  min-height: 42px;
+  padding-inline: 20px;
 }
 
-.api-root .vocabulary-session-start button.api-primary {
-  flex: 1 1 230px;
-  min-height: 48px;
+@media (max-width: 600px) {
+  .api-root .vocabulary-session-start button.api-primary {
+    width: 100%;
+  }
 }
 
 @media (max-width: 540px) {
@@ -1393,5 +1385,68 @@
   .word-list .shared-vocabulary-detail {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+}
+
+.api-root .library-toolbar:has(.topic-sort) {
+  container: topic-toolbar / inline-size;
+  gap: 16px 20px;
+}
+.api-root .library-toolbar:has(.topic-sort) .library-title {
+  margin-right: auto;
+}
+.api-root .topic-sort {
+  position: relative;
+  min-width: 0;
+}
+.api-root .topic-sort .choice-buttons > div {
+  gap: 5px;
+}
+.api-root .topic-sort .choice-buttons label span {
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.api-root .topic-direction {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  color: var(--api-blue);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 24px;
+  cursor: pointer;
+}
+.api-root .topic-direction:hover {
+  text-decoration: underline;
+}
+.api-root .library-toolbar:has(.topic-sort) .api-search-form {
+  flex-basis: 280px;
+  max-width: 400px;
+}
+@container topic-toolbar (max-width: 820px) {
+  .api-root .library-title {
+    flex-basis: 100%;
+  }
+  .api-root .library-toolbar:has(.topic-sort) .api-search-form {
+    max-width: none;
+  }
+}
+@container topic-toolbar (max-width: 540px) {
+  .api-root .topic-sort,
+  .api-root .library-toolbar:has(.topic-sort) .api-search-form {
+    width: 100%;
+    max-width: none;
+  }
+  .api-root .topic-sort .choice-buttons label,
+  .api-root .topic-sort .choice-buttons label span {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 0;
   }
 }

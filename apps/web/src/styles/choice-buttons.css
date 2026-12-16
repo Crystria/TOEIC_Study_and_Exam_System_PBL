@@ -1,0 +1,66 @@
+.choice-buttons {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.choice-buttons > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.choice-buttons label {
+  position: relative;
+  margin: 0;
+  display: flex;
+  cursor: pointer;
+}
+:is(.api-root, .player-audio, .reference-exam) .choice-buttons label input[type='radio'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+.choice-buttons label span {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 7px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface, white);
+}
+.choice-buttons label:hover span,
+.choice-buttons input:checked + span {
+  color: var(--theme-link, #2454dc);
+  border-color: currentColor;
+  background: var(--theme-accent-surface, #edf2ff);
+}
+.choice-buttons input:checked + span {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.choice-buttons input:focus-visible + span {
+  outline: 3px solid var(--api-blue, #2454dc);
+  outline-offset: 2px;
+}
+.choice-buttons input:disabled + span {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.player-audio-heading .choice-buttons label span,
+.reference-exam-audio-menu .choice-buttons label span {
+  padding: 5px 8px;
+  min-height: 34px;
+  font-size: 0.8rem;
+}
+.reference-exam .reference-exam-audio-menu {
+  min-width: 218px;
+}

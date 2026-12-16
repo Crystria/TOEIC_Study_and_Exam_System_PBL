@@ -1,6 +1,8 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- The repository validates server media URLs. */
 
+import { ChoiceButtons } from '../ui/choice-buttons';
+import { fetchAllTopics, sortTopics } from '@/lib/learning/topic-order';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -172,12 +174,45 @@ export function SharedVocabulary({
 }
 
 function VocabularyCatalog({ ownerId }: { ownerId: string }) {
-  const review = useSearchParams().get('review') === 'today';
+  const search = useSearchParams();
+  const review = search.get('review') === 'today';
+  const requested = search.get('sort');
+  const sort = requested === 'learned' || requested === 'mastered' ? requested : 'due';
+  const ascending = search.get('direction') === 'asc';
   const { params, keyword, update } = useVocabularyQuery();
   const [limit, setLimit] = useFlashcardPracticeLimit(ownerId);
-  const topics = useResource(`shared-vocabulary-topics:${params}`, (signal) =>
-    studentVocabularyApi.topics(params, signal),
-  );
+  const page = Number(params.get('page') || 1);
+  const size = Number(params.get('size') || 20);
+  const serverPage =
+    review ||
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    !Number.isInteger(size) ||
+    size < 1 ||
+    size > 50;
+  const key = serverPage ? 'page:' + params : 'ranked:' + keyword;
+  const topics = useResource('shared-vocabulary-topics:' + ownerId + ':' + key, async (signal) => {
+    if (serverPage) return studentVocabularyApi.topics(params, signal);
+    const items = await fetchAllTopics((number) =>
+      studentVocabularyApi.topics(
+        new URLSearchParams({ keyword, page: String(number), size: '50' }),
+        signal,
+      ),
+    );
+    return { items, total: items.length, page: 1, size: items.length };
+  });
+  const result =
+    serverPage || !topics.data
+      ? topics.data
+      : {
+          page,
+          size,
+          total: topics.data.total,
+          items: sortTopics(topics.data.items, sort, ascending).slice(
+            (page - 1) * size,
+            page * size,
+          ),
+        };
 
   return (
     <>
@@ -187,15 +222,40 @@ function VocabularyCatalog({ ownerId }: { ownerId: string }) {
       {review && <h2>Chọn danh sách để luyện tập</h2>}
       <div className="vocabulary-tools">
         <FlashcardPracticeSettings limit={limit} onSave={setLimit} />
-        <SearchForm
-          key={keyword}
-          value={keyword}
-          onSearch={(value) => update({ keyword: value })}
-        />
       </div>
-      <ResourceState {...topics} retry={topics.reload} empty={topics.data?.items.length === 0} />
+      <SearchForm
+        title="Danh sách chủ đề"
+        filters={
+          !review && (
+            <div className="topic-sort">
+              <ChoiceButtons
+                label="Sắp xếp theo"
+                value={sort}
+                options={{ due: 'Cần ôn', learned: 'Đã học', mastered: 'Đã thuộc' }}
+                onChange={(next) => update({ sort: next })}
+              />
+              <button
+                className="topic-direction"
+                type="button"
+                title={ascending ? 'Đổi sang giảm dần' : 'Đổi sang tăng dần'}
+                onClick={() => update({ direction: ascending ? '' : 'asc' })}
+              >
+                <span aria-hidden="true">{ascending ? '↑' : '↓'}</span>{' '}
+                {ascending ? 'Tăng dần' : 'Giảm dần'}
+              </button>
+            </div>
+          )
+        }
+        total={topics.data?.total}
+        unit="chủ đề"
+        placeholder="Tìm chủ đề…"
+        key={keyword}
+        value={keyword}
+        onSearch={(value) => update({ keyword: value })}
+      />
+      <ResourceState {...topics} retry={topics.reload} empty={result?.items.length === 0} />
       <div className="vocabulary-list-grid shared-vocabulary-list-grid">
-        {topics.data?.items.map((topic, index) => (
+        {result?.items.map((topic, index) => (
           <VocabularyListCard
             key={topic.id}
             art={<TopicArt className="vocabulary-topic-art" name={topic.name} index={index} />}
@@ -208,7 +268,7 @@ function VocabularyCatalog({ ownerId }: { ownerId: string }) {
           />
         ))}
       </div>
-      {topics.data && <ServerPagination result={topics.data} />}
+      {result && <ServerPagination result={result} />}
     </>
   );
 }
@@ -313,8 +373,15 @@ function VocabularyTopicWords({ topicId }: { topicId: string }) {
   const rows = outside && pinned.data ? [pinned.data, ...items] : items;
   return (
     <>
-      <h2>Danh sách từ vựng</h2>
-      <SearchForm key={keyword} value={keyword} onSearch={(value) => update({ keyword: value })} />
+      <SearchForm
+        title="Danh sách từ vựng"
+        total={words.data?.total}
+        unit="từ"
+        placeholder="Tìm từ hoặc nghĩa…"
+        key={keyword}
+        value={keyword}
+        onSearch={(value) => update({ keyword: value })}
+      />
       <div className="vocabulary-status-filters" role="group" aria-label="Lọc theo trạng thái học">
         {wordFilters.map(({ value, label }) => (
           <button

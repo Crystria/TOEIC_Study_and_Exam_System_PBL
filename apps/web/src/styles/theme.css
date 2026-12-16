@@ -63,7 +63,6 @@
 
 :root[data-theme='dark']
   :is(
-    .sidebar-tip,
     .demo-notice,
     .api-state,
     .personal-learning-preview,
@@ -156,7 +155,6 @@
   :is(
     .text-link,
     .skip-link,
-    .sidebar-tip a,
     .demo-notice a,
     .greeting-dot,
     .panel-bottom-link a,
@@ -297,7 +295,6 @@
 :root[data-theme='dark']
   :is(
     .avatar,
-    .sidebar-tip-icon,
     .stat-icon--blue,
     .activity-icon,
     .empty-state-icon,
