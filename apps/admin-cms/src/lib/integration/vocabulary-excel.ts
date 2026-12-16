@@ -1,29 +1,77 @@
-import { unzipSync } from 'fflate';
-import type { VocabularyImportRequest } from './content-api';
+import { strToU8, unzipSync, zipSync } from 'fflate';
+import type { VocabularyInput } from './content-api';
+import { vocabularyFields } from './vocabulary-fields';
 
 const MAX_WORKBOOK_BYTES = 4 * 1024 * 1024;
 const MAX_XML_BYTES = 16 * 1024 * 1024;
 const MAX_WORDS = 5000;
-const MAX_LISTS = 100;
-const MAX_WORDS_PER_LIST = 2000;
 const WORKBOOK = 'xl/workbook.xml';
 const WORKBOOK_RELATIONSHIPS = 'xl/_rels/workbook.xml.rels';
 const SHARED_STRINGS = 'xl/sharedStrings.xml';
 const WORKSHEET_PATH = /^xl\/worksheets\/[^/]+\.xml$/;
+const SPREADSHEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const PACKAGE_NS = 'http://schemas.openxmlformats.org/package/2006';
+const RELATIONSHIPS_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+export const vocabularyWorkbookMimeType =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+export function createVocabularyWorkbookTemplate(): Uint8Array<ArrayBuffer> {
+  const headerCells = vocabularyFields.map(
+    ([, label], index) =>
+      `<c r="${String.fromCharCode(65 + index)}1" t="inlineStr"><is><t>${label}</t></is></c>`,
+  );
+  return zipSync({
+    '[Content_Types].xml': strToU8(`<Types xmlns="${PACKAGE_NS}/content-types">
+      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+      <Default Extension="xml" ContentType="application/xml"/>
+      <Override PartName="/xl/workbook.xml" ContentType="${vocabularyWorkbookMimeType}.main+xml"/>
+      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+    </Types>`),
+    '_rels/.rels': strToU8(`<Relationships xmlns="${PACKAGE_NS}/relationships">
+      <Relationship Id="rId1" Type="${RELATIONSHIPS_NS}/officeDocument" Target="xl/workbook.xml"/>
+    </Relationships>`),
+    [WORKBOOK]: strToU8(`<workbook xmlns="${SPREADSHEET_NS}" xmlns:r="${RELATIONSHIPS_NS}">
+      <bookViews><workbookView/></bookViews>
+      <sheets><sheet name="Từ vựng" sheetId="1" r:id="rId1"/></sheets>
+    </workbook>`),
+    [WORKBOOK_RELATIONSHIPS]: strToU8(`<Relationships xmlns="${PACKAGE_NS}/relationships">
+      <Relationship Id="rId1" Type="${RELATIONSHIPS_NS}/worksheet" Target="worksheets/sheet1.xml"/>
+    </Relationships>`),
+    'xl/worksheets/sheet1.xml': strToU8(`<worksheet xmlns="${SPREADSHEET_NS}">
+      <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+      <cols>
+        <col min="1" max="3" width="20" customWidth="1"/>
+        <col min="4" max="6" width="32" customWidth="1"/>
+      </cols>
+      <sheetData><row r="1">${headerCells.join('')}</row></sheetData>
+    </worksheet>`),
+  });
+}
 
 const headers = {
   word: ['tu vung', 'word', 'vocabulary'],
   partOfSpeech: ['tu loai', 'part of speech'],
-  phonetic: ['phien am', 'phonetic', 'pronunciation', 'ipa'],
+  phonetic: ['phien am', 'phien am ipa', 'phonetic', 'pronunciation', 'ipa'],
   definition: ['nghia viet', 'nghia tieng viet', 'vietnamese meaning', 'vietnamese definition'],
   englishDefinition: ['english definition', 'dinh nghia tieng anh'],
-  example: ['vi du', 'example', 'examples'],
-  list: ['list', 'danh sach', 'topic', 'chu de'],
+  example: ['vi du', 'vi du tieng anh', 'example', 'examples'],
 } as const;
 
 type Field = keyof typeof headers;
 type Columns = Map<Field, string>;
-type Row = { number: string; cells: Map<string, string> };
+type Row = { number: number; cells: Map<string, string>; invalidCells: Set<string> };
+
+export type VocabularyWorkbookRow = {
+  rowNumber: number;
+  input: VocabularyInput;
+};
+export type VocabularyWorkbookIssue = { rowNumber: number; message: string };
+export type ParsedVocabularyWorkbook = {
+  sheetName: string;
+  rows: VocabularyWorkbookRow[];
+  issues: VocabularyWorkbookIssue[];
+};
 
 function normalized(value: string) {
   return value.normalize('NFD').toLowerCase().replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();
@@ -80,22 +128,36 @@ function excelText(element: Element) {
 }
 
 function worksheetRows(sheet: Document, sharedStrings: string[]): Row[] {
-  return children(sheet, 'row').map((row, index) => {
+  let previousNumber = 0;
+  return children(sheet, 'row').map((row) => {
     const cells = new Map<string, string>();
+    const invalidCells = new Set<string>();
+    let cellRowNumber: string | undefined;
     for (const cell of Array.from(row.children)) {
-      const column = cell.getAttribute('r')?.match(/^[A-Z]+(?=\d+$)/)?.[0];
-      if (!column) continue;
+      const address = cell.getAttribute('r')?.match(/^([A-Z]+)([1-9]\d*)$/);
+      if (!address) continue;
+      const [, column, number] = address;
+      cellRowNumber ??= number;
       const type = cell.getAttribute('t');
-      const raw = children(cell, 'v')[0]?.textContent ?? '';
+      const cached = children(cell, 'v')[0];
+      const raw = cached?.textContent ?? '';
       const inline = type === 'inlineStr' ? children(cell, 'is')[0] : undefined;
       const value = inline
         ? excelText(inline)
         : type === 's' && raw
           ? sharedStrings[Number(raw)]
           : raw;
+      const missingFormulaResult =
+        !raw && !inline && (!cached || type !== 'str') && children(cell, 'f').length > 0;
+      if (type === 'e' || (type === 's' && raw && value === undefined) || missingFormulaResult) {
+        invalidCells.add(column);
+        continue;
+      }
       if (value?.trim()) cells.set(column, value.trim());
     }
-    return { number: row.getAttribute('r') ?? String(index + 1), cells };
+    const number = Number(row.getAttribute('r') ?? cellRowNumber);
+    previousNumber = Number.isSafeInteger(number) && number > 0 ? number : previousNumber + 1;
+    return { number: previousNumber, cells, invalidCells };
   });
 }
 
@@ -111,55 +173,53 @@ function columnMap(row: Row): Columns {
 }
 
 function readWords(rows: Row[], columns: Columns) {
-  if (!columns.has('list')) {
-    throw new Error('Thiếu cột List trong bảng từ vựng. Hãy chọn bản Excel có List ở mỗi dòng.');
-  }
-
-  type Words = VocabularyImportRequest['lists'][number]['words'];
-  const lists = new Map<string, { name: string; words: Words; seen: Set<string> }>();
+  const entries: VocabularyWorkbookRow[] = [];
+  const issues: VocabularyWorkbookIssue[] = [];
   const mappedColumns = Array.from(columns.values());
-  let wordCount = 0;
+  let checkedRows = 0;
 
   for (const row of rows) {
-    const get = (field: Field) => row.cells.get(columns.get(field) ?? '');
-    if (!mappedColumns.some((column) => row.cells.has(column))) continue;
-    const word = get('word');
-    const definition = get('definition');
-    const name = get('list');
-    if (!word || !definition || !name) {
-      throw new Error(`Dòng ${row.number} thiếu Từ vựng, Nghĩa Việt hoặc List.`);
+    if (!mappedColumns.some((column) => row.cells.has(column) || row.invalidCells.has(column))) {
+      continue;
     }
-    const key = name.normalize('NFC').toLowerCase();
-    const list = lists.get(key) ?? { name, words: [], seen: new Set<string>() };
-    const wordKey = word.normalize('NFC').toLowerCase();
-    if (list.seen.has(wordKey)) {
-      throw new Error(`Dòng ${row.number} trùng từ “${word}” trong ${name}.`);
+    checkedRows++;
+    if (checkedRows > MAX_WORDS) throw new Error('Tệp vượt giới hạn 5.000 dòng từ vựng.');
+
+    const get = (field: Field) => row.cells.get(columns.get(field) ?? '') ?? '';
+    const messages: string[] = [];
+    for (const [field, label, limit] of vocabularyFields) {
+      const value = get(field);
+      if (row.invalidCells.has(columns.get(field) ?? '')) {
+        messages.push(`Ô “${label}” chứa lỗi Excel.`);
+      } else if (!value && (field === 'word' || field === 'definition')) {
+        messages.push(`Thiếu “${label}”.`);
+      } else if (value.length > limit) {
+        messages.push(`“${label}” vượt quá ${limit.toLocaleString('vi-VN')} ký tự.`);
+      }
     }
-    const partOfSpeech = get('partOfSpeech');
-    const phonetic = get('phonetic');
-    const englishDefinition = get('englishDefinition');
-    const example = get('example');
-    if (
-      name.length > 120 ||
-      [word, partOfSpeech, phonetic].some((value) => (value?.length ?? 0) > 255) ||
-      [definition, englishDefinition, example].some((value) => (value?.length ?? 0) > 10000)
-    ) {
-      throw new Error(`Dòng ${row.number} chứa giá trị vượt quá độ dài cho phép.`);
+    if (messages.length) {
+      issues.push({ rowNumber: row.number, message: messages.join(' ') });
+      continue;
     }
-    list.seen.add(wordKey);
-    list.words.push({ word, partOfSpeech, phonetic, definition, englishDefinition, example });
-    lists.set(key, list);
-    wordCount += 1;
-    if (wordCount > MAX_WORDS || lists.size > MAX_LISTS || list.words.length > MAX_WORDS_PER_LIST) {
-      throw new Error('Tệp vượt giới hạn 5.000 từ, 100 danh sách hoặc 2.000 từ trong một List.');
-    }
+
+    entries.push({
+      rowNumber: row.number,
+      input: {
+        word: get('word'),
+        definition: get('definition'),
+        partOfSpeech: get('partOfSpeech'),
+        phonetic: get('phonetic'),
+        example: get('example'),
+        englishDefinition: get('englishDefinition'),
+      },
+    });
   }
 
-  if (!wordCount) throw new Error('Bảng Excel không có dòng từ vựng để nhập.');
-  return Array.from(lists.values(), ({ name, words }) => ({ name, words }));
+  if (!checkedRows) throw new Error('Bảng Excel không có dòng từ vựng để nhập.');
+  return { entries, issues };
 }
 
-export async function parseVocabularyWorkbook(file: File): Promise<VocabularyImportRequest> {
+export async function parseVocabularyWorkbook(file: File): Promise<ParsedVocabularyWorkbook> {
   if (!/\.xlsx$/i.test(file.name) || !file.size || file.size > MAX_WORKBOOK_BYTES) {
     throw new Error('Hãy chọn một tệp Excel .xlsx có dung lượng tối đa 4 MiB.');
   }
@@ -195,21 +255,9 @@ export async function parseVocabularyWorkbook(file: File): Promise<VocabularyImp
     for (const [index, row] of rows.entries()) {
       const columns = columnMap(row);
       if (!columns.has('word') || !columns.has('definition')) continue;
-      const isStudy4 = rows.slice(0, index).some(({ cells }) =>
-        Array.from(cells.values()).some((value) => {
-          const title = normalized(value);
-          return title.includes('complete toeic') && title.includes('study4');
-        }),
-      );
-      const source = isStudy4
-        ? 'study4-complete-toeic'
-        : normalized(file.name.replace(/(?: \(\d+\))?\.xlsx$/i, ''))
-            .replace(/[^a-z0-9]+/g, '-')
-            .slice(0, 160)
-            .replace(/^-+|-+$/g, '');
-      if (!source) throw new Error('Hãy đặt tên tệp Excel có chữ hoặc số để nhận diện bộ từ vựng.');
-      return { source, lists: readWords(rows.slice(index + 1), columns) };
+      const { entries, issues } = readWords(rows.slice(index + 1), columns);
+      return { sheetName: sheet.getAttribute('name') || 'Từ vựng', rows: entries, issues };
     }
   }
-  throw new Error('Không tìm thấy bảng có các cột Từ vựng, Nghĩa Việt và List.');
+  throw new Error('Không tìm thấy bảng có cột Từ vựng và Nghĩa tiếng Việt.');
 }

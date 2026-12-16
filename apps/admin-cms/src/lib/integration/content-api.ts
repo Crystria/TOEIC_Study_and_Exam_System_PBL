@@ -1,6 +1,7 @@
-import { gateway } from '../../../../web/src/lib/integration/client';
+import { GatewayError, gateway } from '../../../../web/src/lib/integration/client';
 import {
   MAX_VOCABULARY_IMPORT_BYTES,
+  vocabularyDuplicateCheckPath,
   vocabularyWorkbookImportPath,
 } from '../../../../web/src/lib/integration/cms-access';
 import {
@@ -29,6 +30,7 @@ export type VocabularyInput = {
   englishDefinition: string;
   partOfSpeech: string;
 };
+export type VocabularyTopic = { topicId: string; topicName?: string };
 type VocabularyImportWord = Pick<VocabularyInput, 'word' | 'definition'> & {
   [K in Exclude<keyof VocabularyInput, 'word' | 'definition'>]?: string | null;
 };
@@ -38,6 +40,42 @@ export type VocabularyImportRequest = {
 };
 
 export const MAX_VOCABULARY_BATCH_SIZE = 50;
+export const MAX_TOPIC_VOCABULARY_ASSIGNMENT_SIZE = 100;
+const MAX_VOCABULARY_DUPLICATE_CHECK_SIZE = 500;
+
+export const vocabularyWordKey = (word: string) => word.normalize('NFC').trim().toLowerCase();
+
+export function getVocabularyLookupFailure(error: unknown): string {
+  if (error instanceof GatewayError) {
+    switch (error.status) {
+      case 400:
+      case 422:
+        return 'Dữ liệu từ vựng không hợp lệ. Vui lòng kiểm tra nội dung và độ dài của từ.';
+      case 401:
+      case 403:
+      case 429:
+        return error.message;
+      case 404:
+        return 'Máy chủ chưa hỗ trợ kiểm tra từ trùng. Dữ liệu nhập được giữ lại.';
+    }
+  }
+  return 'Chưa thể kiểm tra từ trùng trong Kho từ vựng. Vui lòng thử lại.';
+}
+
+export function getDuplicateVocabularyWords(error: unknown): string[] | undefined {
+  if (!(error instanceof GatewayError) || error.status !== 409) return;
+  const payload = error.details as {
+    details?: { code?: string; duplicateWords?: unknown };
+  } | null;
+  const details = payload?.details;
+  if (
+    details?.code === 'DUPLICATE_VOCABULARY_WORD' &&
+    Array.isArray(details.duplicateWords) &&
+    details.duplicateWords.every((word) => typeof word === 'string')
+  )
+    return details.duplicateWords;
+}
+
 export const optionalVocabularyFields: readonly string[] = [
   'phonetic',
   'example',
@@ -45,6 +83,7 @@ export const optionalVocabularyFields: readonly string[] = [
   'partOfSpeech',
 ];
 const paths = { topics: 'vocabulary-topics', vocabulary: 'vocabularies', lessons: 'lessons' };
+const defaultLessonCategory = 'Ngữ pháp';
 const fields = {
   topics: ['topicName'],
   vocabulary: [
@@ -58,6 +97,29 @@ const fields = {
   ],
   lessons: ['lessonTitle', 'category', 'contentMarkdown', 'status'],
 };
+
+function parseVocabularyTopics(value: Record<string, unknown>): VocabularyTopic[] {
+  const primaryId = optionalText(value.topicId);
+  const primaryName = optionalText(value.topicName) ?? undefined;
+  const topics =
+    value.topics == null
+      ? []
+      : list(value.topics, (entry) => {
+          const topic = record(entry);
+          return {
+            topicId: id(topic.topicId),
+            topicName: optionalText(topic.topicName) ?? undefined,
+          };
+        });
+  const names = new Map(topics.map(({ topicId, topicName }) => [topicId, topicName]));
+  if (primaryId && primaryName && !names.has(primaryId)) names.set(primaryId, primaryName);
+  const ids =
+    value.topicIds == null
+      ? [...(primaryId ? [primaryId] : []), ...topics.map(({ topicId }) => topicId)]
+      : list(value.topicIds, id);
+  return [...new Set(ids)].map((topicId) => ({ topicId, topicName: names.get(topicId) }));
+}
+
 export function parseContent(kind: ContentKind, value: unknown) {
   const r = record(value);
   return {
@@ -68,15 +130,18 @@ export function parseContent(kind: ContentKind, value: unknown) {
     deleted: r.deletedAt != null,
     vocabularyCount:
       kind === 'topics' && r.vocabularyCount != null ? count(r.vocabularyCount) : null,
+    topicName: kind === 'vocabulary' ? optionalText(r.topicName) : undefined,
+    topics: kind === 'vocabulary' ? parseVocabularyTopics(r) : [],
     audioUrl: kind === 'vocabulary' ? mediaUrl(r.audioUrl) : null,
     imageUrl: kind === 'vocabulary' ? mediaUrl(r.imageUrl) : null,
     fields: Object.fromEntries(fields[kind].map((key) => [key, optionalText(r[key]) ?? ''])),
   };
 }
+
 export const contentApi = {
   list: (kind: ContentKind, params: URLSearchParams, signal?: AbortSignal) =>
     gateway(
-      `learning/admin/${paths[kind]}?${query(kind === 'lessons' ? 'adminLessons' : kind === 'topics' ? 'topics' : 'words', params)}`,
+      `learning/admin/${paths[kind]}?${query(kind === 'lessons' ? 'adminLessons' : kind === 'topics' ? 'topics' : 'adminWords', params)}`,
       { signal },
     ).then((v) => page(v, (x) => parseContent(kind, x))),
   read: (kind: ContentKind, itemId: string, signal?: AbortSignal) =>
@@ -84,14 +149,21 @@ export const contentApi = {
       matchingId(parseContent(kind, v), itemId),
     ),
   async save(kind: ContentKind, input: Record<string, string>, key: string, itemId?: string) {
+    if (kind === 'vocabulary' && !itemId && !input.topicId?.trim()) {
+      throw new Error('Vui lòng chọn chủ đề.');
+    }
     const body = Object.fromEntries(
-      fields[kind].map((k) => [
-        k,
-        kind === 'vocabulary' && optionalVocabularyFields.includes(k)
-          ? input[k]?.trim() || null
-          : input[k]?.trim(),
-      ]),
+      fields[kind]
+        .filter((field) => kind !== 'lessons' || field !== 'category')
+        .map((k) => [
+          k,
+          kind === 'vocabulary' && optionalVocabularyFields.includes(k)
+            ? input[k]?.trim() || null
+            : input[k]?.trim(),
+        ]),
     );
+    if (kind === 'lessons' && !itemId) body.category = defaultLessonCategory;
+    if (kind === 'vocabulary' && itemId && !body.topicId) delete body.topicId;
     const r = parseContent(
       kind,
       await gateway(`learning/admin/${paths[kind]}${itemId ? '/' + segment(itemId) : ''}`, {
@@ -103,8 +175,10 @@ export const contentApi = {
     return itemId ? matchingId(r, itemId) : r;
   },
   async createVocabularyBatch(topicId: string, rows: VocabularyInput[], key: string) {
+    if (!topicId.trim()) throw new Error('Vui lòng chọn chủ đề.');
     const body = {
       topicId,
+      rejectExistingWords: true,
       items: rows.map(
         ({ word, phonetic, definition, example, englishDefinition, partOfSpeech }) => ({
           word,
@@ -127,22 +201,55 @@ export const contentApi = {
       }),
     );
     const items = list(result.items, (item) => parseContent('vocabulary', item));
+    const requestedWords = new Set(rows.map(({ word }) => vocabularyWordKey(word)));
+    const savedWords = new Set(items.map((item) => vocabularyWordKey(item.title)));
     if (
       items.length !== rows.length ||
       new Set(items.map((item) => item.id)).size !== items.length ||
-      items.some((item) => item.fields.topicId !== topicId || item.deleted)
+      savedWords.size !== rows.length ||
+      items.some(
+        (item) =>
+          item.fields.topicId !== topicId ||
+          item.deleted ||
+          !requestedWords.has(vocabularyWordKey(item.title)),
+      )
     ) {
       throw new ContractError('items');
     }
+    return items;
+  },
+  async findExistingVocabularyWords(words: string[], signal?: AbortSignal) {
+    const checks: Promise<string[]>[] = [];
+    for (let i = 0; i < words.length; i += MAX_VOCABULARY_DUPLICATE_CHECK_SIZE) {
+      const chunk = words.slice(i, i + MAX_VOCABULARY_DUPLICATE_CHECK_SIZE);
+      checks.push(
+        gateway(vocabularyDuplicateCheckPath, {
+          method: 'POST',
+          body: { words: chunk },
+          signal,
+        }).then((result) => {
+          const requested = new Set(chunk.map(vocabularyWordKey));
+          const duplicates = list(record(result).duplicateWords, text);
+          if (duplicates.some((word) => !requested.has(word))) {
+            throw new ContractError('duplicateWords');
+          }
+          return duplicates;
+        }),
+      );
+    }
+    return [...new Set((await Promise.all(checks)).flat())];
   },
   async importVocabulary(body: VocabularyImportRequest, key: string) {
-    if (new TextEncoder().encode(JSON.stringify(body)).byteLength > MAX_VOCABULARY_IMPORT_BYTES) {
+    const request = { ...body, skipExistingWords: true };
+    if (
+      new TextEncoder().encode(JSON.stringify(request)).byteLength > MAX_VOCABULARY_IMPORT_BYTES
+    ) {
       throw new Error('Dữ liệu trong file Excel vượt quá giới hạn 4 MB sau khi đọc.');
     }
     const result = record(
       await gateway(vocabularyWorkbookImportPath, {
         method: 'POST',
-        body,
+        body: request,
         idempotencyKey: key,
         timeoutMs: 40_000,
       }),
@@ -153,11 +260,16 @@ export const contentApi = {
       createdCount: count(result.createdCount),
       updatedCount: count(result.updatedCount),
       unchangedCount: count(result.unchangedCount),
+      duplicateWords: list(result.duplicateWords, text),
     };
     if (
       summary.listCount !== body.lists.length ||
       summary.wordCount !== body.lists.reduce((total, list) => total + list.words.length, 0) ||
-      summary.wordCount !== summary.createdCount + summary.updatedCount + summary.unchangedCount
+      summary.wordCount !==
+        summary.createdCount +
+          summary.updatedCount +
+          summary.unchangedCount +
+          summary.duplicateWords.length
     ) {
       throw new ContractError('vocabulary import summary');
     }
@@ -171,15 +283,33 @@ export const contentApi = {
     )
       throw new ContractError('delete');
   },
-  async removeTopicVocabulary(topicId: string) {
+  async assignTopicVocabularies(topicId: string, itemIds: string[]) {
+    const vocabularyIds = [...new Set(itemIds)];
+    if (!vocabularyIds.length || vocabularyIds.length > MAX_TOPIC_VOCABULARY_ASSIGNMENT_SIZE) {
+      throw new ContractError('vocabularyIds');
+    }
     const result = record(
       await gateway(`learning/admin/${paths.topics}/${segment(topicId)}/${paths.vocabulary}`, {
+        method: 'POST',
+        body: { vocabularyIds },
+      }),
+    );
+    if (result.success !== true || count(result.assignedCount) !== vocabularyIds.length) {
+      throw new ContractError('assignedCount');
+    }
+  },
+  async removeTopicVocabulary(topicId: string, itemId?: string) {
+    const collection = `learning/admin/${paths.topics}/${segment(topicId)}/${paths.vocabulary}`;
+    const result = record(
+      await gateway(itemId ? `${collection}/${segment(itemId)}` : collection, {
         method: 'DELETE',
         timeoutMs: 40_000,
       }),
     );
-    if (result.success !== true) throw new ContractError('delete');
-    return count(result.deletedCount);
+    if (result.success !== true) throw new ContractError('detach');
+    const deletedCount = count(result.deletedCount);
+    if (itemId && deletedCount > 1) throw new ContractError('deletedCount');
+    return deletedCount;
   },
 };
 export const emptyQuestion = (part = 5): QuestionInput => ({

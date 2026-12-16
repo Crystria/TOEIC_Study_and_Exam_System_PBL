@@ -1,0 +1,4 @@
+{
+  "/api/frontend/[...path]/route": "app/api/frontend/[...path]/route.js",
+  "/study/grammar/page": "app/study/grammar/page.js"
+}

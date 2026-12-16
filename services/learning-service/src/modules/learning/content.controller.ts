@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Headers,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -16,6 +17,7 @@ import { Request } from 'express';
 import { ContractPipe } from '../../http';
 import { ContentService } from './content.service';
 import {
+  AdminVocabularyQuery,
   ContentInput,
   SearchQuery,
   VocabularyBulkInput,
@@ -31,10 +33,14 @@ function cid(req: Request) {
 @Controller('learning/admin')
 export class ContentAdminController {
   constructor(private readonly content: ContentService) {}
-  @Get('vocabulary-topics') listtopics(@Query() q: SearchQuery) {
+  @Get('vocabulary-topics')
+  @Roles(RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN)
+  listtopics(@Query() q: SearchQuery) {
     return this.content.list('topics', q, true);
   }
-  @Get('vocabulary-topics/:id') async gettopics(@Param('id', new ParseUUIDPipe()) id: string) {
+  @Get('vocabulary-topics/:id')
+  @Roles(RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN)
+  async gettopics(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.content.present('topics', await this.content.get('topics', id, true));
   }
   @Post('vocabulary-topics') createtopics(
@@ -60,17 +66,46 @@ export class ContentAdminController {
   ) {
     return this.content.remove('topics', id, actor, cid(req));
   }
-  @Delete('vocabulary-topics/:id/vocabularies') deleteTopicVocabulary(
+  @HttpCode(200)
+  @Post('vocabulary-topics/:id/vocabularies')
+  assignTopicVocabulary(
+    @CurrentUser('sub') actor: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ContractPipe('VocabularyTopicAssignment')) body: { vocabularyIds: string[] },
+    @Req() req: Request,
+  ) {
+    return this.content.assignTopicVocabulary(id, body.vocabularyIds, actor, cid(req));
+  }
+  @Delete('vocabulary-topics/:id/vocabularies') detachTopicVocabulary(
     @CurrentUser('sub') actor: string,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Req() req: Request,
   ) {
-    return this.content.removeTopicVocabulary(id, actor, cid(req));
+    return this.content.detachTopicVocabulary(id, actor, cid(req));
   }
-  @Get('vocabularies') listvocabularies(@Query() q: VocabularyQuery) {
+  @Delete('vocabulary-topics/:id/vocabularies/:vocabularyId') detachVocabularyFromTopic(
+    @CurrentUser('sub') actor: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('vocabularyId', new ParseUUIDPipe()) vocabularyId: string,
+    @Req() req: Request,
+  ) {
+    return this.content.detachTopicVocabulary(id, actor, cid(req), vocabularyId);
+  }
+  @Get('vocabularies')
+  @Roles(RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN)
+  listvocabularies(@Query() q: AdminVocabularyQuery) {
     return this.content.list('vocabularies', q, true);
   }
-  @Get('vocabularies/:id') async getvocabularies(@Param('id', new ParseUUIDPipe()) id: string) {
+  @HttpCode(200)
+  @Post('vocabularies/duplicates')
+  findDuplicateVocabulary(
+    @Body(new ContractPipe('VocabularyDuplicateCheck')) body: { words: string[] },
+  ) {
+    return this.content.findDuplicateVocabulary(body.words);
+  }
+  @Get('vocabularies/:id')
+  @Roles(RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN)
+  async getvocabularies(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.content.present('vocabularies', await this.content.get('vocabularies', id, true));
   }
   @Post('vocabularies') createvocabularies(
@@ -112,10 +147,14 @@ export class ContentAdminController {
   ) {
     return this.content.remove('vocabularies', id, actor, cid(req));
   }
-  @Get('lessons') listlessons(@Query() q: AdminLessonQuery) {
+  @Get('lessons')
+  @Roles(RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN)
+  listlessons(@Query() q: AdminLessonQuery) {
     return this.content.list('lessons', q, true);
   }
-  @Get('lessons/:id') async getlessons(@Param('id', new ParseUUIDPipe()) id: string) {
+  @Get('lessons/:id')
+  @Roles(RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN)
+  async getlessons(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.content.present('lessons', await this.content.get('lessons', id, true));
   }
   @Post('lessons') createlessons(

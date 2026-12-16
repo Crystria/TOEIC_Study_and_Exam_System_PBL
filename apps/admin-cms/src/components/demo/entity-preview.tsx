@@ -4,10 +4,12 @@ import { useSearchParams } from 'next/navigation';
 import { VocabularyActions } from '@/components/integration/vocabulary-actions';
 import { Button } from '@/components/ui/button';
 import { AccountRoles } from '@/components/users/account-controls';
+import { VocabularyWorkspaceIcon } from '@/components/vocabulary/vocabulary-workspace-ui';
 import { effectiveQuestion, validateRecord } from '@/lib/demo/workspace-validation';
 import {
   canManage,
   OPTION_KEYS,
+  vocabularyTopicIds,
   type EntityKind,
   type EntityMap,
   type WorkspaceState,
@@ -18,21 +20,27 @@ import { parseDemoRole } from '@/lib/demo/cms-fixtures';
 import { SafeMarkdown } from './workspace-primitives';
 import { MediaPreview } from './media-controls';
 import { useWorkspace } from './workspace-provider';
+import { DemoVocabularyBatch } from './vocabulary-batch';
+import { DemoVocabularyAttachment } from './vocabulary-topic-attachment';
 
 const missing = (value?: string) => value || 'Chưa có dữ liệu';
-export type VocabularyRemoval = { word: EntityMap['vocabulary'] } | { topic: EntityMap['topics'] };
+export type VocabularyRemoval =
+  | { word: EntityMap['vocabulary'] }
+  | { topic: EntityMap['topics']; word?: EntityMap['vocabulary'] };
 
 export function EntityPreview({
   kind,
   record,
   state: override,
   nested = false,
+  pageTitleShown = false,
   removeVocabulary,
 }: {
   kind: EntityKind;
   record: EntityMap[EntityKind];
   state?: WorkspaceState;
   nested?: boolean;
+  pageTitleShown?: boolean;
   removeVocabulary?: (removal: VocabularyRemoval) => void;
 }) {
   const { state: current } = useWorkspace();
@@ -45,79 +53,142 @@ export function EntityPreview({
     return (
       <article>
         <h2>{missing(r.title)}</h2>
-        <p>Chuyên mục: {missing(r.category)}</p>
         <SafeMarkdown text={r.contentMarkdown} />
       </article>
     );
   }
   if (kind === 'topics') {
     const r = record as EntityMap['topics'];
-    const words = state.vocabulary.filter((v) => v.topicId === r.id);
+    const words = state.vocabulary.filter((word) => vocabularyTopicIds(word).includes(r.id));
     const vocabularyParams = new URLSearchParams(params);
     vocabularyParams.set('fromTopic', r.id);
     return (
       <>
-        <h2>{missing(r.name)}</h2>
-        <p>{words.length} từ trong chủ đề.</p>
+        {!pageTitleShown && <h2>{missing(r.name)}</h2>}
+        <div className="vw-section-heading">
+          <h3>Từ vựng thuộc chủ đề</h3>
+          <span className="vw-count">{words.length} từ vựng</span>
+        </div>
         {removeVocabulary && (
-          <div className="ws-actions">
-            <Link
-              className="cms-link-button"
-              href={workspaceHref('vocabulary', state, vocabularyParams, 'new')}
-            >
-              Thêm từ vựng vào chủ đề
-            </Link>
-            <Button
-              variant="danger"
-              disabled={!words.length}
-              onClick={() => removeVocabulary({ topic: r })}
-            >
-              Xóa tất cả từ
-            </Button>
-          </div>
+          <DemoVocabularyBatch
+            key={r.id}
+            topic={r}
+            actions={
+              <div className="flex flex-wrap justify-end gap-2">
+                <DemoVocabularyAttachment topic={r} />
+                <Button
+                  variant="secondary"
+                  disabled={!words.length}
+                  onClick={() => removeVocabulary({ topic: r })}
+                >
+                  Gỡ tất cả từ
+                </Button>
+              </div>
+            }
+          />
         )}
-        <ul>
-          {words.map((word) => (
-            <li key={word.id} className="ws-topic-word">
-              <Link className="ws-link" href={workspaceHref('vocabulary', state, params, word.id)}>
-                {missing(word.word)}
-              </Link>
-              {removeVocabulary && (
-                <VocabularyActions
-                  editHref={workspaceHref('vocabulary', state, vocabularyParams, word.id, true)}
-                  onDelete={() => removeVocabulary({ word })}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+        {words.length ? (
+          <ul className="vw-list vw-topic-workspace" role="list">
+            {words.map((word) => (
+              <li key={word.id} className="vw-list-row vw-topic-row">
+                <span className="vw-list-marker" aria-hidden="true">
+                  <VocabularyWorkspaceIcon name="book" />
+                </span>
+                <div className="vw-list-copy">
+                  <div className="vw-word-heading">
+                    <Link
+                      className="vw-list-title"
+                      lang="en"
+                      href={workspaceHref('vocabulary', state, vocabularyParams, word.id)}
+                    >
+                      {missing(word.word)}
+                    </Link>
+                    <div className="vw-api-word-meta">
+                      {word.pronunciation && <span lang="en">{word.pronunciation}</span>}
+                      {word.partOfSpeech && (
+                        <span className="vw-api-pos" lang="en">
+                          {word.partOfSpeech}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {word.meaning && <p className="vw-muted">{word.meaning}</p>}
+                </div>
+                {removeVocabulary && (
+                  <div className="vw-row-actions">
+                    <VocabularyActions
+                      editHref={workspaceHref('vocabulary', state, vocabularyParams, word.id, true)}
+                      detach
+                      onDelete={() => removeVocabulary({ topic: r, word })}
+                    />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="vw-muted">Chủ đề này chưa có từ vựng.</p>
+        )}
       </>
     );
   }
   if (kind === 'vocabulary') {
     const r = record as EntityMap['vocabulary'];
-    const topic = state.topics.find((t) => t.id === r.topicId);
+    const topicIds = vocabularyTopicIds(r);
     return (
-      <article>
-        <h2 lang="en">{missing(r.word)}</h2>
-        <p lang="en">{missing(r.pronunciation)}</p>
-        <p>{missing(r.meaning)}</p>
-        <h3>English definition</h3>
-        <p lang={r.englishDefinition ? 'en' : undefined}>{missing(r.englishDefinition)}</p>
-        <p>
-          Chủ đề:{' '}
-          {topic ? (
-            <Link href={workspaceHref('topics', state, params, topic.id)}>
-              {missing(topic.name)}
-            </Link>
-          ) : r.topicId ? (
-            `Không tìm thấy chủ đề ${r.topicId}`
-          ) : (
-            'Chưa gắn chủ đề'
+      <article className="vw-demo-word">
+        {!pageTitleShown && <h2 lang="en">{missing(r.word)}</h2>}
+        <div className="vw-demo-word-meta">
+          {r.partOfSpeech && (
+            <span className="vw-count" lang="en">
+              {r.partOfSpeech}
+            </span>
           )}
-        </p>
-        <h3>Ví dụ</h3>
-        <p lang="en">{missing(r.example)}</p>
+          {r.pronunciation && (
+            <span className="vw-muted" lang="en">
+              {r.pronunciation}
+            </span>
+          )}
+        </div>
+        <dl>
+          <div>
+            <dt>Nghĩa tiếng Việt</dt>
+            <dd>{missing(r.meaning)}</dd>
+          </div>
+          <div>
+            <dt>Định nghĩa tiếng Anh</dt>
+            <dd lang={r.englishDefinition ? 'en' : undefined}>{missing(r.englishDefinition)}</dd>
+          </div>
+          <div>
+            <dt>Ví dụ</dt>
+            <dd lang={r.example ? 'en' : undefined}>{missing(r.example)}</dd>
+          </div>
+          <div>
+            <dt>Chủ đề</dt>
+            <dd>
+              {topicIds.length ? (
+                <ul className="flex flex-wrap gap-x-3 gap-y-1">
+                  {topicIds.map((id) => {
+                    const topic = state.topics.find((item) => item.id === id);
+                    return (
+                      <li key={id}>
+                        {topic ? (
+                          <Link href={workspaceHref('topics', state, params, id)}>
+                            {missing(topic.name)}
+                          </Link>
+                        ) : (
+                          `Không tìm thấy chủ đề ${id}`
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                'Chưa có chủ đề'
+              )}
+            </dd>
+          </div>
+        </dl>
       </article>
     );
   }
@@ -259,22 +330,29 @@ export function EntityPreview({
   if (kind === 'users') {
     const r = record as EntityMap['users'];
     return (
-      <article>
+      <article className="sys-demo-account-profile">
         <h2>{missing(r.fullName)}</h2>
-        <dl>
-          <dt>Email</dt>
-          <dd>{missing(r.email)}</dd>
-          <dt>Vai trò</dt>
-          <dd>
-            <AccountRoles roles={r.roles} />
-          </dd>
-          <dt>Trạng thái tài khoản</dt>
-          <dd>{r.status ? USER_STATUS_LABELS[r.status] : 'Chưa có trạng thái'}</dd>
+        <dl className="sys-account-meta">
+          <div>
+            <dt>Email</dt>
+            <dd>{missing(r.email)}</dd>
+          </div>
+          <div>
+            <dt>Vai trò</dt>
+            <dd>
+              <AccountRoles roles={r.roles} />
+            </dd>
+          </div>
+          <div>
+            <dt>Trạng thái tài khoản</dt>
+            <dd>
+              <span className="account-current-status" data-status={r.status}>
+                {r.status ? USER_STATUS_LABELS[r.status] : 'Chưa có trạng thái'}
+              </span>
+            </dd>
+          </div>
         </dl>
-        <p>
-          Thay đổi ở đây chỉ cập nhật bản ghi demo. Persona trên thanh công cụ không phụ thuộc bản
-          ghi này; audit logs vẫn chỉ đọc.
-        </p>
+        <p>Thay đổi trên tài khoản mẫu chỉ có hiệu lực trong phiên demo.</p>
       </article>
     );
   }

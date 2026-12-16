@@ -331,7 +331,10 @@ export class ProgressService {
         const where = {
           userId,
           nextReviewDate: { lte: new Date(vietnamDate(new Date()) + 'T00:00:00.000Z') },
-          vocabulary: { deletedAt: null, topic: { deletedAt: null }, topicId: query.topicId },
+          vocabulary: {
+            deletedAt: null,
+            memberships: { some: { topicId: query.topicId, topic: { deletedAt: null } } },
+          },
         };
         const [rows, total] = await Promise.all([
           tx.userVocabularyProgress.findMany({
@@ -375,7 +378,10 @@ export class ProgressService {
             where: {
               userId,
               nextReviewDate: { lte: new Date(vietnamDate(new Date()) + 'T00:00:00.000Z') },
-              vocabulary: { deletedAt: null, topic: { deletedAt: null } },
+              vocabulary: {
+                deletedAt: null,
+                memberships: { some: { topic: { deletedAt: null } } },
+              },
             },
           }),
           tx.userLessonProgress.count({ where: { userId } }),

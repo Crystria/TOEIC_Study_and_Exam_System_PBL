@@ -51,7 +51,9 @@ integration('P2 Auth through Gateway with real PostgreSQL, Mailpit, RabbitMQ and
     userEmail: string,
     userToken: string,
     userRefresh: string;
-  const password = 'P2-Test-2026!',
+  const adminName = 'P2 System Admin',
+    updatedUserName = 'Updated Name',
+    password = 'P2-Test-2026!',
     objects = new Set<string>();
   const api = () => request(gateway.getHttpServer());
   const register = (email: string) =>
@@ -171,7 +173,12 @@ integration('P2 Auth through Gateway with real PostgreSQL, Mailpit, RabbitMQ and
       process.execPath,
       [resolve(__dirname, '../../../scripts/bootstrap-system-admin.mjs')],
       {
-        env: { ...process.env, ADMIN_BOOTSTRAP_EMAIL: email, ADMIN_BOOTSTRAP_PASSWORD: password },
+        env: {
+          ...process.env,
+          ADMIN_BOOTSTRAP_EMAIL: email,
+          ADMIN_BOOTSTRAP_NAME: adminName,
+          ADMIN_BOOTSTRAP_PASSWORD: password,
+        },
         stdio: 'pipe',
         windowsHide: true,
       },
@@ -413,7 +420,7 @@ integration('P2 Auth through Gateway with real PostgreSQL, Mailpit, RabbitMQ and
     const patched = await api()
       .patch('/api/v1/users/me')
       .auth(userToken, { type: 'bearer' })
-      .send({ fullName: 'Updated Name', phoneNumber: null });
+      .send({ fullName: updatedUserName, phoneNumber: null });
     expect(patched.status).toBe(200);
     expect(patched.body.phoneNumber).toBeNull();
     expect(patched.body.passwordHash).toBeUndefined();
@@ -495,6 +502,9 @@ integration('P2 Auth through Gateway with real PostgreSQL, Mailpit, RabbitMQ and
     expect(audit.status).toBe(200);
     expect(audit.body.items[0]).toMatchObject({
       actorUserId: adminId,
+      actorName: adminName,
+      targetUserId: userId,
+      targetName: updatedUserName,
       action: 'USER_ROLES_CHANGED',
       beforeData: { roles: ['USER'] },
       afterData: { roles: ['CONTENT_ADMIN'] },
@@ -858,6 +868,34 @@ integration('P2 Auth through Gateway with real PostgreSQL, Mailpit, RabbitMQ and
     ).toEqual(
       expect.arrayContaining([{ action: 'PASSWORD_RESET' }, { action: 'PASSWORD_CHANGED' }]),
     );
+  });
+
+  it('lists only learner-only accounts for USER while retaining multi-role admins in admin filters', async () => {
+    const keyword = randomUUID();
+    for (const roles of [['USER'], ['USER', 'CONTENT_ADMIN'], ['SYSTEM_ADMIN', 'USER'], []]) {
+      await db.user.create({
+        data: {
+          fullName: keyword,
+          email: randomUUID() + '@example.test',
+          roles: { create: roles.map((roleCode) => ({ roleCode })) },
+        },
+      });
+    }
+    const list = (role?: string) =>
+      api()
+        .get('/api/v1/admin/users')
+        .query({ keyword, role, size: 1 })
+        .auth(adminToken, { type: 'bearer' })
+        .expect(200);
+    expect((await list()).body.total).toBe(4);
+    expect((await list('USER')).body).toMatchObject({
+      items: [{ roles: ['USER'] }],
+      total: 1,
+      totalPages: 1,
+    });
+    for (const role of ['CONTENT_ADMIN', 'SYSTEM_ADMIN']) {
+      expect((await list(role)).body.items).toMatchObject([{ roles: [role, 'USER'] }]);
+    }
   });
 
   it('reads user detail by ID only for a system administrator', async () => {

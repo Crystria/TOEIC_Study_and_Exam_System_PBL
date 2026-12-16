@@ -269,7 +269,7 @@ try {
 }
 ```
 
-SYSTEM_ADMIN không tự có quyền CONTENT_ADMIN đối với Learning. Có thể dùng hai tài khoản riêng hoặc để SYSTEM_ADMIN cấp thêm quyền cho tài khoản khác qua CMS. Đăng xuất/đăng nhập lại sau khi đổi quyền.
+SYSTEM_ADMIN có thể tìm kiếm và xem chi tiết bài học ngữ pháp, từ vựng và chủ đề từ vựng. Tạo, chỉnh sửa, nhập hoặc xóa nội dung cần vai trò CONTENT_ADMIN. Đăng xuất và đăng nhập lại sau khi đổi quyền.
 
 ## 7. Lập lại chỉ mục tìm kiếm và kiểm tra sau restore
 

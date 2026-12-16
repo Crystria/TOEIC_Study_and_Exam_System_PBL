@@ -25,10 +25,16 @@ const report = {
   errors: [],
   realGatewayCheck: null,
 };
-const words = Array.from({ length: 5 }, (_, i) => ({
+const vocabularyFixture = (i) => ({
   ...f.wireWord,
   vocabularyId: '40000000-0000-4000-8000-' + String(i + 1).padStart(12, '0'),
   word: 'Word ' + (i + 1),
+});
+const words = Array.from({ length: 5 }, (_, i) => vocabularyFixture(i));
+const otherTopic = { topicId: '70000000-0000-4000-8000-000000000001', topicName: 'Existing topic' };
+const bankWords = Array.from({ length: 12 }, (_, i) => ({
+  ...vocabularyFixture(i),
+  topicIds: i === 10 ? [otherTopic.topicId] : [],
 }));
 const vs = {
   sessionId: '50000000-0000-4000-8000-000000000001',
@@ -49,7 +55,8 @@ const state = {
   draft: [],
   question: null,
   lesson: f.wireLesson,
-  topic: f.wireTopic,
+  topic: { ...f.wireTopic, vocabularyCount: 0 },
+  topicAssignments: [],
   group: null,
   lastTest: null,
 };
@@ -63,6 +70,19 @@ for (let part = 1; part <= 7; part++)
       orderNo: refs.length + 1,
     });
 const detail = { ...f.wireTest, questions: refs };
+const bankWordResponse = (word) => {
+  const topics = word.topicIds.map((topicId) => ({
+    topicId,
+    topicName: topicId === otherTopic.topicId ? otherTopic.topicName : state.topic.topicName,
+  }));
+  return {
+    ...word,
+    topicId: topics[0]?.topicId ?? null,
+    topicName: topics[0]?.topicName ?? null,
+    topics,
+  };
+};
+
 async function wire(route) {
   const r = route.request(),
     u = new URL(r.url()),
@@ -70,6 +90,7 @@ async function wire(route) {
     m = r.method(),
     b = r.postData() ? JSON.parse(r.postData()) : undefined;
   let body;
+  let status = 200;
   if (p === 'auth/session' || p === 'auth/login') {
     if (m === 'POST') assert.equal(typeof b.deviceId, 'string');
     body = { user: safeUser };
@@ -123,16 +144,67 @@ async function wire(route) {
   else if (p === 'questions') body = f.wirePage([]);
   else if (p === 'learning/admin/lessons' && m === 'POST') {
     assert.ok(r.headers()['idempotency-key']);
+    assert.equal(b.category, 'Ngữ pháp');
     state.lesson = { ...f.wireLesson, ...b };
     body = state.lesson;
   } else if (p === 'learning/admin/lessons') body = f.wirePage([state.lesson]);
   else if (p.startsWith('learning/admin/lessons/')) body = state.lesson;
   else if (p === 'learning/admin/vocabulary-topics' && m === 'POST') {
     assert.ok(r.headers()['idempotency-key']);
-    state.topic = { ...f.wireTopic, ...b };
+    state.topic = { ...state.topic, ...b };
     body = state.topic;
   } else if (p === 'learning/admin/vocabulary-topics') body = f.wirePage([state.topic]);
-  else if (p.startsWith('learning/admin/vocabulary-topics/')) body = state.topic;
+  else if (
+    p === `learning/admin/vocabulary-topics/${state.topic.topicId}/vocabularies` &&
+    m === 'POST'
+  ) {
+    assert.deepEqual(Object.keys(b), ['vocabularyIds']);
+    state.topicAssignments.push(b.vocabularyIds);
+    const selected = bankWords.filter((word) => b.vocabularyIds.includes(word.vocabularyId));
+    assert.equal(selected.length, b.vocabularyIds.length);
+    for (const word of selected) {
+      if (word.topicIds.includes(state.topic.topicId)) continue;
+      word.topicIds.push(state.topic.topicId);
+      state.topic.vocabularyCount += 1;
+    }
+    body = { success: true, assignedCount: selected.length };
+  } else if (
+    m === 'DELETE' &&
+    p.startsWith(`learning/admin/vocabulary-topics/${state.topic.topicId}/vocabularies`)
+  ) {
+    const onlyWord = p.split('/')[5];
+    const attached = bankWords.filter(
+      (word) =>
+        (!onlyWord || word.vocabularyId === onlyWord) &&
+        word.topicIds.includes(state.topic.topicId),
+    );
+    for (const word of attached) {
+      word.topicIds = word.topicIds.filter((topicId) => topicId !== state.topic.topicId);
+    }
+    state.topic.vocabularyCount -= attached.length;
+    body = { success: true, deletedCount: attached.length };
+  } else if (p === 'learning/admin/vocabularies' && m === 'GET') {
+    const topicId = u.searchParams.get('topicId');
+    const excludeTopicId = u.searchParams.get('excludeTopicId');
+    const topicStatus = u.searchParams.get('topicStatus');
+    const keyword = u.searchParams.get('keyword')?.toLowerCase() ?? '';
+    const page = Number(u.searchParams.get('page') ?? 1);
+    const size = Number(u.searchParams.get('size') ?? 20);
+    const matches = bankWords.filter(
+      (word) =>
+        (!topicId || word.topicIds.includes(topicId)) &&
+        (!excludeTopicId || !word.topicIds.includes(excludeTopicId)) &&
+        (topicStatus !== 'unassigned' || !word.topicIds.length) &&
+        (topicStatus !== 'assigned' || !!word.topicIds.length) &&
+        word.word.toLowerCase().includes(keyword),
+    );
+    body = {
+      items: matches.slice((page - 1) * size, page * size).map(bankWordResponse),
+      total: matches.length,
+      page,
+      size,
+    };
+  } else if (p.startsWith('learning/admin/vocabulary-topics/')) body = state.topic;
   else if (p === 'question-groups' && m === 'POST') {
     assert.equal(b.part, 7);
     assert.equal(b.questions.length, 1);
@@ -187,7 +259,7 @@ async function wire(route) {
     };
   else if (p === 'analytics/streak') body = { learningStreakDays: 0, longestStreak: 0 };
   else throw Error(`Unexpected stub request: ${m} ${p}`);
-  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 (async () => {
   let browser;
@@ -313,25 +385,140 @@ async function wire(route) {
     await check('CMS lesson create supports Markdown, status and idempotency', async () => {
       await page.goto(cms + '/lessons/new');
       await page.getByLabel('Tiêu đề', { exact: true }).fill('Lesson from CMS');
-      await page.getByLabel('Danh mục', { exact: true }).fill('Tenses');
+      assert.equal(await page.getByLabel('Danh mục', { exact: true }).count(), 0);
       await page
         .getByLabel('Nội dung Markdown', { exact: true })
         .fill('# Lesson\n<script>unsafe</script>');
       await page.getByLabel('Trạng thái', { exact: true }).selectOption('PUBLISHED');
       await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
       assert.equal(await page.locator('script').filter({ hasText: 'unsafe' }).count(), 0);
-      await page.getByRole('button', { name: 'Lưu lên server', exact: true }).click();
-      await page.waitForURL('**/lessons/' + f.wireLesson.lessonId + '?*');
+      await page.getByRole('button', { name: 'Tạo mới', exact: true }).click();
+      await page.waitForURL((url) => url.pathname === '/lessons/' + f.wireLesson.lessonId);
       await page.getByRole('heading', { name: 'Lesson from CMS', exact: true }).waitFor();
     });
     await check('CMS topic create uses topicName and server acknowledgement', async () => {
       await page.goto(cms + '/topics/new');
       await page.getByLabel('Tên chủ đề', { exact: true }).fill('Meetings');
-      await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
-      await page.getByRole('button', { name: 'Lưu lên server', exact: true }).click();
+      await page.getByRole('button', { name: 'Tạo chủ đề', exact: true }).click();
       await page.waitForURL('**/topics/' + f.wireTopic.topicId + '?*');
       await page.getByRole('heading', { name: 'Meetings', exact: true }).waitFor();
     });
+    await check(
+      'CMS selects assigned and unassigned words, adds memberships, and detaches from one topic',
+      async () => {
+        const topicUrl = page.url();
+        const assigned = page.getByRole('list', { name: 'Từ vựng thuộc chủ đề' });
+        const picker = page.getByRole('region', { name: 'Chọn từ trong Kho từ vựng' });
+        const bank = picker.getByRole('list', { name: 'Chọn từ trong Kho từ vựng' });
+        const bankFilter = picker.getByRole('combobox', { name: 'Tình trạng chủ đề' });
+        const openBank = () => page.getByRole('button', { name: 'Thêm từ có sẵn' }).click();
+        const openTopic = () =>
+          page.getByRole('button', { name: 'Về danh sách từ trong chủ đề' }).click();
+        const wordCheckbox = (word) => bank.getByRole('checkbox', { name: `Chọn từ “${word}”` });
+        const selectPage = picker.getByRole('button', {
+          name: 'Chọn tất cả trên trang này',
+          exact: true,
+        });
+        const search = async (keyword) => {
+          await picker.getByRole('searchbox', { name: 'Từ khóa' }).fill(keyword);
+          await picker.getByRole('button', { name: 'Tìm kiếm' }).click();
+        };
+        const submitSelected = () =>
+          picker.getByRole('button', { name: 'Thêm vào chủ đề', exact: true }).click();
+        await openBank();
+        await bankFilter.selectOption('unassigned');
+        await wordCheckbox('Word 1').check();
+        await bankFilter.selectOption('assigned');
+        await wordCheckbox('Word 11').waitFor();
+        await wordCheckbox('Word 1').waitFor({ state: 'hidden' });
+        await bank.getByRole('link', { name: otherTopic.topicName, exact: true }).waitFor();
+        await selectPage.click();
+        await picker.getByRole('status').filter({ hasText: 'Đã chọn 2 từ.' }).waitFor();
+        assert.equal(await wordCheckbox('Word 11').isChecked(), true);
+        assert.equal(await selectPage.isDisabled(), true);
+        await bankFilter.selectOption('');
+        await picker.getByRole('button', { name: 'Trang 2', exact: true }).click();
+        await wordCheckbox('Word 12').waitFor();
+        assert.equal(await wordCheckbox('Word 12').isChecked(), false);
+        await selectPage.click();
+        await picker.getByRole('status').filter({ hasText: 'Đã chọn 3 từ.' }).waitFor();
+        assert.equal(await wordCheckbox('Word 11').isChecked(), true);
+        assert.equal(await wordCheckbox('Word 12').isChecked(), true);
+        assert.equal(state.topicAssignments.length, 0);
+        await picker.getByRole('button', { name: 'Trang 1', exact: true }).click();
+        await wordCheckbox('Word 1').waitFor();
+        assert.equal(await wordCheckbox('Word 1').isChecked(), true);
+        assert.equal(await wordCheckbox('Word 2').isChecked(), false);
+        await search('Word 12');
+        await wordCheckbox('Word 12').waitFor();
+        await picker.getByText('Xem từ đã chọn', { exact: true }).click();
+        await picker.getByRole('button', { name: 'Bỏ chọn từ “Word 12”' }).click();
+        await picker.getByRole('status').filter({ hasText: 'Đã chọn 2 từ.' }).waitFor();
+        await submitSelected();
+        await picker.getByRole('status').filter({ hasText: 'Đã chọn 0 từ.' }).waitFor();
+        assert.deepEqual(state.topicAssignments, [
+          [bankWords[0].vocabularyId, bankWords[10].vocabularyId],
+        ]);
+        assert.deepEqual(bankWords[10].topicIds, [otherTopic.topicId, state.topic.topicId]);
+        await wordCheckbox('Word 12').waitFor();
+        await search('Word 11');
+        await wordCheckbox('Word 12').waitFor({ state: 'hidden' });
+        await bank.waitFor({ state: 'hidden' });
+        await openTopic();
+        await assigned.getByRole('link', { name: 'Word 1', exact: true }).waitFor();
+        await assigned.getByRole('link', { name: 'Word 11', exact: true }).waitFor();
+
+        await page.goto(cms + '/vocabulary');
+        const warehouse = page.getByRole('region', { name: 'Kho từ vựng' });
+        const topicFilter = warehouse.getByRole('combobox', { name: 'Chủ đề', exact: true });
+        const firstEntry = warehouse.getByRole('button', { name: 'Word 1', exact: true });
+        const secondEntry = warehouse.getByRole('button', { name: 'Word 2', exact: true });
+        await firstEntry.waitFor();
+        await secondEntry.waitFor();
+        const warehouseUrl = page.url();
+        const firstRow = warehouse.getByRole('listitem').filter({
+          has: page.getByRole('button', { name: 'Word 1', exact: true }),
+        });
+        const firstDetails = firstRow.locator('.vw-inline-word-details');
+        await firstEntry.click();
+        await firstDetails.waitFor();
+        assert.equal(page.url(), warehouseUrl);
+        await firstRow.getByRole('button', { name: 'Xem chi tiết', exact: true }).click();
+        await firstDetails.waitFor({ state: 'hidden' });
+        await topicFilter.selectOption('assigned');
+        await page.waitForURL((url) => url.searchParams.get('topicStatus') === 'assigned');
+        await secondEntry.waitFor({ state: 'hidden' });
+        await firstEntry.waitFor();
+        const sharedWord = warehouse.locator('.vw-api-word-row').filter({
+          has: page.getByRole('button', { name: 'Word 11', exact: true }),
+        });
+        await sharedWord.getByRole('link', { name: otherTopic.topicName, exact: true }).waitFor();
+        await sharedWord.getByRole('link', { name: state.topic.topicName, exact: true }).waitFor();
+        await topicFilter.selectOption('unassigned');
+        await page.waitForURL((url) => url.searchParams.get('topicStatus') === 'unassigned');
+        await firstEntry.waitFor({ state: 'hidden' });
+        await secondEntry.waitFor();
+
+        await page.goto(topicUrl);
+        const firstWord = assigned.getByRole('listitem').filter({
+          has: page.getByRole('link', { name: 'Word 1', exact: true }),
+        });
+        await firstWord.getByRole('button', { name: 'Gỡ từ khỏi chủ đề' }).click();
+        await firstWord.waitFor({ state: 'hidden' });
+        await assigned.getByRole('link', { name: 'Word 11', exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Gỡ tất cả từ' }).click();
+        await assigned.waitFor({ state: 'hidden' });
+        await openBank();
+        await bankFilter.selectOption('unassigned');
+        await bank.getByRole('link', { name: 'Word 1', exact: true }).waitFor();
+        await bankFilter.selectOption('assigned');
+        await bank.getByRole('link', { name: 'Word 11', exact: true }).waitFor();
+        await bank.getByRole('link', { name: otherTopic.topicName, exact: true }).waitFor();
+        assert.deepEqual(bankWords[10].topicIds, [otherTopic.topicId]);
+        assert.equal(state.topic.vocabularyCount, 0);
+        assert.equal(bankWords.length, 12);
+      },
+    );
     await check('CMS group create includes nested questions and correct Part', async () => {
       await page.goto(cms + '/groups/new');
       await page.getByLabel('Đoạn văn', { exact: false }).fill('Read this passage.');

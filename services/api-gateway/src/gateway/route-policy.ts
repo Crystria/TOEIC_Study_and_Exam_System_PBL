@@ -78,6 +78,8 @@ const AUTH_PUBLIC_PREFIXES = [
 
 const TEST_ATTEMPT_START = /^\/api\/v1\/tests\/[^/]+\/(?:part-)?attempts$/;
 const SUBMIT_PATH = /^\/api\/v1\/attempts\/[^/]+\/submit$/;
+const LEARNING_ADMIN_READ =
+  /^\/api\/v1\/learning\/admin\/(?:vocabulary-topics|vocabularies|lessons)(?:\/[^/]+)?$/;
 
 export function normalizePath(path: string): string {
   const withoutQuery = path.split('?')[0] ?? '/';
@@ -141,6 +143,10 @@ export function isPresignPath(method: string, path: string): boolean {
 
 export function requiredRoles(method: string, path: string): RoleCode[] {
   const normalized = normalizePath(path);
+
+  if (method === 'GET' && LEARNING_ADMIN_READ.test(normalized)) {
+    return [RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN];
+  }
 
   if (
     matchPrefix(normalized, '/api/v1/learning/admin') ||

@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -20,6 +21,10 @@ export class SearchQuery extends PageQuery {
 }
 export class VocabularyQuery extends SearchQuery {
   @IsOptional() @IsUUID() topicId?: string;
+}
+export class AdminVocabularyQuery extends VocabularyQuery {
+  @IsOptional() @IsIn(['assigned', 'unassigned']) topicStatus?: 'assigned' | 'unassigned';
+  @IsOptional() @IsUUID() excludeTopicId?: string;
 }
 export class LessonQuery extends SearchQuery {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(255) category?: string;
@@ -41,14 +46,17 @@ export interface VocabularyCreateItem {
 export interface VocabularyBulkInput {
   topicId: string;
   items: VocabularyCreateItem[];
+  rejectExistingWords?: boolean;
 }
 export interface VocabularyImportInput {
   source: string;
   lists: { name: string; words: VocabularyCreateItem[] }[];
+  skipExistingWords?: boolean;
 }
 export interface ContentInput extends Partial<VocabularyCreateItem> {
   topicName?: string;
-  topicId?: string;
+  topicId?: string | null;
+  expectedTopicId?: string | null;
   lessonTitle?: string;
   category?: string;
   contentMarkdown?: string;

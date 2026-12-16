@@ -286,7 +286,7 @@ async function cmsExtra() {
   );
   await check(
     'B-CMS-system-role-users-audit',
-    'SYSTEM_ADMIN gets users/audit; Learning denied, no inherited content permission',
+    'SYSTEM_ADMIN can filter users and read audit logs, lessons, vocabulary and topics',
     async () => {
       // A separate context keeps the existing CONTENT_ADMIN browser session isolated.
       await context.close();
@@ -300,16 +300,31 @@ async function cmsExtra() {
         .getByRole('heading', { name: /Người dùng|người dùng/ })
         .first()
         .waitFor();
+      await page.getByRole('combobox', { name: 'Lọc theo vai trò' }).selectOption('SYSTEM_ADMIN');
+      await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+      await page.waitForURL((url) => url.searchParams.get('role') === 'SYSTEM_ADMIN');
+      await page.locator('.account-list-scroll tbody tr').first().waitFor();
       const users = await responsive('cms-users');
       await go('http://localhost:3007', '/audit-logs');
       await page.getByRole('heading', { name: 'Nhật ký quản trị', exact: true }).waitFor();
       await page.getByRole('navigation', { name: 'Phân trang', exact: true }).waitFor();
       const audit = await responsive('cms-audit');
-      const denied = await context.request.get(
-        'http://localhost:3007/api/frontend/learning/admin/lessons',
-      );
-      assert.equal(denied.status(), 403);
-      return { storage, users, audit, learning: denied.status() };
+      const learning = {};
+      for (const [section, collection] of [
+        ['lessons', 'lessons'],
+        ['vocabulary', 'vocabularies'],
+        ['topics', 'vocabulary-topics'],
+      ]) {
+        const response = page.waitForResponse((r) =>
+          r.url().includes('/api/frontend/learning/admin/' + collection + '?'),
+        );
+        await go('http://localhost:3007', '/' + section);
+        learning[section] = (await response).status();
+        assert.equal(learning[section], 200);
+        await page.getByText(/Bạn chỉ có quyền xem/).waitFor();
+        assert.equal(await page.locator('main a[href*="/new"], main a[href*="/edit"]').count(), 0);
+      }
+      return { storage, users, audit, learning };
     },
   );
 }
