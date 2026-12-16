@@ -103,8 +103,21 @@ describe('P1 public methods and Learning roles', () => {
     expect(isPublicPath('/api/v1/auth/verify-email', 'GET')).toBe(false);
     expect(isPublicPath('/api/v1/auth/logout', 'POST')).toBe(false);
   });
-  it('requires content role for Learning admin reads and media writes', () => {
-    expect(requiredRoles('GET', '/api/v1/learning/admin/lessons')).toEqual([
+  it.each(['vocabulary-topics', 'vocabularies', 'lessons'])(
+    'allows both admin roles to read %s and reserves writes for content admins',
+    (collection) => {
+      const path = '/api/v1/learning/admin/' + collection;
+      const readers = [RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN];
+      expect(requiredRoles('GET', path + '?size=5')).toEqual(readers);
+      expect(requiredRoles('GET', path + '/id/')).toEqual(readers);
+      expect(requiredRoles('POST', path)).toEqual([RoleCode.CONTENT_ADMIN]);
+      expect(requiredRoles('PATCH', path + '/id')).toEqual([RoleCode.CONTENT_ADMIN]);
+      expect(requiredRoles('DELETE', path + '/id')).toEqual([RoleCode.CONTENT_ADMIN]);
+    },
+  );
+  it('keeps other Learning admin routes and media writes restricted to content admins', () => {
+    expect(requiredRoles('GET', '/api/v1/learning/admin/other')).toEqual([RoleCode.CONTENT_ADMIN]);
+    expect(requiredRoles('GET', '/api/v1/learning/admin/lessons/id/other')).toEqual([
       RoleCode.CONTENT_ADMIN,
     ]);
     expect(requiredRoles('POST', '/api/v1/learning/vocabularies/id/media/confirm')).toEqual([

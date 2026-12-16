@@ -8,7 +8,15 @@ import {
 } from './types';
 
 export function readVocabularyParams(params: URLSearchParams) {
-  const supported = ['keyword', 'topicId', 'page', 'size', 'vocabularyPreview', 'demoRole'];
+  const supported = [
+    'keyword',
+    'topicId',
+    'topicStatus',
+    'page',
+    'size',
+    'vocabularyPreview',
+    'demoRole',
+  ];
   let corrected = [...params.keys()].some((key) => !supported.includes(key));
   function value(key: string) {
     if (params.getAll(key).length > 1) {
@@ -37,6 +45,7 @@ export function readVocabularyParams(params: URLSearchParams) {
   const query: VocabularyQuery = {
     keyword: value('keyword').trim(),
     topicId: value('topicId').trim(),
+    topicStatus: choice('topicStatus', ['assigned', 'unassigned'] as const, ''),
     page: integer('page', 1),
     size: integer('size', DEFAULT_VOCABULARY_QUERY.size, 50),
   };
@@ -57,25 +66,28 @@ export function vocabularyHref(
   params.set('demoRole', readVocabularyParams(current).role);
   if (query.keyword) params.set('keyword', query.keyword);
   if (query.topicId) params.set('topicId', query.topicId);
+  if (query.topicStatus) params.set('topicStatus', query.topicStatus);
   if (query.page !== 1) params.set('page', String(query.page));
   if (query.size !== DEFAULT_VOCABULARY_QUERY.size) params.set('size', String(query.size));
   if (preview !== 'normal') params.set('vocabularyPreview', preview);
   return `/vocabulary?${params}`;
 }
-// Local word/meaning substring + exact topic ID. Database collation equivalence is not claimed.
 export function selectVocabularyPage(
   catalog: readonly VocabularySummary[],
   query: VocabularyQuery,
 ): VocabularyPage {
   const keyword = query.keyword.toLocaleLowerCase('vi-VN');
-  const filtered = catalog.filter(
-    (item) =>
+  const filtered = catalog.filter((item) => {
+    const topicIds = item.topicIds ?? (item.topicId ? [item.topicId] : []);
+    return (
       (!keyword ||
         [item.word, item.meaning].some((text) =>
           (text ?? '').toLocaleLowerCase('vi-VN').includes(keyword),
         )) &&
-      (!query.topicId || item.topicId === query.topicId),
-  );
+      (!query.topicId || topicIds.includes(query.topicId)) &&
+      (!query.topicStatus || (query.topicStatus === 'assigned') === topicIds.length > 0)
+    );
+  });
   const totalPages = Math.max(1, Math.ceil(filtered.length / query.size));
   const page = Math.min(query.page, totalPages);
   return {

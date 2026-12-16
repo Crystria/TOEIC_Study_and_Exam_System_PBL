@@ -194,7 +194,9 @@ export class FlashcardSessionService {
     await contentLock(tx);
     const topic = await this.content.get('topics', body.topicId, false, tx);
     const where = {
-      topicId: body.topicId,
+      memberships: {
+        some: { topicId: body.topicId, createdAt: selection ? { lte: at } : undefined },
+      },
       deletedAt: null,
       ...(selection && {
         id: { in: selection.words.map((word) => word.id) },
@@ -234,7 +236,7 @@ export class FlashcardSessionService {
         word: word.word,
         definition: word.definition,
         revision,
-        snapshot: inputJson(await this.content.present('vocabularies', word, tx)),
+        snapshot: inputJson(await this.content.present('vocabularies', word, tx, body.topicId)),
       })),
     );
     return { cards, definitions };
@@ -410,6 +412,7 @@ export class FlashcardSessionService {
     )
       fail(400, 'INVALID_SESSION_REVIEWS');
     const at = historicalAt ?? new Date();
+    const source = historicalAt ? 'historical' : 'flashcard';
     for (const review of reviews) {
       const item = items.get(review.vocabularyId)!;
       if (item.quality === review.quality) continue;
@@ -427,6 +430,7 @@ export class FlashcardSessionService {
               at,
               operationId,
               round.id,
+              source,
             )
           : await this.progress.reviewInTx(
               tx,
@@ -437,7 +441,7 @@ export class FlashcardSessionService {
               operationId,
               at,
               round.id,
-              !historicalAt,
+              source,
             );
       if (round.scope === 'SHARED') {
         const action = { kind: 'REVIEW_VOCABULARY_SESSION_CARD', sessionId: round.id, ...review };

@@ -72,7 +72,7 @@ export class SessionService {
         const due = new Date(vietnamDate(new Date()) + 'T00:00:00.000Z');
         const cards = await tx.vocabulary.findMany({
           where: {
-            topicId: body.topicId,
+            memberships: { some: { topicId: body.topicId } },
             deletedAt: null,
             progress:
               body.mode === 'NEW'
@@ -118,7 +118,9 @@ export class SessionService {
               questionId: randomUUID(),
               position,
               expectedRevision: state?.revision ?? 0n,
-              snapshot: inputJson(await this.content.present('vocabularies', card, tx)),
+              snapshot: inputJson(
+                await this.content.present('vocabularies', card, tx, body.topicId),
+              ),
               options: inputJson(choices.map((c, n) => ({ code: 'ABCD'[n], text: c.text }))),
               correctOption: 'ABCD'[choices.findIndex((c) => c.correct)],
             },

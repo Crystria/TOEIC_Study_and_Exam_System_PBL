@@ -10,7 +10,7 @@ import css from './lesson-workspace.module.css';
 import { ManagementList, ManagementHeading } from '../ui/management-list';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Blocked,
   ResourceState,
@@ -42,9 +42,21 @@ import { ManagementSearch, PublicationSearch } from './management-search';
 import { SafeMarkdown } from '../demo/workspace-primitives';
 import { QuestionDetailContent } from './question-content';
 import { NumberedPagination } from '../ui/numbered-pagination';
+import {
+  VocabularyDetailsToggle,
+  VocabularyWorkspaceHeader,
+  VocabularyWorkspaceIcon,
+  VocabularyTopicLinks,
+} from '../vocabulary/vocabulary-workspace-ui';
 import { VocabularyActions } from './vocabulary-actions';
-import { VocabularyBatchEditor, vocabularyFields } from './vocabulary-batch-editor';
-import { VocabularyWorkbookImport } from './vocabulary-workbook-import';
+import { VocabularyBatchEditor } from './vocabulary-batch-editor';
+import { VocabularySaveResults } from './vocabulary-save-results';
+import { vocabularyFields } from '../../lib/integration/vocabulary-fields';
+import {
+  rememberVocabularySaveReceipt,
+  vocabularyWarehouseHref,
+  type VocabularySaveReceipt,
+} from '../../lib/integration/vocabulary-save-result';
 
 const MANAGEMENT_PAGE_SIZE = 10;
 
@@ -60,6 +72,7 @@ export function useCmsLocation() {
     /* The transport rejects invalid identifiers. */
   }
   const params = new URLSearchParams(search.toString());
+  if (section === 'lessons') params.delete('category');
   return {
     path,
     id,
@@ -81,6 +94,7 @@ export function useNumberedManagementResource<T>(
   key: string,
   list: (params: URLSearchParams, signal: AbortSignal) => Promise<Page<T>>,
   read?: (id: string, signal: AbortSignal) => Promise<T>,
+  refreshVersion = 0,
 ) {
   const search = params.toString();
   const requestParams = new URLSearchParams(search);
@@ -91,11 +105,15 @@ export function useNumberedManagementResource<T>(
     requestParams.set('page', String(validPage ? requestedPage : 1));
     requestParams.set('size', String(MANAGEMENT_PAGE_SIZE));
   }
-  const state = useResource(`${key}:${id}:${requestParams}`, async (signal) => {
-    if (!id) return { detail: null, page: await list(requestParams, signal) };
-    if (id === 'new' || !read) return { detail: null, page: null };
-    return { detail: await read(id, signal), page: null };
-  });
+  const state = useResource(
+    `${key}:${id}:${requestParams}`,
+    async (signal) => {
+      if (!id) return { detail: null, page: await list(requestParams, signal) };
+      if (id === 'new' || !read) return { detail: null, page: null };
+      return { detail: await read(id, signal), page: null };
+    },
+    refreshVersion,
+  );
   const page = state.data?.page;
   const totalPages = Math.max(1, Math.ceil((page?.total ?? 0) / MANAGEMENT_PAGE_SIZE));
   const pageOutOfRange = !!page && page.page > totalPages;
@@ -151,14 +169,33 @@ function lessonStatus(status: string) {
   return 'Chưa có trạng thái';
 }
 
-export function ContentManagement({
-  kind,
-  writes,
-}: {
+type ContentManagementProps = {
   kind: 'vocabulary' | 'lessons';
   writes: boolean;
-}) {
+};
+
+export function ContentManagement(props: ContentManagementProps) {
   const location = useCmsLocation();
+  const token = props.kind === 'vocabulary' && !location.id && location.params.get('saved');
+  if (props.writes && token) {
+    return (
+      <VocabularySaveResults
+        token={token}
+        topicId={location.params.get('topicId') ?? undefined}
+        requestedPage={location.params.get('page')}
+        detailHref={location.href}
+        onPage={(page) => location.update('page', String(page))}
+      />
+    );
+  }
+  return <ContentLibrary {...props} location={location} />;
+}
+
+function ContentLibrary({
+  kind,
+  writes,
+  location,
+}: ContentManagementProps & { location: ReturnType<typeof useCmsLocation> }) {
   const { id, path, section, params, href, update, router } = location;
   if (kind === 'lessons') params.delete('category');
   const state = useNumberedManagementResource(
@@ -168,14 +205,21 @@ export function ContentManagement({
     (id, signal) => contentApi.read(kind, id, signal),
   );
   const noticeKey = kind === 'vocabulary' ? 'vocabularyNotice' : 'lessonNotice';
-  const deleted = params.get(noticeKey) === 'deleted';
+  const deleted = writes && params.get(noticeKey) === 'deleted';
   params.delete(noticeKey);
   const [error, setError] = useState(''),
     [deletingId, setDeletingId] = useState(''),
     [listDeleted, setListDeleted] = useState(false),
     lock = useRef(false);
-  const title = kind === 'vocabulary' ? 'Từ vựng' : 'Quản lý bài học ngữ pháp';
   const detail = state.data?.detail;
+  function handleVocabularySaved(receipt?: VocabularySaveReceipt) {
+    if (receipt) {
+      const token = rememberVocabularySaveReceipt({ ...receipt, topicId: undefined });
+      router.replace(vocabularyWarehouseHref(undefined, token));
+    } else {
+      state.reload();
+    }
+  }
   const remove = async (item: { id: string; title: string }) => {
     if (
       !writes ||
@@ -207,9 +251,169 @@ export function ContentManagement({
       setDeletingId('');
     }
   };
+  if (kind === 'vocabulary') {
+    const isNew = id === 'new';
+    const isEditing = path.endsWith('/edit');
+    const page = state.page;
+    const topicStatus = params.get('topicStatus') ?? (params.has('topicId') ? 'topic' : '');
+    const warehouseSearch = (
+      <ManagementSearch
+        className="vw-search"
+        placeholder="Tìm từ hoặc nghĩa…"
+        value={params.get('keyword') ?? ''}
+        change={(value) => update('keyword', value)}
+      />
+    );
+    const renderWarehouse = (addAction?: ReactNode) => (
+      <>
+        {(deleted || listDeleted) && (
+          <p role="status" className="api-success">
+            Đã xóa từ vựng khỏi thư viện đang sử dụng.
+          </p>
+        )}
+        <section className="vw-surface vw-api-warehouse" aria-labelledby="vw-warehouse-title">
+          <div className="vw-section-heading">
+            <div className="vw-api-heading-title">
+              <h2 id="vw-warehouse-title">Kho từ vựng</h2>
+              {page && <span className="vw-count">{page.total.toLocaleString('vi-VN')} từ</span>}
+            </div>
+            <div className="vw-list-search-actions">
+              {addAction}
+              <label className="api-field vw-warehouse-filter">
+                Chủ đề
+                <select
+                  value={topicStatus}
+                  onChange={(event) => {
+                    const next = new URLSearchParams(params);
+                    next.delete('topicId');
+                    next.delete('topicStatus');
+                    if (event.target.value) next.set('topicStatus', event.target.value);
+                    next.set('page', '1');
+                    router.push(`/vocabulary?${next}`);
+                  }}
+                >
+                  <option value="">Tất cả</option>
+                  <option value="assigned">Đã có chủ đề</option>
+                  <option value="unassigned">Chưa có chủ đề</option>
+                  {topicStatus === 'topic' && <option value="topic">Chủ đề đã chọn</option>}
+                </select>
+              </label>
+              {warehouseSearch}
+            </div>
+          </div>
+          <ResourceState {...state} retry={state.reload} />
+          {page?.items.length === 0 && (
+            <div className="vw-api-empty" role="status">
+              <span className="vw-list-marker">
+                <VocabularyWorkspaceIcon name="search" />
+              </span>
+              <div>
+                <strong>Chưa có từ vựng phù hợp.</strong>
+                {params.get('keyword') && <p className="vw-muted">Hãy thử một từ khóa khác.</p>}
+              </div>
+            </div>
+          )}
+          {!!page?.items.length && (
+            <>
+              <VocabularyWarehouseRows
+                items={page.items}
+                href={href}
+                deletingId={deletingId}
+                onDelete={writes ? (item) => void remove(item) : undefined}
+              />
+              {state.totalPages > 1 && (
+                <NumberedPagination
+                  page={page.page}
+                  totalPages={state.totalPages}
+                  onPage={(pageNumber) => update('page', String(pageNumber))}
+                />
+              )}
+            </>
+          )}
+        </section>
+      </>
+    );
+    return (
+      <div className="vw-workspace vw-api-vocabulary">
+        <VocabularyWorkspaceHeader
+          kind="vocabulary"
+          title={
+            isNew ? 'Thêm từ vựng' : isEditing ? 'Chỉnh sửa từ vựng' : (detail?.title ?? 'Từ vựng')
+          }
+          description={
+            !writes
+              ? 'Bạn chỉ có quyền xem và tra cứu từ vựng.'
+              : !id
+                ? 'Tra cứu và quản lý từ vựng TOEIC trong kho.'
+                : undefined
+          }
+          back={id ? { href: href(), label: 'Danh sách từ vựng' } : undefined}
+          actions={
+            !id ? (
+              <Link className="vw-secondary" href="/topics">
+                <VocabularyWorkspaceIcon name="topics" />
+                Chủ đề từ vựng
+              </Link>
+            ) : undefined
+          }
+        />
+        {!id ? (
+          <>
+            {writes ? (
+              <VocabularyBatchEditor
+                workspace
+                onSaved={handleVocabularySaved}
+                renderAfterIntake={renderWarehouse}
+              />
+            ) : (
+              renderWarehouse()
+            )}
+          </>
+        ) : (
+          <>
+            <ResourceState {...state} retry={state.reload} />
+            {detail && !isEditing && (
+              <VocabularyRecord
+                detail={detail}
+                editHref={writes && !detail.deleted ? href(id, true) : undefined}
+                deleting={!!deletingId}
+                onDelete={() => void remove(detail)}
+              />
+            )}
+            {(isNew || (isEditing && detail)) &&
+              (detail?.deleted ? (
+                <Blocked>Nội dung đã xóa không thể chỉnh sửa.</Blocked>
+              ) : writes ? (
+                isNew ? (
+                  <VocabularyIntakePage
+                    topicId={params.get('topicId')}
+                    onSaved={handleVocabularySaved}
+                  />
+                ) : (
+                  <ContentEditor
+                    key={id}
+                    kind={kind}
+                    original={detail ?? undefined}
+                    saved={(item) => window.location.assign(href(item.id))}
+                    cancelHref={href(id)}
+                  />
+                )
+              ) : (
+                <Blocked>Thao tác ghi đang tắt.</Blocked>
+              ))}
+          </>
+        )}
+        {error && (
+          <p role="alert" className="api-error">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
   return (
     <>
-      {kind === 'lessons' && id ? (
+      {id ? (
         <>
           <Link href={href()}>← Quay lại danh sách</Link>
           <h1>
@@ -220,128 +424,52 @@ export function ContentManagement({
                 : 'Chi tiết bài học ngữ pháp'}
           </h1>
         </>
-      ) : kind === 'lessons' ? (
+      ) : (
         <ManagementHeading kind="lessons" createHref={writes ? href('new') : undefined}>
-          {title}
+          Quản lý bài học ngữ pháp
         </ManagementHeading>
-      ) : (
-        <h1>{title}</h1>
       )}
-      {id ? (
-        kind !== 'lessons' && <Link href={href()}>Danh sách</Link>
-      ) : (
-        <>
-          {kind === 'lessons' ? (
-            <PublicationSearch params={params} update={update} resetHref="/lessons" />
-          ) : (
-            <ManagementSearch
-              value={params.get('keyword') ?? ''}
-              change={(v) => update('keyword', v)}
-            />
-          )}
-          {writes && kind === 'vocabulary' && (
-            <div className="api-actions">
-              <Link className="api-primary-action" href={href('new')}>
-                Thêm từ vựng
-              </Link>
-              <Link href="/topics/new">Thêm chủ đề từ vựng</Link>
-            </div>
-          )}
-          {writes && kind === 'vocabulary' && (
-            <VocabularyWorkbookImport onImported={state.reload} />
-          )}
-        </>
-      )}
+      {!writes && <p>Bạn chỉ có quyền xem và tra cứu bài học ngữ pháp.</p>}
+      {!id && <PublicationSearch params={params} update={update} resetHref="/lessons" />}
       {!id && (deleted || listDeleted) && (
         <p role="status" className="api-success">
-          {kind === 'vocabulary'
-            ? 'Đã xóa từ vựng khỏi thư viện đang sử dụng.'
-            : 'Đã xóa bài học ngữ pháp khỏi thư viện đang sử dụng.'}
+          Đã xóa bài học ngữ pháp khỏi thư viện đang sử dụng.
         </p>
       )}
       <ResourceState {...state} retry={state.reload} empty={state.page?.items.length === 0} />
-      {state.page &&
-        (kind === 'lessons' ? (
-          <ManagementList
-            kind="lessons"
-            total={state.page.total}
+      {state.page && (
+        <ManagementList
+          kind="lessons"
+          total={state.page.total}
+          page={state.page.page}
+          size={state.page.size}
+          deletingId={deletingId}
+          rows={state.page.items.map((item) => ({
+            id: item.id,
+            title: item.title,
+            href: href(item.id),
+            status: item.deleted ? 'DELETED' : item.fields.status,
+            editHref: writes && !item.deleted ? href(item.id, true) : undefined,
+            remove: writes && !item.deleted ? () => void remove(item) : undefined,
+          }))}
+        >
+          <NumberedPagination
             page={state.page.page}
-            size={state.page.size}
-            deletingId={deletingId}
-            rows={state.page.items.map((v) => ({
-              id: v.id,
-              title: v.title,
-              href: href(v.id),
-              status: v.deleted ? 'DELETED' : v.fields.status,
-              editHref: writes && !v.deleted ? href(v.id, true) : undefined,
-              remove: writes && !v.deleted ? () => void remove(v) : undefined,
-            }))}
-          >
-            <NumberedPagination
-              page={state.page.page}
-              totalPages={state.totalPages}
-              onPage={(page) => update('page', String(page))}
-            />
-          </ManagementList>
-        ) : (
-          <>
-            <div className="api-grid">
-              {state.page.items.map((v) => (
-                <article className="api-card" key={v.id}>
-                  <h2>
-                    <Link href={href(v.id)}>{v.title}</Link>
-                  </h2>
-                  <p>{v.deleted ? 'Đã xóa' : 'Đang sử dụng'}</p>
-                  <p>{v.fields.definition}</p>
-                  <div className="api-actions">
-                    <Link href={href(v.id)}>Xem chi tiết</Link>
-                    {writes && !v.deleted && (
-                      <VocabularyActions
-                        editHref={href(v.id, true)}
-                        onDelete={() => void remove(v)}
-                        busy={!!deletingId}
-                        deleting={deletingId === v.id}
-                      />
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-            <NumberedPagination
-              page={state.page.page}
-              totalPages={state.totalPages}
-              onPage={(page) => update('page', String(page))}
-            />
-          </>
-        ))}
+            totalPages={state.totalPages}
+            onPage={(page) => update('page', String(page))}
+          />
+        </ManagementList>
+      )}
       {detail && !path.endsWith('/edit') && (
         <>
-          <article
-            className={
-              kind === 'vocabulary' ? 'api-card cms-vocabulary-content' : 'api-card ' + css.summary
-            }
-          >
+          <article className={'api-card ' + css.summary}>
             <h2>{detail.title}</h2>
-            {kind === 'lessons' ? (
-              <span className={css.badge} data-status={detail.fields.status}>
-                {lessonStatus(detail.fields.status)}
-              </span>
-            ) : (
-              contentFields.vocabulary.map(([key, label]) => (
-                <div key={key}>
-                  <strong>{label}</strong>
-                  <p lang={key === 'englishDefinition' && detail.fields[key] ? 'en' : undefined}>
-                    {detail.fields[key] || 'Chưa có'}
-                  </p>
-                </div>
-              ))
-            )}
+            <span className={css.badge} data-status={detail.fields.status}>
+              {lessonStatus(detail.fields.status)}
+            </span>
             {writes && !detail.deleted && (
               <div className="api-actions">
-                <Link
-                  className={kind === 'lessons' ? 'api-primary-action' : undefined}
-                  href={href(id, true)}
-                >
+                <Link className="api-primary-action" href={href(id, true)}>
                   Chỉnh sửa
                 </Link>
                 <button
@@ -350,33 +478,25 @@ export function ContentManagement({
                   disabled={!!deletingId}
                   onClick={() => void remove(detail)}
                 >
-                  {deletingId ? 'Đang xóa…' : kind === 'lessons' ? 'Xóa bài học' : 'Xóa'}
+                  {deletingId ? 'Đang xóa…' : 'Xóa bài học'}
                 </button>
               </div>
             )}
           </article>
-          {kind === 'lessons' && <LessonReader text={detail.fields.contentMarkdown} />}
+          <LessonReader text={detail.fields.contentMarkdown} />
         </>
       )}
       {(id === 'new' || (path.endsWith('/edit') && state.data?.detail)) &&
         (state.data?.detail?.deleted ? (
           <Blocked>Nội dung đã xóa không thể chỉnh sửa.</Blocked>
         ) : writes ? (
-          kind === 'vocabulary' && id === 'new' ? (
-            <VocabularyBatchEditor
-              initialTopicId={params.get('topicId') ?? ''}
-              cancelHref={href()}
-              saved={(topicId) => router.replace(`/topics/${encodeURIComponent(topicId)}`)}
-            />
-          ) : (
-            <ContentEditor
-              key={id}
-              kind={kind}
-              original={state.data?.detail ?? undefined}
-              saved={(item) => window.location.assign(href(item.id))}
-              cancelHref={id === 'new' ? href() : href(id)}
-            />
-          )
+          <ContentEditor
+            key={id}
+            kind={kind}
+            original={state.data?.detail ?? undefined}
+            saved={(item) => window.location.assign(href(item.id))}
+            cancelHref={id === 'new' ? href() : href(id)}
+          />
         ) : (
           <Blocked>Thao tác ghi đang tắt.</Blocked>
         ))}
@@ -388,6 +508,191 @@ export function ContentManagement({
     </>
   );
 }
+
+type VocabularyRecordData = Awaited<ReturnType<typeof contentApi.read>>;
+
+function VocabularyWarehouseRows({
+  items,
+  href,
+  deletingId,
+  onDelete,
+}: {
+  items: VocabularyRecordData[];
+  href: (id: string, edit?: boolean) => string;
+  deletingId: string;
+  onDelete?: (item: VocabularyRecordData) => void;
+}) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const listId = useId();
+  return (
+    <ul className="vw-list" role="list">
+      {items.map((item) => {
+        const expanded = expandedId === item.id;
+        const detailsId = `${listId}-${item.id}`;
+        const toggleDetails = () =>
+          setExpandedId((current) => (current === item.id ? null : item.id));
+        return (
+          <li className="vw-list-row vw-api-word-row" key={item.id}>
+            <span className="vw-list-marker" aria-hidden="true">
+              {Array.from(item.title)[0]?.toLocaleUpperCase()}
+            </span>
+            <div className="vw-list-copy">
+              <div className="vw-word-heading">
+                <h3 className="vw-list-title" lang="en">
+                  <button
+                    type="button"
+                    className="vw-word-title-toggle"
+                    aria-expanded={expanded}
+                    aria-controls={detailsId}
+                    onClick={toggleDetails}
+                  >
+                    {item.title}
+                  </button>
+                </h3>
+                <div className="vw-api-word-meta">
+                  {item.fields.phonetic && <span lang="en">{item.fields.phonetic}</span>}
+                  {item.fields.partOfSpeech && (
+                    <span className="vw-api-pos" lang="en">
+                      {item.fields.partOfSpeech}
+                    </span>
+                  )}
+                  {item.deleted && <span className="vw-count">Đã xóa</span>}
+                </div>
+              </div>
+              <VocabularyTopicLinks topics={item.topics} />
+            </div>
+            {item.fields.definition && (
+              <p className="vw-api-word-definition">{item.fields.definition}</p>
+            )}
+            <div className="vw-row-actions vw-list-row-actions">
+              <VocabularyDetailsToggle
+                expanded={expanded}
+                controls={detailsId}
+                label="Xem chi tiết"
+                onToggle={toggleDetails}
+              />
+              {onDelete && !item.deleted && (
+                <VocabularyActions
+                  editHref={href(item.id, true)}
+                  onDelete={() => onDelete(item)}
+                  busy={!!deletingId}
+                  deleting={deletingId === item.id}
+                />
+              )}
+            </div>
+            <div className="vw-inline-word-details" id={detailsId} hidden={!expanded}>
+              {expanded && <VocabularyRecordFields detail={item} />}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function VocabularyRecord({
+  detail,
+  editHref,
+  deleting,
+  onDelete,
+}: {
+  detail: VocabularyRecordData;
+  editHref?: string;
+  deleting: boolean;
+  onDelete: () => void;
+}) {
+  return (
+    <section className="vw-surface vw-api-record" aria-labelledby="vw-record-title">
+      <div className="vw-section-heading">
+        <div className="vw-api-heading-title">
+          <h2 id="vw-record-title">Thông tin từ vựng</h2>
+          {detail.deleted && <span className="vw-count">Đã xóa</span>}
+        </div>
+        {editHref && (
+          <div className="vw-row-actions">
+            <Link className="vw-secondary" href={editHref}>
+              <VocabularyWorkspaceIcon name="edit" />
+              Chỉnh sửa
+            </Link>
+            <button
+              className="api-danger-action"
+              type="button"
+              onClick={onDelete}
+              disabled={deleting}
+            >
+              {deleting ? 'Đang xóa…' : 'Xóa'}
+            </button>
+          </div>
+        )}
+      </div>
+      <VocabularyRecordFields detail={detail} />
+    </section>
+  );
+}
+
+function VocabularyRecordFields({ detail }: { detail: VocabularyRecordData }) {
+  const topicId = detail.fields.topicId;
+  const topic = useResource(`vocabulary-record-topic:${topicId}`, (signal) =>
+    topicId && detail.topics.some((topic) => topic.topicId === topicId && !topic.topicName)
+      ? contentApi.read('topics', topicId, signal)
+      : Promise.resolve(undefined),
+  );
+  return (
+    <dl className="vw-api-record-fields">
+      {contentFields.vocabulary
+        .filter(([key]) => key !== 'word')
+        .map(([key, label]) => (
+          <div data-field={key} key={key}>
+            <dt>{key === 'topicId' ? 'Chủ đề' : label}</dt>
+            <dd
+              lang={
+                ['englishDefinition', 'example', 'partOfSpeech', 'phonetic'].includes(key) &&
+                detail.fields[key]
+                  ? 'en'
+                  : undefined
+              }
+            >
+              {key === 'topicId' ? (
+                <VocabularyTopicLinks
+                  topics={detail.topics.map((membership) =>
+                    membership.topicId === topicId && !membership.topicName
+                      ? { ...membership, topicName: topic.data?.title }
+                      : membership,
+                  )}
+                />
+              ) : (
+                detail.fields[key] || <span className="vw-muted">Chưa có</span>
+              )}
+            </dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+function VocabularyIntakePage({
+  topicId,
+  onSaved,
+}: {
+  topicId: string | null;
+  onSaved: (receipt?: VocabularySaveReceipt) => void;
+}) {
+  const topic = useResource(`vocabulary-intake-topic:${topicId ?? ''}`, (signal) =>
+    topicId ? contentApi.read('topics', topicId, signal) : Promise.resolve(undefined),
+  );
+  if (topicId && !topic.data) return <ResourceState {...topic} retry={topic.reload} />;
+  if (topic.data?.deleted) return <Blocked>Chủ đề đã xóa không thể thêm từ vựng.</Blocked>;
+  return (
+    <VocabularyBatchEditor
+      key={topicId ?? 'warehouse'}
+      fixedTopic={topic.data}
+      initiallyOpen
+      workspace
+      onSaved={onSaved}
+    />
+  );
+}
+
 function ContentEditor({
   kind,
   original,
@@ -404,6 +709,8 @@ function ContentEditor({
     original?.fields ??
       (kind === 'lessons' ? { status: 'DRAFT', category: 'Ngữ pháp' } : { status: 'DRAFT' }),
   );
+  const vocabulary = kind === 'vocabulary';
+  const unassigned = vocabulary && !!original && !original.fields.topicId;
   const [busy, setBusy] = useState(false),
     [uncertain, setUncertain] = useState(false),
     [error, setError] = useState(''),
@@ -463,7 +770,10 @@ function ContentEditor({
       return;
     }
     const missing = contentFields[kind].find(
-      ([name]) => !optionalVocabularyFields.includes(name) && !(values[name] ?? '').trim(),
+      ([name]) =>
+        !optionalVocabularyFields.includes(name) &&
+        !(name === 'topicId' && unassigned) &&
+        !(values[name] ?? '').trim(),
     );
     if (missing) {
       setError(`Vui lòng nhập ${missing[1].toLowerCase()}.`);
@@ -483,6 +793,7 @@ function ContentEditor({
       ) {
         delete payload.contentMarkdown;
       }
+      if (vocabulary && payload.topicId === original?.fields.topicId) delete payload.topicId;
       const result = await contentApi.save(kind, payload, key.current, original?.id);
       committed.current = true;
       saved(result);
@@ -600,15 +911,25 @@ function ContentEditor({
       </>
     );
   return (
-    <article className="api-card">
-      <h2>{original ? 'Chỉnh sửa' : 'Tạo mới'}</h2>
+    <article className={vocabulary ? 'vw-surface vw-api-editor' : 'api-card'}>
+      {vocabulary ? (
+        <div className="vw-section-heading">
+          <h2>Thông tin từ vựng</h2>
+        </div>
+      ) : (
+        <h2>{original ? 'Chỉnh sửa' : 'Tạo mới'}</h2>
+      )}
       <form onSubmit={submit}>
-        <fieldset disabled={busy || uncertain}>
+        <fieldset
+          className={vocabulary ? 'vw-api-editor-fields' : undefined}
+          disabled={busy || uncertain}
+        >
           {contentFields[kind].map(([name, label, max]) =>
             name === 'topicId' ? (
               <RelationPicker
                 key={name}
                 kind="topic"
+                optional={unassigned}
                 value={values[name] ?? ''}
                 change={(id) => {
                   setValues((v) => ({ ...v, [name]: id }));
@@ -616,14 +937,14 @@ function ContentEditor({
                 }}
               />
             ) : (
-              <label className="api-field" key={name}>
+              <label className="api-field" key={name} data-field={vocabulary ? name : undefined}>
                 {label}
                 {['definition', 'example', 'englishDefinition'].includes(name) ? (
                   <textarea
                     aria-label={label}
                     required={!optionalVocabularyFields.includes(name)}
                     maxLength={max}
-                    rows={name === 'contentMarkdown' ? 14 : 4}
+                    rows={4}
                     value={values[name] ?? ''}
                     onChange={(e) => {
                       setValues((v) => ({ ...v, [name]: e.target.value }));
@@ -645,12 +966,20 @@ function ContentEditor({
               </label>
             ),
           )}
-          <button type="button" onClick={() => setPreview(true)}>
+          <button
+            className={vocabulary ? 'vw-secondary' : undefined}
+            type="button"
+            onClick={() => setPreview(true)}
+          >
             Xem trước
           </button>
         </fieldset>
         <div className="api-actions">
-          <button type="submit" className="api-primary-action" disabled={busy}>
+          <button
+            type="submit"
+            className={vocabulary ? 'vw-primary' : 'api-primary-action'}
+            disabled={busy}
+          >
             {busy
               ? 'Đang lưu…'
               : uncertain
@@ -659,7 +988,9 @@ function ContentEditor({
                   ? 'Lưu thay đổi'
                   : 'Tạo mới'}
           </button>
-          <Link href={cancelHref}>Hủy</Link>
+          <Link className={vocabulary ? 'vw-secondary' : undefined} href={cancelHref}>
+            Hủy
+          </Link>
         </div>
       </form>
       {preview && (

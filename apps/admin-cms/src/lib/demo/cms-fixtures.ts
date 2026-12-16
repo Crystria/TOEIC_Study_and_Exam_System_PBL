@@ -1,7 +1,14 @@
 // UI fixtures only; never an authenticated account or API permission.
 export type DemoRole = 'SYSTEM_ADMIN' | 'CONTENT_ADMIN';
 export type CmsPath =
-  '/questions' | '/tests' | '/lessons' | '/vocabulary' | '/media' | '/users' | '/audit-logs';
+  | '/questions'
+  | '/tests'
+  | '/lessons'
+  | '/vocabulary'
+  | '/topics'
+  | '/media'
+  | '/users'
+  | '/audit-logs';
 
 interface DemoPersona {
   label: string;
@@ -23,7 +30,7 @@ export const DEMO_PERSONAS: Record<DemoRole, DemoPersona> = {
     label: 'Quản trị hệ thống',
     name: 'Hoàng Nam · Nhân vật demo',
     initials: 'HN',
-    description: 'Khám phá không gian người dùng và nhật ký quản trị.',
+    description: 'Quản lý tài khoản, xem nhật ký, đề thi, ngữ pháp và từ vựng.',
     home: '/users',
   },
 };
@@ -80,7 +87,15 @@ export const CMS_DESTINATIONS: readonly CmsDestination[] = [
     shortLabel: 'TV',
     group: 'Nội dung học tập',
     role: 'CONTENT_ADMIN',
-    description: 'Chủ đề và nội dung từ vựng, Flashcard.',
+    description: 'Kho từ vựng TOEIC.',
+  },
+  {
+    href: '/topics',
+    label: 'Chủ đề từ vựng',
+    shortLabel: 'CĐ',
+    group: 'Nội dung học tập',
+    role: 'CONTENT_ADMIN',
+    description: 'Quản lý các chủ đề và từ vựng liên quan.',
   },
   {
     href: '/users',
@@ -104,10 +119,14 @@ export function demoHref(path: CmsPath, role: DemoRole): string {
   return `${path}?demoRole=${role}`;
 }
 
+export function canSystemAdminViewContent(section: string) {
+  return ['questions', 'groups', 'tests', 'lessons', 'vocabulary', 'topics'].includes(section);
+}
+
 export function canViewDemoDestination(destination: CmsDestination, role: DemoRole) {
   return (
     destination.role === role ||
-    (role === 'SYSTEM_ADMIN' && ['/questions', '/tests'].includes(destination.href))
+    (role === 'SYSTEM_ADMIN' && canSystemAdminViewContent(destination.href.slice(1)))
   );
 }
 

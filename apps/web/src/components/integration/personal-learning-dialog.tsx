@@ -76,7 +76,6 @@ const editorFields = {
   ],
   lessons: [
     { name: 'lessonTitle', label: 'Tiêu đề bài học', max: 255, required: true },
-    { name: 'category', label: 'Danh mục', max: 255, required: true },
     { name: 'contentMarkdown', label: 'Nội dung (Markdown)', max: 100000, required: true },
   ],
 };
@@ -106,7 +105,8 @@ export function PersonalContentEditor({
       };
     return {
       lessonTitle: editing.item?.title ?? '',
-      category: editing.item?.level ?? '',
+      // The API still requires a category for personal lessons.
+      category: editing.item?.level || 'Chung',
       contentMarkdown: editing.item?.content ?? '',
     };
   });

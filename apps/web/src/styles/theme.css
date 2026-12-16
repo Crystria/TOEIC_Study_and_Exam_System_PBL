@@ -63,7 +63,6 @@
 
 :root[data-theme='dark']
   :is(
-    .sidebar-tip,
     .demo-notice,
     .api-state,
     .personal-learning-preview,
@@ -156,7 +155,6 @@
   :is(
     .text-link,
     .skip-link,
-    .sidebar-tip a,
     .demo-notice a,
     .greeting-dot,
     .panel-bottom-link a,
@@ -171,8 +169,6 @@
     .flashcard-progress strong,
     .word-audio .button,
     .grammar-category,
-    .grammar-lesson-card h3 a:hover,
-    .grammar-card-footer > a,
     .lesson-toc nav a:hover,
     .lesson-markdown a,
     .lesson-mobile-toc summary,
@@ -299,7 +295,6 @@
 :root[data-theme='dark']
   :is(
     .avatar,
-    .sidebar-tip-icon,
     .stat-icon--blue,
     .activity-icon,
     .empty-state-icon,
@@ -307,7 +302,6 @@
     .topic-illustration--blue,
     .flashcard-example,
     .grammar-overview-icon,
-    .grammar-lesson-number,
     .lesson-markdown blockquote,
     .learning-table-wrap thead,
     .exam-card-icon,
@@ -516,8 +510,7 @@
   :is(
     .api-root .api-exam-card:hover,
     .api-root .api-exam-card:active,
-    .api-root .api-exam-card:focus-visible,
-    .api-root .learning-library-card:hover
+    .api-root .api-exam-card:focus-visible
   ) {
   background: var(--theme-hover);
   border-color: var(--theme-accent-border);

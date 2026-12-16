@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
+import { isStudentVocabularyRoute } from '../src/lib/integration/student-vocabulary-access';
+import { fetchAllTopics, sortTopics } from '../src/lib/learning/topic-order';
 import { parseLessonMarkdown, safeMarkdownHref } from '../src/lib/learning/markdown';
 import { createLearningCatalog, createLearningProgress } from '../src/lib/learning/mock-data';
 import { parseLearningProgress } from '../src/lib/learning/persistence';
@@ -18,6 +20,13 @@ import {
   startVocabularySession,
 } from '../src/lib/learning/study';
 import type { LearningProgress } from '../src/lib/learning/types';
+
+test('word views and favorites remain available without manual learning credit', () => {
+  const base = 'learning/student-vocabulary/';
+  assert.equal(isStudentVocabularyRoute(base + 'words/w/learned', 'PUT'), false);
+  assert.equal(isStudentVocabularyRoute(base + 'topics/t/words/w/view', 'PUT'), true);
+  assert.equal(isStudentVocabularyRoute(base + 'favorites/words/w', 'PUT'), true);
+});
 
 const now = '2026-10-23T12:00:00.000Z';
 const catalog = createLearningCatalog();
@@ -335,4 +344,57 @@ test('lesson tables keep escaped pipes and single columns after editing', () => 
   );
   assert.deepEqual(starts, [0, 2, 6]);
   assert.deepEqual(blocks[1], { kind: 'table', headers: ['Word'], rows: [['study']] });
+});
+
+test('topic priority spans server pages, preserves ties and leaves the source intact', async () => {
+  const items = [
+    [0, 9, 8],
+    [0, 9, 9],
+    [0, 10, 0],
+    [1, 2, 1],
+    [1, 2, 1],
+    [0, 0, 0],
+  ].map(([due, learned, mastered], id) => ({
+    id: String(id),
+    progress: { due, learned, mastered },
+  }));
+  const all = await fetchAllTopics(async (page) => ({
+    items: items.slice((page - 1) * 3, page * 3),
+    total: items.length,
+    size: 3,
+    page,
+  }));
+  assert.deepEqual(
+    sortTopics(all).map((item) => item.id),
+    ['3', '4', '2', '1', '0', '5'],
+  );
+  assert.equal(sortTopics(all, 'learned')[0].id, '2');
+  assert.equal(sortTopics(all, 'mastered')[0].id, '1');
+  for (const field of ['due', 'learned', 'mastered'] as const) {
+    const values = sortTopics(all, field, true).map((item) => item.progress[field]);
+    assert.deepEqual(
+      values,
+      [...values].sort((a, b) => a - b),
+    );
+  }
+  assert.equal(all[0].id, '0');
+  assert.equal(items[0].id, '0');
+});
+
+test('topic ranking handles empty lists and rejects duplicate or failed pages', async () => {
+  const item = { id: 't', progress: { due: 0, learned: 0, mastered: 0 } };
+  assert.deepEqual(
+    await fetchAllTopics(async (page) => ({ items: [], total: 0, size: 50, page })),
+    [],
+  );
+  await assert.rejects(
+    fetchAllTopics(async (page) => ({ items: [item], total: 2, size: 1, page })),
+  );
+  await assert.rejects(
+    fetchAllTopics(async (page) => {
+      if (page === 2) throw new Error('offline');
+      return { items: [item], total: 2, size: 1, page };
+    }),
+    /offline/,
+  );
 });

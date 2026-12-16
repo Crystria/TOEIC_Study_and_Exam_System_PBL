@@ -4,11 +4,14 @@ export function cmsContentWritesEnabled(environment?: string, setting?: string) 
 }
 
 export const vocabularyWorkbookImportPath = 'learning/admin/vocabularies/import';
+export const vocabularyDuplicateCheckPath = 'learning/admin/vocabularies/duplicates';
 export const MAX_VOCABULARY_IMPORT_BYTES = 4 * 1024 * 1024;
 
-export function isTopicVocabularyDeletion(path: string, method: string) {
+export function isTopicVocabularyMutation(path: string, method: string) {
   return (
-    method === 'DELETE' && /^learning\/admin\/vocabulary-topics\/[^/]+\/vocabularies$/.test(path)
+    (method === 'POST' && /^learning\/admin\/vocabulary-topics\/[^/]+\/vocabularies$/.test(path)) ||
+    (method === 'DELETE' &&
+      /^learning\/admin\/vocabulary-topics\/[^/]+\/vocabularies(?:\/[^/]+)?$/.test(path))
   );
 }
 
@@ -19,7 +22,7 @@ export function isCmsContentMutation(path: string, method: string) {
     (method === 'POST' && new RegExp(`^${collection}$`).test(path)) ||
     (method === 'POST' &&
       (path === 'learning/admin/vocabularies/bulk' || path === vocabularyWorkbookImportPath)) ||
-    isTopicVocabularyDeletion(path, method) ||
+    isTopicVocabularyMutation(path, method) ||
     (['PATCH', 'DELETE'].includes(method) && new RegExp(`^${collection}/[^/]+$`).test(path)) ||
     (method === 'POST' &&
       (path === 'tests/media/presign' ||

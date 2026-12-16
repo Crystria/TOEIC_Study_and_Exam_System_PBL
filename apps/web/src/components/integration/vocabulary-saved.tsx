@@ -20,7 +20,7 @@ function topicHref(topicId: string) {
 }
 
 function wordHref(topicId: string, wordId: string) {
-  return `${topicHref(topicId)}/words/${encodeURIComponent(wordId)}`;
+  return `${topicHref(topicId)}?word=${encodeURIComponent(wordId)}`;
 }
 
 function useRemoval(reload: () => void) {

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 
 import { estimatedReadingMinutes } from '@/lib/learning/markdown';
@@ -13,6 +12,7 @@ import { Icon } from '../ui/icon';
 import { NumberedPagination } from '../ui/numbered-pagination';
 import { Panel } from '../ui/panel';
 import { useLocalPagination } from '../ui/use-local-pagination';
+import { GrammarRow, GrammarTable } from './grammar-table';
 import { useLearning } from './learning-provider';
 import { LearningHeading, ResumeLearning } from './learning-shared';
 
@@ -21,13 +21,10 @@ const PAGE_SIZE = 6;
 export function GrammarLibrary() {
   const { catalog, progress } = useLearning();
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('all');
-  const categories = [...new Set(catalog.lessons.map((lesson) => lesson.category))];
   const complete = catalog.lessons.filter((lesson) => progress.lessons[lesson.id]).length;
   const visible = catalog.lessons.filter(
     (lesson) =>
-      (category === 'all' || lesson.category === category) &&
       (status === 'all' ||
         (status === 'completed'
           ? Boolean(progress.lessons[lesson.id])
@@ -79,22 +76,6 @@ export function GrammarLibrary() {
           }}
         />
         <div className="learning-select-field">
-          <label htmlFor="lesson-category">Chủ điểm</label>
-          <select
-            id="lesson-category"
-            value={category}
-            onChange={(event) => {
-              setCategory(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="all">Tất cả chủ điểm</option>
-            {categories.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-        </div>
-        <div className="learning-select-field">
           <label htmlFor="lesson-status">Tiến độ</label>
           <select
             id="lesson-status"
@@ -115,38 +96,25 @@ export function GrammarLibrary() {
         <span aria-live="polite">{visible.length} bài học</span>
       </div>
       {visible.length ? (
-        <div className="grammar-lesson-grid">
+        <GrammarTable label="Thư viện bài học">
           {items.map((lesson, index) => (
-            <Panel className="grammar-lesson-card" key={lesson.id}>
-              <div className="grammar-card-top">
-                <span className="grammar-lesson-number">
-                  {String(start + index + 1).padStart(2, '0')}
-                </span>
+            <GrammarRow
+              key={lesson.id}
+              title={lesson.title}
+              href={`/study/grammar/${lesson.id}`}
+              action={progress.lessons[lesson.id] ? 'Đọc lại' : 'Đọc bài'}
+            >
+              <p className="grammar-excerpt">{lesson.summary}</p>
+              <div className="learning-inline-meta">
+                <span>Bài {String(start + index + 1).padStart(2, '0')}</span>
                 <Badge tone={progress.lessons[lesson.id] ? 'green' : 'neutral'}>
                   {progress.lessons[lesson.id] ? 'Đã hoàn thành' : lesson.level}
                 </Badge>
+                <span>Khoảng {estimatedReadingMinutes(lesson.contentMarkdown)} phút đọc</span>
               </div>
-              <span className="grammar-category">{lesson.category}</span>
-              <h3>
-                <Link href={`/study/grammar/${lesson.id}`}>{lesson.title}</Link>
-              </h3>
-              <p>{lesson.summary}</p>
-              <div className="grammar-card-footer">
-                <span>
-                  <Icon name="clock" width="15" />
-                  Khoảng {estimatedReadingMinutes(lesson.contentMarkdown)} phút đọc
-                </span>
-                <Link
-                  href={`/study/grammar/${lesson.id}`}
-                  aria-label={`${progress.lessons[lesson.id] ? 'Đọc lại' : 'Đọc bài'}: ${lesson.title}`}
-                >
-                  {progress.lessons[lesson.id] ? 'Đọc lại' : 'Đọc bài'}
-                  <Icon name="arrow" width="17" />
-                </Link>
-              </div>
-            </Panel>
+            </GrammarRow>
           ))}
-        </div>
+        </GrammarTable>
       ) : (
         <Panel>
           <EmptyState
@@ -167,7 +135,6 @@ export function GrammarLibrary() {
                 variant="secondary"
                 onClick={() => {
                   setSearch('');
-                  setCategory('all');
                   setStatus('all');
                   setPage(1);
                 }}

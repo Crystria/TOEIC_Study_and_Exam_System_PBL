@@ -11,13 +11,17 @@ export function VocabularyActions({
   onDelete,
   busy,
   deleting,
+  detach,
 }: {
   editHref: string;
   onDelete: () => void;
   busy?: boolean;
   deleting?: boolean;
+  detach?: boolean;
 }) {
   const editIcon = <Icon name="pencil" />;
+  const actionLabel = detach ? 'Gỡ từ khỏi chủ đề' : deleteLabel;
+  const busyLabel = detach ? 'Đang gỡ từ khỏi chủ đề' : 'Đang xóa từ vựng';
   return (
     <>
       {busy ? (
@@ -42,13 +46,17 @@ export function VocabularyActions({
       )}
       <button
         type="button"
-        className="cms-vocabulary-icon-action cms-vocabulary-icon-delete"
-        aria-label={deleting ? 'Đang xóa từ vựng' : deleteLabel}
-        title={deleteLabel}
+        className={
+          detach
+            ? 'cms-vocabulary-icon-action'
+            : 'cms-vocabulary-icon-action cms-vocabulary-icon-delete'
+        }
+        aria-label={deleting ? busyLabel : actionLabel}
+        title={actionLabel}
         disabled={busy}
         onClick={onDelete}
       >
-        <Icon name="trash" />
+        <Icon name={detach ? 'close' : 'trash'} />
       </button>
     </>
   );

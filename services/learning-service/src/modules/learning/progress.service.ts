@@ -20,7 +20,12 @@ export interface Snapshot {
   state: unknown;
 }
 
-function nextVocabularyReview(current: UserVocabularyProgress | null, quality: number, at: Date) {
+function nextVocabularyReview(
+  current: UserVocabularyProgress | null,
+  quality: number,
+  at: Date,
+  source: 'standard' | 'flashcard' | 'historical',
+) {
   const previous = current
     ? {
         easinessFactor: Number(current.easinessFactor),
@@ -35,7 +40,8 @@ function nextVocabularyReview(current: UserVocabularyProgress | null, quality: n
     if ((error as Error).message === 'SM2_DOMAIN_EXHAUSTED') fail(503, 'PROGRESS_DOMAIN_EXHAUSTED');
     throw error;
   }
-  const firstLearned = !current?.firstLearnedAt && quality >= 3;
+  const firstLearned =
+    !current?.firstLearnedAt && (quality >= 3 || (source === 'flashcard' && quality === 1));
   return {
     firstLearned,
     data: {
@@ -144,7 +150,7 @@ export class ProgressService {
     operationId: string,
     at: Date,
     sessionId: string | null = null,
-    recordStudentMastery = true,
+    source: 'standard' | 'flashcard' | 'historical' = 'standard',
   ) {
     if (sessionId === null) await activeVocabulary(tx, id);
     const current = await tx.userVocabularyProgress.findUnique({
@@ -152,13 +158,13 @@ export class ProgressService {
     });
     if ((current?.revision ?? 0n) !== BigInt(expected))
       fail(409, 'ENTITY_REVISION_CONFLICT', { currentProgress: [vocabularySnapshot(current, id)] });
-    const { data, firstLearned } = nextVocabularyReview(current, quality, at);
+    const { data, firstLearned } = nextVocabularyReview(current, quality, at, source);
     const row = await tx.userVocabularyProgress.upsert({
       where: { userId_vocabularyId: { userId, vocabularyId: id } },
       create: { userId, vocabularyId: id, ...data },
       update: data,
     });
-    if (quality === 5 && recordStudentMastery) {
+    if (quality === 5 && source !== 'historical') {
       await tx.studentVocabularyState.upsert({
         where: { userId_vocabularyId: { userId, vocabularyId: id } },
         create: { userId, vocabularyId: id, everMastered: true },
@@ -193,6 +199,7 @@ export class ProgressService {
     at: Date,
     operationId: string,
     sessionId: string,
+    source: 'flashcard' | 'historical',
   ) {
     const word = await tx.personalVocabulary.findUnique({
       where: { id_userId: { id, userId } },
@@ -202,7 +209,7 @@ export class ProgressService {
     const current = word.progress[0] ?? null;
     if ((current?.revision ?? 0n) !== expected)
       fail(409, 'ENTITY_REVISION_CONFLICT', { currentProgress: [vocabularySnapshot(current, id)] });
-    const { data, firstLearned } = nextVocabularyReview(current, quality, at);
+    const { data, firstLearned } = nextVocabularyReview(current, quality, at, source);
     const row = await tx.userPersonalVocabularyProgress.upsert({
       where: { userId_vocabularyId: { userId, vocabularyId: id } },
       create: { userId, vocabularyId: id, ...data },
@@ -331,7 +338,10 @@ export class ProgressService {
         const where = {
           userId,
           nextReviewDate: { lte: new Date(vietnamDate(new Date()) + 'T00:00:00.000Z') },
-          vocabulary: { deletedAt: null, topic: { deletedAt: null }, topicId: query.topicId },
+          vocabulary: {
+            deletedAt: null,
+            memberships: { some: { topicId: query.topicId, topic: { deletedAt: null } } },
+          },
         };
         const [rows, total] = await Promise.all([
           tx.userVocabularyProgress.findMany({
@@ -375,7 +385,10 @@ export class ProgressService {
             where: {
               userId,
               nextReviewDate: { lte: new Date(vietnamDate(new Date()) + 'T00:00:00.000Z') },
-              vocabulary: { deletedAt: null, topic: { deletedAt: null } },
+              vocabulary: {
+                deletedAt: null,
+                memberships: { some: { topic: { deletedAt: null } } },
+              },
             },
           }),
           tx.userLessonProgress.count({ where: { userId } }),

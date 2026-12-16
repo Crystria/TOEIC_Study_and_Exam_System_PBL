@@ -1,0 +1,297 @@
+.api-root:has(> .member-profile) {
+  max-width: 1080px;
+  padding: 0;
+}
+
+.member-profile {
+  --profile-soft: var(--theme-accent-surface, #edf3ff);
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 14px;
+  container: profile / inline-size;
+}
+
+.api-root .member-profile h1 {
+  grid-column: 1 / -1;
+  margin: 0;
+  letter-spacing: -0.035em;
+}
+
+.member-profile > article {
+  margin: 0;
+  border-radius: 18px;
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-panel);
+  padding: 16px;
+}
+
+.api-root .member-profile h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  margin: 0 0 12px;
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.member-profile h2 svg,
+.member-profile .profile-password > svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 12px;
+  color: var(--api-blue);
+  background: var(--profile-soft);
+}
+
+.member-profile .profile-photo h2 svg {
+  color: var(--theme-purple, #7542bc);
+  background: var(--theme-purple-surface, #f3edff);
+}
+
+.member-profile .profile-password {
+  grid-column: 1 / -1;
+}
+
+.member-profile .profile-password > svg {
+  float: left;
+  margin-right: 10px;
+  color: var(--color-success);
+  background: var(--theme-success-surface, #e6f7f1);
+}
+
+.member-profile .profile-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(6rem, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.member-profile .email-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--background);
+  font-size: 0.875rem;
+}
+
+.member-profile .email-value svg {
+  flex: none;
+  color: var(--color-muted);
+}
+
+.member-profile :is(.profile-role, [data-status]) {
+  display: inline-block;
+  max-width: 100%;
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+  background: var(--background);
+}
+
+.member-profile .profile-role {
+  background: var(--profile-soft);
+  color: var(--api-blue);
+}
+
+.member-profile [data-status='ACTIVE'] {
+  background: var(--theme-success-surface, #e6f7f1);
+  color: var(--color-success);
+}
+
+.member-profile dt,
+.member-profile .profile-current-photo p,
+.member-profile .api-avatar-preview span {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.member-profile dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.member-profile .profile-photo {
+  display: flex;
+  flex-direction: column;
+}
+
+.member-profile .profile-current-photo p {
+  margin: 2px 0 0;
+}
+
+.member-profile .profile-current-photo,
+.member-profile .api-avatar-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--background);
+  border-radius: 14px;
+  margin: 0 0 12px;
+}
+
+.member-profile .avatar--profile {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  font-size: 1.125rem;
+  background: var(--profile-soft);
+  color: var(--api-blue);
+  box-shadow:
+    0 0 0 3px var(--color-surface),
+    0 0 0 4px var(--color-border);
+}
+
+.member-profile .avatar .avatar-image {
+  height: 100%;
+  object-fit: cover;
+}
+
+.api-root .member-profile .profile-photo form {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.member-profile fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.member-profile .profile-password fieldset {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.member-profile .api-field {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.api-root .member-profile input {
+  min-height: 44px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.api-root .member-profile input[type='file'] {
+  padding: 4px;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+}
+
+.member-profile input::file-selector-button {
+  border: 0;
+  border-radius: 8px;
+  background: var(--profile-soft);
+  color: var(--api-blue);
+  font-weight: 600;
+  padding: 8px 12px;
+  margin-right: 10px;
+  cursor: pointer;
+}
+
+.api-root .member-profile .api-field input:disabled {
+  color: var(--color-muted);
+  background: var(--background);
+  cursor: not-allowed;
+}
+
+.api-root .member-profile .api-field input[aria-invalid='true'] {
+  border-color: var(--theme-danger, #be3545);
+}
+
+.member-profile .api-error {
+  padding: 8px 10px;
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+.member-profile .api-avatar-preview {
+  margin: 14px 0 0;
+}
+
+.api-root .member-profile .api-card form button:not([class]) {
+  min-height: 44px;
+  padding: 8px 16px;
+  margin-top: 12px;
+  border: none;
+  border-radius: 12px;
+  background: #2858e6;
+  box-shadow: 0 5px 12px #2858e61c;
+  color: #fff;
+  font-weight: 600;
+}
+
+.api-root .member-profile .api-card form button:enabled:hover {
+  background: #1947d4;
+}
+
+.api-root .member-profile .api-card form button:disabled {
+  box-shadow: none;
+  background: var(--background);
+  color: var(--color-muted);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.member-profile .alert {
+  font-size: 0.9rem;
+  margin: 14px 0 0;
+}
+
+@container profile (max-width: 48rem) {
+  .member-profile > article {
+    grid-column: 1 / -1;
+  }
+}
+
+@container profile (min-width: 52rem) {
+  .member-profile .profile-password form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: start;
+  }
+
+  .api-root .member-profile .profile-password form button:not([class]) {
+    margin-top: calc(0.9375rem * 1.65 + 4px);
+  }
+}
+
+@container profile (max-width: 30rem) {
+  .member-profile .profile-identity {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .member-profile .profile-identity > div:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container profile (max-width: 40rem) {
+  .member-profile .profile-password fieldset,
+  .member-profile fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .member-profile form button {
+    width: 100%;
+  }
+}
