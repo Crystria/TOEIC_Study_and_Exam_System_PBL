@@ -154,7 +154,7 @@ function CmsDomain({ user, writes }: { user: User; writes: boolean }) {
             nội dung.
           </p>
         )}
-        <TestManagement writes={writes && content} />
+        <TestManagement userId={user.id} writes={writes && content} />
       </>
     );
   if (section === 'groups') return <GroupManagement writes={writes && content} />;

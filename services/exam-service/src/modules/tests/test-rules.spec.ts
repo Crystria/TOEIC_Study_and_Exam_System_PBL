@@ -1,5 +1,5 @@
 import { fullFixture } from '../../test-fixtures';
-import { bundleErrors, fullStructureErrors } from './test-rules';
+import { bundleErrors, fullStructureErrors, publicationErrors } from './test-rules';
 describe('Full/Part test content validation', () => {
   it('requires 7 ordered parts, 200 questions, 100 Listening/100 Reading and 7200 seconds', () => {
     const { items } = fullFixture();
@@ -51,5 +51,35 @@ describe('Full/Part test content validation', () => {
     expect(errors).toContain('group audio');
     expect(errors).toContain('placeholders mismatch');
     expect(errors).toContain('Part 7 passage');
+  });
+});
+
+describe('Draft and Part publication', () => {
+  const { items } = fullFixture();
+  it('allows an empty or unfinished draft, but rejects duplicate question IDs', () => {
+    expect(publicationErrors([], 7200, true, true)).toEqual([]);
+    expect(publicationErrors(items.slice(0, 3), 7200, true, true)).toEqual([]);
+    expect(
+      publicationErrors([items[0], { ...items[0], orderNo: 2 }], 7200, true, true),
+    ).not.toEqual([]);
+  });
+  it.each([1, 2, 3, 4, 5, 6, 7])('publishes Part %i alone only when complete', (part) => {
+    const refs = items.filter((q) => q.part === part).map((q, i) => ({ ...q, orderNo: i + 1 }));
+    expect(publicationErrors(refs, 7200, false, true)).toEqual([]);
+    expect(
+      publicationErrors(
+        refs.slice(1).map((q, i) => ({ ...q, orderNo: i + 1 })),
+        7200,
+        false,
+        true,
+      ),
+    ).not.toEqual([]);
+    expect(publicationErrors(refs, 7200, false, false)).not.toEqual([]);
+  });
+  it('accepts multiple complete parts and the assembled full exam', () => {
+    expect(publicationErrors([], 7200, false, true)).not.toEqual([]);
+    expect(publicationErrors(items.slice(0, 31), 7200, false, true)).toEqual([]);
+    expect(publicationErrors(items, 7200, false, true)).toEqual([]);
+    expect(publicationErrors(items, 3600, false, true)).not.toEqual([]);
   });
 });

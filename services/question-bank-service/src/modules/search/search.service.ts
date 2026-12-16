@@ -156,6 +156,9 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
   }> {
     const page = query.page ?? 1,
       size = Math.min(query.size ?? 20, 50);
+    // Browsing needs an exact active count, even immediately after a database restore.
+    if (!query.keyword?.trim())
+      return this.databasePage({ ...query, keyword: undefined }, page, size);
     try {
       const filter: estypes.QueryDslQueryContainer[] = [];
       if (query.part !== undefined) filter.push({ term: { part: query.part } });
@@ -186,11 +189,14 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
         sort: ['_score', { id: 'asc' }],
       });
       const ids = result.hits.hits.map((hit) => hit._id!).filter(Boolean);
+      if (!ids.length) return this.databasePage(query, page, size);
       // Hydrate the current DB state; answer keys never enter the search response or index.
       const items = await this.prisma.question.findMany({
         where: { ...this.where({ ...query, keyword: undefined }), id: { in: ids } },
         include: questionInclude,
       });
+      // Never combine stale index totals with a partially hydrated database page.
+      if (items.length !== ids.length) return this.databasePage(query, page, size);
       const positions = new Map(ids.map((id, i) => [id, i]));
       items.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
       const total =
@@ -198,8 +204,13 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
       return { items, total, page, size, totalPages: Math.ceil(total / size) };
     } catch (error) {
       this.logger.warn(`Search falling back to PostgreSQL: ${(error as Error).message}`);
-      const where = this.where(query);
-      const [items, total] = await this.prisma.$transaction([
+      return this.databasePage(query, page, size);
+    }
+  }
+  private async databasePage(query: ListQuestionsQueryDto, page: number, size: number) {
+    const where = this.where(query);
+    const [items, total] = await this.prisma.$transaction(
+      [
         this.prisma.question.findMany({
           where,
           include: questionInclude,
@@ -208,8 +219,9 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         }),
         this.prisma.question.count({ where }),
-      ]);
-      return { items, total, page, size, totalPages: Math.ceil(total / size) };
-    }
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+    return { items, total, page, size, totalPages: Math.ceil(total / size) };
   }
 }

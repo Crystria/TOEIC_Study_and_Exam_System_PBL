@@ -369,19 +369,6 @@ function WorkspaceList({
             </label>
           </>
         )}
-        {kind === 'lessons' && (
-          <label>
-            Chuyên mục
-            <select name="category" defaultValue={params.get('category') ?? ''}>
-              <option value="">Tất cả</option>
-              {[...new Set([...state.lessons.map((l) => l.category), params.get('category') ?? ''])]
-                .filter(Boolean)
-                .map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-            </select>
-          </label>
-        )}
         {kind === 'vocabulary' && (
           <label>
             Chủ đề
@@ -531,7 +518,6 @@ function WorkspaceList({
             ) : (
               <p role="status">
                 {total} kết quả · Trang {result.page}/{result.totalPages}
-                {kind === 'lessons' ? ' · 6 mục/trang (quy ước demo)' : ''}
               </p>
             )}
             {!records.length && (
@@ -603,8 +589,6 @@ function CatalogCard({
     const r = record as EntityMap['questions'];
     description = `Part ${r.part} · ${r.difficulty} · ${r.groupId ? (state.groups.find((g) => g.id === r.groupId)?.title ?? 'Thiếu nhóm') : 'Câu độc lập'}`;
   }
-  if (kind === 'lessons')
-    description = (record as EntityMap['lessons']).category || 'Chưa có chuyên mục';
   if (kind === 'vocabulary') {
     const r = record as EntityMap['vocabulary'];
     description = `${r.meaning || 'Chưa có nghĩa'} · ${r.topicId ? (state.topics.find((t) => t.id === r.topicId)?.name ?? 'Không tìm thấy chủ đề') : 'Chưa gắn chủ đề'}`;
@@ -629,7 +613,7 @@ function CatalogCard({
       <h2>
         <Link href={workspaceHref(kind, state, params, record.id)}>{entityTitle(record)}</Link>
       </h2>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
       <div className="ws-actions">
         <Link className="ws-link" href={workspaceHref(kind, state, params, record.id)}>
           Xem chi tiết

@@ -185,7 +185,7 @@ export class AttemptsService {
     parts: number[],
     durationSeconds: number,
     startedAt: Date,
-    { items, bundle, keys }: Awaited<ReturnType<typeof snapshotContent>>,
+    { items, bundle, keys, fullAudioKey }: Awaited<ReturnType<typeof snapshotContent>>,
   ) {
     const byId = new Map(bundle.questions.map((q) => [q.id, q]));
     const answers = new Map(keys.answers.map((a) => [a.question_id, a.correct_option]));
@@ -210,6 +210,7 @@ export class AttemptsService {
     await tx.attempt.create({
       data: {
         id: attemptId,
+        fullAudioKey: mode === 'FULL' ? fullAudioKey : null,
         testId,
         userId,
         mode,

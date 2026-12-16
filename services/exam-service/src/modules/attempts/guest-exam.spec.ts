@@ -215,7 +215,14 @@ describe('E01 student catalog and availability', () => {
     expect(db.test.findMany.mock.calls[0]).toEqual(db.test.findMany.mock.calls[1]);
     expect(db.test.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { deletedAt: null, title: { contains: 'Title', mode: 'insensitive' } },
+        where: {
+          deletedAt: null,
+          isDraft: false,
+          OR: [
+            { title: { contains: 'Title', mode: 'insensitive' } },
+            { code: { contains: 'Title', mode: 'insensitive' } },
+          ],
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: 2,
         take: 2,
@@ -230,7 +237,7 @@ describe('E01 student catalog and availability', () => {
       (await api.parts(request(undefined, '?testId=' + testId))).parts.every((p) => p.available),
     ).toBe(true);
     expect(db.test.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: testId, deletedAt: null } }),
+      expect.objectContaining({ where: { id: testId, deletedAt: null, isDraft: false } }),
     );
     db.test.findFirst.mockResolvedValue(null);
     await expect(api.parts(request(undefined, '?testId=' + testId))).rejects.toMatchObject({
