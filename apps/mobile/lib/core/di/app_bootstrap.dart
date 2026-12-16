@@ -50,10 +50,12 @@ Future<void> startToeicApp({
 
   final vocabularyStorage = VocabularyProgressStorage();
   final grammarProgressStorage = GrammarProgressStorage();
+
   final learningLocalDataSource = SharedPreferencesLearningLocalDataSource(
     vocabularyStorage: vocabularyStorage,
     grammarStorage: grammarProgressStorage,
   );
+
   late final UserScopedDataCoordinator userDataCoordinator;
 
   final featureGraph = createFeatureGraph(
@@ -64,6 +66,7 @@ Future<void> startToeicApp({
 
   final authRepository = featureGraph.authRepository;
   final learningRepository = featureGraph.learningRepository;
+  final studentVocabularyRepository = featureGraph.studentVocabularyRepository;
   final learningLocalStateRepository =
       featureGraph.learningLocalStateRepository;
   final learningSessionRepository = featureGraph.learningSessionRepository;
@@ -75,57 +78,70 @@ Future<void> startToeicApp({
   final mockTestSelectProvider = MockTestSelectProvider(
     repository: mockTestRepository,
   );
+
   final selectTestPartsProvider = SelectTestPartsProvider(
     testRepository: mockTestRepository,
     attemptRepository: mockTestAttemptRepository,
   );
+
   final testHistoryProvider = TestHistoryProvider(
     repository: mockTestAttemptRepository,
   );
+
   final testHistoryDetailProvider = TestHistoryDetailProvider(
     attemptRepository: mockTestAttemptRepository,
     testRepository: mockTestRepository,
   );
+
   final mockTestTakingProvider = MockTestTakingProvider(
     repository: mockTestAttemptRepository,
   );
 
   final analyticsProvider = AnalyticsProvider(repository: analyticsRepository);
+
   late final AuthSessionProvider authSessionProvider;
+
   final homeRepository = AnalyticsHomeRepository(
     analyticsRepository: analyticsRepository,
     learningRepository: learningRepository,
     currentUserName: () => authSessionProvider.currentUser?.fullName,
   );
+
   final homeProvider = HomeProvider(repository: homeRepository);
 
   final vocabularyTopicsProvider = VocabularyTopicsProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
   );
+
   final vocabularyProvider = VocabularyProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
     currentUserId: () => userDataCoordinator.currentUserId,
   );
+
   final grammarListProvider = GrammarListProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
     currentUserId: () => userDataCoordinator.currentUserId,
   );
+
   final grammarLessonProvider = GrammarLessonProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
     currentUserId: () => userDataCoordinator.currentUserId,
   );
+
   final quickQuizProvider = QuickQuizProvider(
     sessionRepository: learningSessionRepository,
   );
+
   final reviewSelectWordsProvider = ReviewSelectWordsProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
     currentUserId: () => userDataCoordinator.currentUserId,
   );
+
   final reviewFlashcardProvider = ReviewFlashcardProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
@@ -136,6 +152,7 @@ Future<void> startToeicApp({
   final aiChatHistoryProvider = AiChatHistoryProvider(
     repository: aiChatRepository,
   );
+
   final aiChatProvider = AiChatProvider(repository: aiChatRepository);
 
   final loginProvider = LoginProvider(repository: authRepository);
@@ -152,6 +169,7 @@ Future<void> startToeicApp({
   final emailVerificationProvider = EmailVerificationProvider(
     repository: authRepository,
   );
+
   final personalGrammarProvider = PersonalGrammarProvider(
     repository: learningRepository,
     currentUserId: () => userDataCoordinator.currentUserId,
@@ -163,6 +181,7 @@ Future<void> startToeicApp({
       learningLocalStateRepository.resetForUserScopeChange,
       learningSessionRepository.resetForUserScopeChange,
       learningRepository.resetForUserScopeChange,
+      studentVocabularyRepository.resetForUserScopeChange,
       analyticsRepository.resetForUserScopeChange,
       analyticsProvider.resetForUserScopeChange,
       homeProvider.resetForUserScopeChange,
@@ -201,6 +220,7 @@ Future<void> startToeicApp({
     repository: authRepository,
     userDataCoordinator: userDataCoordinator,
   );
+
   featureGraph.bindAuthSessionInvalidation(
     authSessionProvider.invalidateSessionForUser,
   );

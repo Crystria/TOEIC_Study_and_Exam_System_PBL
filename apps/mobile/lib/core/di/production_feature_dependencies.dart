@@ -11,12 +11,15 @@ import '../../features/auth/services/auth_api_service.dart';
 import '../../features/auth/services/device_id_provider.dart';
 import '../../features/learning/data_sources/local/learning_local_data_source.dart';
 import '../../features/learning/data_sources/remote/api_learning_data_source.dart';
+import '../../features/learning/data_sources/remote/api_student_vocabulary_data_source.dart';
 import '../../features/learning/repositories/api_learning_session_repository.dart';
 import '../../features/learning/repositories/learning_local_state_repository.dart';
 import '../../features/learning/repositories/learning_repository.dart';
 import '../../features/learning/repositories/learning_session_journal.dart';
 import '../../features/learning/repositories/learning_session_repository.dart';
+import '../../features/learning/repositories/student_vocabulary_repository.dart';
 import '../../features/learning/services/learning_api_service.dart';
+import '../../features/learning/services/student_vocabulary_api_service.dart';
 import '../../features/mock_test/data_sources/local/exam_attempt_local_data_source.dart';
 import '../../features/mock_test/data_sources/local/exam_attempt_start_journal.dart';
 import '../../features/mock_test/data_sources/remote/api_mock_test_remote_data_source.dart';
@@ -35,6 +38,7 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
   ProductionFeatureDependencies._({
     required this.authRepository,
     required this.learningRepository,
+    required this.studentVocabularyRepository,
     required this.learningLocalStateRepository,
     required this.learningSessionRepository,
     required this.analyticsRepository,
@@ -60,6 +64,7 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       ),
       deviceIdProvider: SecureDeviceIdProvider(),
     );
+
     app.apiClient.setUnauthorizedRefreshHandler(
       apiAuthRepository.refreshAfterUnauthorized,
       onRetryRejected: apiAuthRepository.clearRejectedSessionIfCurrent,
@@ -69,13 +74,23 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       localDataSource: learningLocalDataSource,
       currentUserId: currentUserId,
     );
+
     final learningRemoteDataSource = ApiLearningDataSource(
       service: LearningApiService(client: app.apiClient),
     );
+
     final learningRepository = ApiLearningRepository(
       remoteDataSource: learningRemoteDataSource,
       currentUserId: currentUserId,
     );
+
+    final studentVocabularyRepository = ApiStudentVocabularyRepository(
+      remoteDataSource: ApiStudentVocabularyDataSource(
+        service: StudentVocabularyApiService(client: app.apiClient),
+      ),
+      currentUserId: currentUserId,
+    );
+
     final learningSessionRepository = ApiLearningSessionRepository(
       remoteDataSource: learningRemoteDataSource,
       currentUserId: currentUserId,
@@ -92,10 +107,12 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
     final examRemoteDataSource = ApiMockTestRemoteDataSource(
       service: ExamApiService(client: app.apiClient),
     );
+
     final mockTestRepository = ApiMockTestRepository(
       remoteDataSource: examRemoteDataSource,
       currentUserId: currentUserId,
     );
+
     final mockTestAttemptRepository = ApiMockTestAttemptRepository(
       testRepository: mockTestRepository,
       remoteDataSource: examRemoteDataSource,
@@ -112,6 +129,7 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       authRepository: apiAuthRepository,
       apiAuthRepository: apiAuthRepository,
       learningRepository: learningRepository,
+      studentVocabularyRepository: studentVocabularyRepository,
       learningLocalStateRepository: learningLocalStateRepository,
       learningSessionRepository: learningSessionRepository,
       analyticsRepository: analyticsRepository,
@@ -123,10 +141,14 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
 
   @override
   final AuthRepository authRepository;
+
   final ApiAuthRepository _apiAuthRepository;
 
   @override
   final LearningRepository learningRepository;
+
+  @override
+  final StudentVocabularyRepository studentVocabularyRepository;
 
   @override
   final LearningLocalStateRepository learningLocalStateRepository;

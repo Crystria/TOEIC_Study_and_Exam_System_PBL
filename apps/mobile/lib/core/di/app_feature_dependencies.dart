@@ -17,15 +17,19 @@ import '../../features/auth/services/auth_api_service.dart';
 import '../../features/auth/services/device_id_provider.dart';
 import '../../features/learning/data_sources/local/learning_local_data_source.dart';
 import '../../features/learning/data_sources/remote/api_learning_data_source.dart';
+import '../../features/learning/data_sources/remote/api_student_vocabulary_data_source.dart';
 import '../../features/learning/data_sources/test_data/learning_test_data_source.dart';
+import '../../features/learning/data_sources/test_data/test_data_student_vocabulary_data_source.dart';
 import '../../features/learning/repositories/api_learning_session_repository.dart';
 import '../../features/learning/repositories/learning_local_state_repository.dart';
 import '../../features/learning/repositories/learning_repository.dart';
 import '../../features/learning/repositories/learning_session_journal.dart';
 import '../../features/learning/repositories/learning_session_repository.dart';
+import '../../features/learning/repositories/student_vocabulary_repository.dart';
 import '../../features/learning/repositories/test_data_learning_repository.dart';
 import '../../features/learning/repositories/unavailable_learning_session_repository.dart';
 import '../../features/learning/services/learning_api_service.dart';
+import '../../features/learning/services/student_vocabulary_api_service.dart';
 import '../../features/mock_test/data_sources/remote/api_mock_test_remote_data_source.dart';
 import '../../features/mock_test/data_sources/local/exam_attempt_local_data_source.dart';
 import '../../features/mock_test/data_sources/local/exam_attempt_start_journal.dart';
@@ -43,7 +47,7 @@ import 'app_feature_graph.dart';
 
 /// Feature-level dependency graph created once by the application composition
 /// root. It is the only place that selects the currently available feature
-/// repository implementations from `AppConfig`.
+/// repository implementations from AppConfig.
 ///
 /// This is the application composition root for feature dependencies. Providers
 /// receive non-null Repository contracts and never select data sources.
@@ -52,6 +56,7 @@ class AppFeatureDependencies implements AppFeatureGraph {
     required this.authRepository,
     required this.apiAuthRepository,
     required this.learningRepository,
+    required this.studentVocabularyRepository,
     required this.learningLocalStateRepository,
     required this.learningSessionRepository,
     required this.analyticsRepository,
@@ -108,28 +113,50 @@ class AppFeatureDependencies implements AppFeatureGraph {
         );
 
     late final LearningRepository learningRepository;
+    late final StudentVocabularyRepository studentVocabularyRepository;
     late final LearningSessionRepository learningSessionRepository;
 
     if (config.isLearningApiEnabled) {
       final learningApiService = LearningApiService(client: app.apiClient);
+
       final remoteDataSource = ApiLearningDataSource(
         service: learningApiService,
       );
+
       learningRepository = ApiLearningRepository(
         remoteDataSource: remoteDataSource,
         currentUserId: currentUserId,
         personalContentService: learningApiService,
       );
+
+      studentVocabularyRepository = ApiStudentVocabularyRepository(
+        remoteDataSource: ApiStudentVocabularyDataSource(
+          service: StudentVocabularyApiService(client: app.apiClient),
+        ),
+        currentUserId: currentUserId,
+      );
+
       learningSessionRepository = ApiLearningSessionRepository(
         remoteDataSource: remoteDataSource,
         currentUserId: currentUserId,
         journal: LearningSessionJournal(),
       );
     } else {
+      final learningTestDataSource = LearningTestDataSource();
+
       learningRepository = TestDataLearningRepository(
-        testDataSource: LearningTestDataSource(),
+        testDataSource: learningTestDataSource,
         currentUserId: currentUserId,
       );
+
+      studentVocabularyRepository = TestDataStudentVocabularyRepository(
+        testDataSource: TestDataStudentVocabularyDataSource(
+          contentDataSource: learningTestDataSource,
+          currentUserId: currentUserId,
+        ),
+        currentUserId: currentUserId,
+      );
+
       learningSessionRepository = const UnavailableLearningSessionRepository();
     }
 
@@ -163,15 +190,19 @@ class AppFeatureDependencies implements AppFeatureGraph {
 
     late final MockTestRepository mockTestRepository;
     late final MockTestAttemptRepository mockTestAttemptRepository;
+
     final examAttemptLocalDataSource = ExamAttemptLocalDataSource();
+
     if (config.isMockTestApiEnabled) {
       final remoteDataSource = ApiMockTestRemoteDataSource(
         service: ExamApiService(client: app.apiClient),
       );
+
       mockTestRepository = ApiMockTestRepository(
         remoteDataSource: remoteDataSource,
         currentUserId: currentUserId,
       );
+
       mockTestAttemptRepository = ApiMockTestAttemptRepository(
         testRepository: mockTestRepository,
         remoteDataSource: remoteDataSource,
@@ -183,6 +214,7 @@ class AppFeatureDependencies implements AppFeatureGraph {
       mockTestRepository = TestDataMockTestRepository(
         testDataSource: MockTestTestDataSource(),
       );
+
       mockTestAttemptRepository = TestDataMockTestAttemptRepository(
         testRepository: mockTestRepository,
         currentUserId: currentUserId,
@@ -190,12 +222,14 @@ class AppFeatureDependencies implements AppFeatureGraph {
         questionBankDataSource: const TestDataMockTestQuestionBankDataSource(),
       );
     }
+
     return AppFeatureDependencies._(
       authRepository:
           apiAuthRepository ??
           TestDataAuthRepository(dataSource: TestDataAuthDataSource()),
       apiAuthRepository: apiAuthRepository,
       learningRepository: learningRepository,
+      studentVocabularyRepository: studentVocabularyRepository,
       learningLocalStateRepository: learningLocalStateRepository,
       learningSessionRepository: learningSessionRepository,
       analyticsRepository: analyticsRepository,
@@ -210,19 +244,30 @@ class AppFeatureDependencies implements AppFeatureGraph {
 
   @override
   final AuthRepository authRepository;
+
   final ApiAuthRepository? apiAuthRepository;
+
   @override
   final LearningRepository learningRepository;
+
+  @override
+  final StudentVocabularyRepository studentVocabularyRepository;
+
   @override
   final LearningLocalStateRepository learningLocalStateRepository;
+
   @override
   final LearningSessionRepository learningSessionRepository;
+
   @override
   final AnalyticsRepository analyticsRepository;
+
   @override
   final MockTestRepository mockTestRepository;
+
   @override
   final MockTestAttemptRepository mockTestAttemptRepository;
+
   final AiChatDependencies aiChat;
 
   @override

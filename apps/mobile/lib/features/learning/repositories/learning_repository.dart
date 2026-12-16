@@ -1,6 +1,4 @@
-// ignore_for_file: prefer_initializing_formals
-import 'package:toeic_mobile/features/learning/services/learning_api_service.dart';
-
+import '../services/learning_api_service.dart';
 import '../../../core/errors/app_exception.dart';
 import '../data_sources/remote/learning_remote_data_source.dart';
 import '../mappers/learning_dto_mapper.dart';

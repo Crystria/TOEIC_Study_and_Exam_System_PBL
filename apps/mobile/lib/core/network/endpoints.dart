@@ -121,6 +121,52 @@ final class LearningEndpoints {
   String cancelVocabularySession(String sessionId) =>
       '${vocabularySession(sessionId)}/cancel';
 
+  /// Student Vocabulary API. Ownership is derived by Backend from JWT.
+  final String studentVocabulary = 'learning/student-vocabulary';
+
+  /// GET /learning/student-vocabulary/topics/:id
+  String studentVocabularyTopic(String topicId) =>
+      '$studentVocabulary/topics/${_pathSegment(topicId, 'topicId')}';
+
+  /// GET /learning/student-vocabulary/topics/:id/words
+  String studentVocabularyWords(String topicId) =>
+      '${studentVocabularyTopic(topicId)}/words';
+
+  /// GET /learning/student-vocabulary/topics/:id/words/:wordId
+  String studentVocabularyWord(String topicId, String wordId) =>
+      '${studentVocabularyWords(topicId)}/${_pathSegment(wordId, 'wordId')}';
+
+  /// GET /learning/student-vocabulary/favorites/topics
+  final String studentVocabularyFavoriteTopics =
+      'learning/student-vocabulary/favorites/topics';
+
+  /// GET /learning/student-vocabulary/favorites/words
+  final String studentVocabularyFavoriteWords =
+      'learning/student-vocabulary/favorites/words';
+
+  /// GET /learning/student-vocabulary/recent
+  final String studentVocabularyRecent = 'learning/student-vocabulary/recent';
+
+  /// PUT /learning/student-vocabulary/topics/:id/visit
+  String visitStudentVocabularyTopic(String topicId) =>
+      '${studentVocabularyTopic(topicId)}/visit';
+
+  /// PUT /learning/student-vocabulary/topics/:id/words/:wordId/view
+  String viewStudentVocabularyWord(String topicId, String wordId) =>
+      '${studentVocabularyWord(topicId, wordId)}/view';
+
+  /// PUT/DELETE /learning/student-vocabulary/favorites/topics/:id
+  String studentVocabularyFavoriteTopic(String topicId) =>
+      '$studentVocabulary/favorites/topics/${_pathSegment(topicId, 'topicId')}';
+
+  /// PUT/DELETE /learning/student-vocabulary/favorites/words/:id
+  String studentVocabularyFavoriteWord(String wordId) =>
+      '$studentVocabulary/favorites/words/${_pathSegment(wordId, 'wordId')}';
+
+  /// DELETE /learning/student-vocabulary/recent/:id
+  String hideStudentVocabularyRecent(String topicId) =>
+      '$studentVocabulary/recent/${_pathSegment(topicId, 'topicId')}';
+
   /// GET /api/v1/learning/personal/lessons
   final String listPersonalLessons = 'learning/personal/lessons';
 
