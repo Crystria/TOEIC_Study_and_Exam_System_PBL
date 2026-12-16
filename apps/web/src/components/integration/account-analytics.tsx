@@ -7,12 +7,17 @@ import { ResourceState, useResource } from './shared';
 import { failureMessage } from '../../lib/integration/client';
 import { AnalyticsTable } from '../analytics/analytics-table';
 import { ScoreTrend } from '../dashboard/score-trend';
+import { Icon } from '../ui/icon';
 import '../../styles/analytics.css';
 
 type Summary = Awaited<ReturnType<typeof analyticsApi.progress>>;
 const scopes = ['SHARED', 'PERSONAL'] as const;
 const labels = { SHARED: 'Thư viện chung', PERSONAL: 'Của tôi' };
-const ranges = { LAST_7_DAYS: '7 ngày', LAST_30_DAYS: '30 ngày', ALL_TIME: 'Toàn bộ' };
+const ranges: Record<string, string> = {
+  LAST_7_DAYS: '7 ngày',
+  LAST_30_DAYS: '30 ngày',
+  ALL_TIME: 'Toàn bộ',
+};
 const day = (value: string) =>
   new Date(value).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const pct = (n: number, total: number) =>
@@ -29,20 +34,24 @@ function ExamHistory({ revision }: { revision: number }) {
   const history = state.data;
   return (
     <section className="api-card analytics-exam-history">
-      <h2>Lịch sử làm bài · toàn bộ</h2>
-      <label>
-        Loại bài{' '}
-        <select
-          value={mode}
-          onChange={(e) => {
-            setMode(e.target.value === 'FULL' ? 'FULL' : 'PART');
-            setPage(1);
-          }}
-        >
-          <option value="FULL">Full Test</option>
-          <option value="PART">Luyện Part</option>
-        </select>
-      </label>
+      <div className="account-history-header">
+        <h2>
+          Lịch sử làm bài <span>Toàn bộ</span>
+        </h2>
+        <label>
+          Loại bài{' '}
+          <select
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value === 'FULL' ? 'FULL' : 'PART');
+              setPage(1);
+            }}
+          >
+            <option value="FULL">Full Test</option>
+            <option value="PART">Luyện Part</option>
+          </select>
+        </label>
+      </div>
       <ResourceState {...state} retry={state.reload} empty={history?.items.length === 0} />
       {history && history.items.length > 0 && (
         <AnalyticsTable label={mode === 'FULL' ? 'Lịch sử Full Test' : 'Lịch sử luyện Part'}>
@@ -122,16 +131,32 @@ function Scores({ summary }: { summary: Summary }) {
     }
   }
   return (
-    <section className="api-card">
-      <h2>Điểm Full Test</h2>
-      <p>
-        Gần nhất <strong>{summary.latest ?? '—'}</strong> · Cao nhất{' '}
-        <strong>{summary.best ?? '—'}</strong>
+    <section className="api-card account-scores">
+      <h2>
+        Điểm Full Test <span>{ranges[summary.timeRange]}</span>
+      </h2>
+      <p className="account-highlights">
+        <span>
+          Gần nhất <strong>{summary.latest ?? '—'}</strong>
+        </span>
+        <span>
+          Cao nhất <strong>{summary.best ?? '—'}</strong>
+        </span>
       </p>
       {rows.length > 0 ? (
         <>
-          <ScoreTrend attempts={rows.slice(-10)} target={null} showSkills />
-          <p>Biểu đồ hiển thị tối đa 10 kết quả cuối trong số đã tải.</p>
+          <div
+            className="analytics-chart-scroll"
+            role="region"
+            aria-label="Xu hướng điểm Full Test"
+            tabIndex={0}
+          >
+            <ScoreTrend attempts={rows.slice(-10)} target={null} showSkills />
+          </div>
+          <p>
+            Biểu đồ hiển thị tối đa 10 kết quả cuối trong số đã tải.
+            <span className="account-chart-hint"> Cuộn ngang để xem hết biểu đồ.</span>
+          </p>
           <AnalyticsTable label="Điểm theo kỹ năng">
             <table>
               <thead>
@@ -164,9 +189,9 @@ function Scores({ summary }: { summary: Summary }) {
         </button>
       )}
       {error && <p role="alert">{error}</p>}
-      <p>
-        Dự đoán TOEIC trong 30 ngày ·{' '}
-        {summary.predictedToeicScore ?? 'Cần ít nhất 3 bài Full Test hợp lệ'}
+      <p className="account-forecast">
+        Dự đoán TOEIC trong 30 ngày
+        <strong>{summary.predictedToeicScore ?? 'Cần ít nhất 3 bài Full Test hợp lệ'}</strong>
       </p>
     </section>
   );
@@ -205,57 +230,76 @@ export function AccountAnalytics() {
           <h1>Thống kê học tập</h1>
           <p>Theo dõi tiến độ học và kết quả thi của bạn.</p>
         </div>
+        <section
+          className="analytics-filters analytics-filters--account"
+          aria-label="Bộ lọc thống kê"
+        >
+          <div>
+            <label htmlFor="account-analytics-range">Khoảng thời gian</label>
+            <select
+              id="account-analytics-range"
+              value={range}
+              onChange={(e) => router.push('/analytics?timeRange=' + e.target.value)}
+            >
+              {Object.entries(ranges).map(([key, v]) => (
+                <option key={key} value={key}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="button" onClick={refresh}>
+            <Icon name="refresh" width="18" height="18" /> Làm mới
+          </button>
+        </section>
       </header>
-      <section
-        className="analytics-filters analytics-filters--account"
-        aria-label="Bộ lọc thống kê"
-      >
-        <div>
-          <label htmlFor="account-analytics-range">Khoảng thời gian</label>
-          <select
-            id="account-analytics-range"
-            value={range}
-            onChange={(e) => router.push('/analytics?timeRange=' + e.target.value)}
-          >
-            {Object.entries(ranges).map(([key, v]) => (
-              <option key={key} value={key}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button type="button" onClick={refresh}>
-          Làm mới
-        </button>
-      </section>
       <ResourceState {...state} retry={state.reload} />
       {data && (
         <>
-          <div className="api-card account-metrics">
+          <div className="account-metrics">
             <dl aria-label="Chỉ số học tập">
-              {[
-                ['Từ mới đã học', data.activities.vocabulariesLearned],
-                ['Lượt ôn', data.activities.reviewCount],
-                ['Bài ngữ pháp hoàn thành', data.activities.grammarLessonsCompleted],
-                ['Full Test', data.activities.mockTestCount],
-                ['Lượt luyện Part', data.activities.practiceCount],
-                ['Ngày học', data.activities.studyDays],
-              ].map(([name, n]) => (
+              {(
+                [
+                  ['Từ mới đã học', data.activities.vocabulariesLearned, 'layers'],
+                  ['Lượt ôn', data.activities.reviewCount, 'flip'],
+                  ['Bài ngữ pháp hoàn thành', data.activities.grammarLessonsCompleted, 'book'],
+                  ['Full Test', data.activities.mockTestCount, 'clipboard'],
+                  ['Lượt luyện Part', data.activities.practiceCount, 'target'],
+                  ['Ngày học', data.activities.studyDays, 'calendar'],
+                ] as const
+              ).map(([name, n, icon]) => (
                 <div key={name}>
-                  <dt>{name}</dt>
+                  <dt>
+                    <Icon name={icon} />
+                    {name}
+                  </dt>
                   <dd>{n}</dd>
                 </div>
               ))}
             </dl>
           </div>
           <section className="api-card">
-            <h2>Nhịp học</h2>
-            <p>
-              Chuỗi hiện tại <strong>{data.current} ngày</strong> · Dài nhất {data.longest} ngày ·
-              Toàn bộ {data.lifetime.totalStudyDays} ngày học
+            <h2>
+              Nhịp học <span>{ranges[range]}</span>
+            </h2>
+            <p className="account-highlights">
+              <span>
+                Chuỗi hiện tại <strong>{data.current} ngày</strong>
+              </span>
+              <span>
+                Dài nhất <strong>{data.longest} ngày</strong>
+              </span>
+              <span>
+                Toàn bộ <strong>{data.lifetime.totalStudyDays} ngày học</strong>
+              </span>
             </p>
             {data.activities.studyDays === 0 && <p>Chưa ghi nhận hoạt động trong khoảng này.</p>}
-            <div className="account-activity" aria-label="Số hoạt động theo ngày">
+            <div
+              className="account-activity"
+              role="region"
+              tabIndex={0}
+              aria-label="Số hoạt động theo ngày"
+            >
               {data.dailyActivity.map((d) => (
                 <span
                   key={d.date}
@@ -291,8 +335,10 @@ export function AccountAnalytics() {
               </AnalyticsTable>
             </details>
           </section>
-          <section className="api-card">
-            <h2>Từ vựng và flashcard</h2>
+          <section className="api-card account-libraries">
+            <h2>
+              Từ vựng và flashcard <span>{ranges[range]}</span>
+            </h2>
             <AnalyticsTable label="Tiến độ theo thư viện">
               <table>
                 <thead>
@@ -354,7 +400,9 @@ export function AccountAnalytics() {
           </section>
           <Scores key={range + ':' + (data.updatedAt ?? '')} summary={data} />
           <section className="api-card">
-            <h2>Độ chính xác theo Part · 30 ngày</h2>
+            <h2>
+              Độ chính xác theo Part <span>30 ngày</span>
+            </h2>
             <AnalyticsTable label="Kết quả theo Part">
               <table>
                 <thead>
@@ -386,7 +434,7 @@ export function AccountAnalytics() {
               </table>
             </AnalyticsTable>
           </section>
-          <section className="api-card">
+          <section className="api-card account-next">
             <h2>Học gì tiếp theo?</h2>
             <ul>
               {due && due.SHARED.due + due.PERSONAL.due > 0 && (
