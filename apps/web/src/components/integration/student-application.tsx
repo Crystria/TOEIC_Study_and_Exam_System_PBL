@@ -10,7 +10,7 @@ import { learningApi, examApi, analyticsApi, profileApi } from '../../lib/integr
 import { failureMessage, validationFields } from '../../lib/integration/client';
 import { matchingId, type User } from '../../lib/integration/contracts';
 import { StudentShell } from '../layout/student-shell';
-import { LessonMarkdown } from '../learning/lesson-markdown';
+import { GrammarContent } from './grammar-content';
 import { ServerExamDetail, ServerHistory, ServerAttemptScreen } from './exam-flow';
 import { ExamLibraryCard } from '../exams/exam-library-card';
 import { flashcardTopicHref, VocabularySession } from './vocabulary-session';
@@ -22,7 +22,7 @@ import { EmailActivation } from './email-activation';
 import { Blocked, ResourceState, SessionGate, useResource } from './shared';
 import { SearchForm } from './search-form';
 import { LearningLibraryNav, PersonalLearningLibrary } from './personal-learning';
-import { GrammarCategory, LearningLibraryCard } from './learning-library-card';
+import { GrammarRow, GrammarTable } from '../learning/grammar-table';
 import { Icon } from '../ui/icon';
 import { ServerPagination } from './server-pagination';
 import { RecentVocabularyLists } from './vocabulary-saved';
@@ -312,39 +312,19 @@ function GrammarLibrary() {
           value={params.get('keyword') ?? ''}
           onSearch={(keyword) => update({ keyword, page: '1' })}
         />
-        <form
-          className="api-search-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            update({
-              category: String(new FormData(e.currentTarget).get('category') ?? '').trim(),
-              page: '1',
-            });
-          }}
-        >
-          <label className="api-field">
-            Danh mục
-            <input name="category" defaultValue={params.get('category') ?? ''} />
-          </label>
-          <button>Lọc bài học</button>
-        </form>
       </div>
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      <div className="api-grid personal-learning-grid">
-        {state.data?.items.map((lesson) => (
-          <LearningLibraryCard
-            key={lesson.id}
-            title={lesson.title}
-            openLabel={`Xem bài: ${lesson.title}`}
-            href={`/study/grammar/${encodeURIComponent(lesson.id)}`}
-            eyebrow={<GrammarCategory level={lesson.level} />}
-          >
-            <span className="grammar-read-link" aria-hidden="true">
-              Đọc bài học <Icon name="arrow" />
-            </span>
-          </LearningLibraryCard>
-        ))}
-      </div>
+      {!!state.data?.items.length && (
+        <GrammarTable label="Thư viện ngữ pháp chung">
+          {state.data.items.map((lesson) => (
+            <GrammarRow
+              key={lesson.id}
+              title={lesson.title}
+              href={`/study/grammar/${encodeURIComponent(lesson.id)}`}
+            />
+          ))}
+        </GrammarTable>
+      )}
       {state.data && <ServerPagination result={state.data} />}
     </section>
   );
@@ -369,13 +349,10 @@ function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
         ) : (
           <article className="api-card grammar-paper">
             <header>
-              <span className="personal-learning-category">
-                <Icon name="book" /> Danh mục: {state.data.level}
-              </span>
               <h1>{state.data.title}</h1>
             </header>
             {state.data.content ? (
-              <LessonMarkdown content={state.data.content} />
+              <GrammarContent key={id} content={state.data.content} />
             ) : (
               <p>Server chưa có nội dung bài học.</p>
             )}

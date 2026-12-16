@@ -227,7 +227,7 @@
   font-weight: 400;
   border-radius: 12px;
 }
-.member-history table {
+:is(.member-history, .grammar-list) table {
   width: 100%;
   border: 1px solid var(--color-border);
   border-spacing: 0;
@@ -240,15 +240,15 @@
   font-size: 0.9375rem;
   line-height: 1.45;
 }
-.member-history :is(th, td) {
+:is(.member-history, .grammar-list) :is(th, td) {
   padding: 16px 14px;
   vertical-align: middle;
   font-weight: 500;
 }
-.member-history thead {
+:is(.member-history, .grammar-list) thead {
   background: var(--theme-raised, #f1f5fa);
 }
-.member-history thead th {
+:is(.member-history, .grammar-list) thead th {
   font-weight: 600;
 }
 @container history (width > 52rem) {
@@ -267,10 +267,10 @@
 .member-history tbody tr {
   position: relative;
 }
-.member-history tbody tr > * {
+:is(.member-history, .grammar-list) tbody tr > * {
   border-top: 1px solid var(--color-border);
 }
-.member-history tbody tr:is(:hover, :focus-within) {
+:is(.member-history, .grammar-list) tbody tr:is(:hover, :focus-within) {
   background: var(--theme-hover, #f3f8ff);
 }
 .member-history .attempt-name {
@@ -383,48 +383,6 @@
   .member-history header .api-field {
     width: 100%;
   }
-}
-.learning-library-card {
-  position: relative;
-  transition:
-    border-color 150ms,
-    background-color 150ms,
-    box-shadow 150ms;
-}
-.api-root .learning-library-card .learning-card-open {
-  position: static;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--api-blue);
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-.learning-card-open::after {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: 16px;
-  content: '';
-  cursor: pointer;
-}
-.learning-library-card:hover {
-  border-color: #9ab2ed;
-  background: #fbfcff;
-  box-shadow: 0 4px 14px #315bd610;
-}
-.api-root .learning-library-card .learning-card-open:focus-visible {
-  outline: none;
-}
-.learning-card-open:focus-visible::after {
-  outline: 3px solid var(--api-blue);
-  outline-offset: 3px;
-}
-.learning-card-actions > :is(a, button) {
-  position: relative;
-  z-index: 2;
 }
 .vocabulary-nav {
   display: flex;

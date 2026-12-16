@@ -11,7 +11,7 @@ import {
 } from '../../lib/integration/personal-learning';
 import { failureMessage, GatewayError } from '../../lib/integration/client';
 import { FlashcardPracticeSettings } from '../learning/flashcard-practice-settings';
-import { LessonMarkdown } from '../learning/lesson-markdown';
+import { GrammarContent } from './grammar-content';
 import { useFlashcardPracticeLimit } from '../learning/use-flashcard-practice-limit';
 import { VocabularyEnglishDefinition } from '../learning/vocabulary-english-definition';
 import { VocabularyFlashcard } from '../learning/vocabulary-flashcard';
@@ -20,7 +20,7 @@ import { TopicArt } from '../learning/vocabulary-topic-art';
 import { Icon } from '../ui/icon';
 import { ResourceState, useResource } from './shared';
 import { SearchForm } from './search-form';
-import { GrammarCategory, LearningLibraryCard } from './learning-library-card';
+import { GrammarRow, GrammarTable } from '../learning/grammar-table';
 import { ServerPagination } from './server-pagination';
 import { flashcardTopicHref, VocabularySessionStart } from './vocabulary-session';
 import { FavoriteVocabularyLibrary } from './vocabulary-saved';
@@ -213,6 +213,8 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
         <button
           type="button"
           className="api-primary"
+          title={kind === 'grammar' ? 'Thêm bài ngữ pháp' : undefined}
+          aria-label={kind === 'grammar' ? 'Thêm bài ngữ pháp' : undefined}
           disabled={Boolean(topicId && !topic.data)}
           onClick={() => {
             setEditing(
@@ -224,7 +226,7 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
             );
           }}
         >
-          + {kind === 'grammar' ? 'Thêm bài ngữ pháp' : topicId ? 'Thêm từ vựng' : 'Thêm chủ đề'}
+          {kind === 'grammar' ? <Icon name="plus" /> : topicId ? '+ Thêm từ vựng' : '+ Thêm chủ đề'}
         </button>
       </div>
       {kind === 'vocabulary' && <FlashcardPracticeSettings limit={limit} onSave={setLimit} />}
@@ -236,24 +238,6 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
           value={search.get('keyword') ?? ''}
           onSearch={(keyword) => update({ keyword, page: '1' })}
         />
-        {kind === 'grammar' && (
-          <form
-            className="api-search-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              update({
-                category: String(new FormData(event.currentTarget).get('category') ?? '').trim(),
-                page: '1',
-              });
-            }}
-          >
-            <label className="api-field">
-              Danh mục
-              <input name="category" maxLength={255} defaultValue={search.get('category') ?? ''} />
-            </label>
-            <button type="submit">Lọc bài học</button>
-          </form>
-        )}
       </div>
       {notice && (
         <p role="status" className="personal-learning-notice">
@@ -329,52 +313,26 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
           </div>
         </>
       )}
-      {kind === 'grammar' && (
-        <div className="api-grid personal-learning-grid">
-          {lessons.data?.items.map((item) => (
-            <LearningLibraryCard
+      {kind === 'grammar' && !!lessons.data?.items.length && (
+        <GrammarTable label="Bài ngữ pháp của tôi">
+          {lessons.data.items.map((item) => (
+            <GrammarRow
               key={item.id}
               title={item.title}
-              openLabel={`Xem bài: ${item.title}`}
-              onOpen={() => setViewing(item)}
-              eyebrow={<GrammarCategory level={item.level} />}
-              actions={
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setViewing(item)}
-                    aria-label={`Xem bài ${item.title}`}
-                  >
-                    Xem bài
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditing({ kind: 'lessons', item })}
-                    aria-label={`Sửa bài ${item.title}`}
-                  >
-                    Sửa
-                  </button>
-                  <button
-                    type="button"
-                    className="personal-learning-delete"
-                    onClick={() => {
-                      setError('');
-                      setRemoving({ kind: 'lessons', item });
-                    }}
-                    aria-label={`Xóa bài ${item.title}`}
-                  >
-                    Xóa
-                  </button>
-                </>
-              }
+              onView={() => setViewing(item)}
+              onEdit={() => setEditing({ kind: 'lessons', item })}
+              onDelete={() => {
+                setError('');
+                setRemoving({ kind: 'lessons', item });
+              }}
             >
-              <p className="personal-learning-excerpt">
-                {item.content.slice(0, 160)}
+              <p className="grammar-excerpt">
+                {item.content.slice(0, 160).replace(/^#{1,6}\s+/gm, '')}
                 {item.content.length > 160 && '…'}
               </p>
-            </LearningLibraryCard>
+            </GrammarRow>
           ))}
-        </div>
+        </GrammarTable>
       )}
       {pagination && <ServerPagination result={pagination} />}
       {editing && (
@@ -429,9 +387,8 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
       )}
       {viewing && (
         <PersonalDialog title={viewing.title} onClose={() => setViewing(null)}>
-          <p className="personal-learning-category">{viewing.level}</p>
           <div className="personal-learning-preview">
-            <LessonMarkdown content={viewing.content} />
+            <GrammarContent content={viewing.content} />
           </div>
           <div className="personal-learning-dialog-actions">
             <button type="button" onClick={() => setViewing(null)}>
