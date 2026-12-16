@@ -3,13 +3,13 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { failureMessage, GatewayError } from '@/lib/integration/client';
 import { studentVocabularyApi } from '@/lib/integration/repositories';
 import { FlashcardPracticeSettings } from '../learning/flashcard-practice-settings';
 import { useFlashcardPracticeLimit } from '../learning/use-flashcard-practice-limit';
 import { VocabularyEnglishDefinition } from '../learning/vocabulary-english-definition';
-import { VocabularyEntryCard } from '../learning/vocabulary-entry-card';
+import { Icon } from '../ui/icon';
 import { VocabularyListCard } from '../learning/vocabulary-list-card';
 import { TopicArt } from '../learning/vocabulary-topic-art';
 import { AudioPlayer } from '../ui/audio-player';
@@ -37,8 +37,12 @@ function topicHref(topicId: string) {
   return `${vocabularyPath}/${encodeURIComponent(topicId)}`;
 }
 
-function wordHref(topicId: string, wordId: string) {
-  return `${topicHref(topicId)}/words/${encodeURIComponent(wordId)}`;
+function LegacyWordLink({ topicId, wordId }: { topicId: string; wordId: string }) {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(`${topicHref(topicId)}?word=${encodeURIComponent(wordId)}`);
+  }, [router, topicId, wordId]);
+  return null;
 }
 
 async function missingAsNull<T>(request: Promise<T>) {
@@ -72,6 +76,7 @@ function useVocabularyQuery(includeStatus = false) {
   function update(changes: Record<string, string>) {
     const next = new URLSearchParams(search.toString());
     next.delete('unavailable');
+    next.delete('word');
     next.set('page', '1');
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
@@ -83,7 +88,7 @@ function useVocabularyQuery(includeStatus = false) {
   return { filter, params, update, keyword: params.get('keyword') ?? '' };
 }
 
-function useVocabularyVisit(topicId: string, wordId?: string) {
+function useVocabularyVisit(topicId: string, wordId?: string, active = true) {
   const started = useRef(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -105,8 +110,9 @@ function useVocabularyVisit(topicId: string, wordId?: string) {
   }, [topicId, wordId]);
 
   useEffect(() => {
-    void track();
-  }, [track]);
+    if (active) void track();
+    else started.current = false;
+  }, [active, track]);
 
   return { saved, error, unavailable, retry: track };
 }
@@ -160,8 +166,8 @@ export function SharedVocabulary({
   wordId?: string;
   ownerId: string;
 }) {
-  if (topicId && wordId) return <VocabularyWordPage topicId={topicId} wordId={wordId} />;
-  if (topicId) return <VocabularyTopicPage topicId={topicId} ownerId={ownerId} />;
+  if (topicId && wordId) return <LegacyWordLink topicId={topicId} wordId={wordId} />;
+  if (topicId) return <VocabularyTopicPage key={topicId} topicId={topicId} ownerId={ownerId} />;
   return <VocabularyCatalog ownerId={ownerId} />;
 }
 
@@ -221,6 +227,7 @@ function TopicFavorite({ topic, iconOnly }: { topic: Topic; iconOnly?: boolean }
 function WordFavorite({ word }: { word: Word }) {
   return (
     <VocabularyFavoriteButton
+      iconOnly
       favorite={word.favorite}
       name={word.word}
       onChange={(saved) => studentVocabularyApi.favoriteWord(word.id, saved)}
@@ -231,8 +238,11 @@ function WordFavorite({ word }: { word: Word }) {
 function VocabularyTopicPage({ topicId, ownerId }: { topicId: string; ownerId: string }) {
   const review = useSearchParams().get('review') === 'today';
   const [limit, setLimit] = useFlashcardPracticeLimit(ownerId);
-  const state = useResource(`shared-vocabulary-topic:${topicId}`, (signal) =>
-    missingAsNull(studentVocabularyApi.topic(topicId, signal)),
+  const [progressVersion, setProgressVersion] = useState(0);
+  const state = useResource(
+    `shared-vocabulary-topic:${topicId}`,
+    (signal) => missingAsNull(studentVocabularyApi.topic(topicId, signal)),
+    progressVersion,
   );
   useUnavailableFallback(state.data === null, `${vocabularyPath}?unavailable=topic`);
 
@@ -252,7 +262,12 @@ function VocabularyTopicPage({ topicId, ownerId }: { topicId: string; ownerId: s
             limit={limit}
             initialMode={review ? 'REVIEW' : 'NEW'}
           />
-          {!review && <VocabularyTopicWords topicId={topicId} />}
+          {!review && (
+            <VocabularyTopicWords
+              topicId={topicId}
+              onLearned={() => setProgressVersion((v) => v + 1)}
+            />
+          )}
         </>
       )}
     </>
@@ -271,12 +286,39 @@ function TopicProgressHeader({ topic }: { topic: Topic }) {
   );
 }
 
-function VocabularyTopicWords({ topicId }: { topicId: string }) {
+function VocabularyTopicWords({ topicId, onLearned }: { topicId: string; onLearned: () => void }) {
+  const search = useSearchParams();
+  const router = useRouter();
+  const selected = search.get('word');
+  const fallback = new URLSearchParams(search.toString());
+  fallback.delete('word');
+  fallback.set('unavailable', 'word');
+  const unavailableHref = `${topicHref(topicId)}?${fallback}`;
+  function toggle(id: string) {
+    const next = new URLSearchParams(search.toString());
+    next.delete('unavailable');
+    if (selected === id) next.delete('word');
+    else next.set('word', id);
+    router.replace(topicHref(topicId) + (next.size ? '?' + next : ''), { scroll: false });
+  }
   const { filter, params, keyword, update } = useVocabularyQuery(true);
   const words = useResource(`shared-vocabulary-words:${topicId}:${params}`, (signal) =>
     studentVocabularyApi.words(topicId, params, signal),
   );
 
+  // Deep links can target a word outside the current page or filter.
+  const outside =
+    words.data && selected && !words.data.items.some((word) => word.id === selected)
+      ? selected
+      : null;
+  const pinned = useResource(`pinned:${topicId}:${outside}`, (signal) =>
+    outside
+      ? missingAsNull(studentVocabularyApi.word(topicId, outside, signal))
+      : Promise.resolve(null),
+  );
+  useUnavailableFallback(Boolean(outside && pinned.data === null), unavailableHref);
+  const items = words.data?.items ?? [];
+  const rows = outside && pinned.data ? [pinned.data, ...items] : items;
   return (
     <>
       <h2>Danh sách từ vựng</h2>
@@ -294,28 +336,35 @@ function VocabularyTopicWords({ topicId }: { topicId: string }) {
           </button>
         ))}
       </div>
-      <ResourceState {...words} retry={words.reload} empty={words.data?.items.length === 0} />
-      <div className="vocabulary-entry-list">
-        {words.data?.items.map((word) => (
-          <VocabularyEntryCard
-            key={word.id}
-            entry={word}
-            image={word.imageUrl && <ServerImage source={word.imageUrl} label={word.word} />}
-            status={
-              <>
-                <WordStatus viewed={word.viewed} learned={word.learned} quality={word.quality} />
-                <div className="shared-vocabulary-entry-actions">
-                  <Link href={wordHref(topicId, word.id)} aria-label={`Xem chi tiết ${word.word}`}>
-                    Xem chi tiết
-                  </Link>
-                  <WordFavorite word={word} />
-                </div>
-              </>
-            }
-          />
-        ))}
-      </div>
-      {words.data && <ServerPagination result={words.data} />}
+      <ResourceState {...words} retry={words.reload} empty={items.length === 0 && !outside} />
+      {outside && <ResourceState {...pinned} retry={pinned.reload} />}
+      {rows.length > 0 && (
+        <div className="word-list">
+          <table aria-label="Danh sách từ vựng">
+            <thead>
+              <tr>
+                <th scope="col">Từ vựng</th>
+                <th scope="col">Nghĩa</th>
+                <th scope="col">Trạng thái học</th>
+                <th scope="col">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((word) => (
+                <VocabularyWordRow
+                  key={word.id}
+                  word={word}
+                  expanded={selected === word.id}
+                  unavailableHref={unavailableHref}
+                  onToggle={() => toggle(word.id)}
+                  onLearned={onLearned}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {words.data && <ServerPagination result={words.data} clearParam="word" />}
     </>
   );
 }
@@ -340,24 +389,29 @@ function WordStatus({
   );
 }
 
-function VocabularyWordPage({ topicId, wordId }: { topicId: string; wordId: string }) {
-  const state = useResource(`shared-vocabulary-word:${topicId}:${wordId}`, (signal) =>
-    missingAsNull(studentVocabularyApi.word(topicId, wordId, signal)),
-  );
-  useUnavailableFallback(state.data === null, `${topicHref(topicId)}?unavailable=word`);
-
-  return (
-    <>
-      <Link href={topicHref(topicId)}>← Về danh sách từ vựng</Link>
-      <ResourceState {...state} retry={state.reload} />
-      {state.data && <VocabularyWordDetail key={state.data.id} word={state.data} />}
-    </>
-  );
-}
-
-function VocabularyWordDetail({ word }: { word: Word }) {
-  const visit = useVocabularyVisit(word.topicId, word.id);
-  useUnavailableFallback(visit.unavailable, `${topicHref(word.topicId)}?unavailable=word`);
+function VocabularyWordRow({
+  word,
+  expanded,
+  unavailableHref,
+  onToggle,
+  onLearned,
+}: {
+  word: Word;
+  expanded: boolean;
+  unavailableHref: string;
+  onToggle: () => void;
+  onLearned: () => void;
+}) {
+  const panelId = useId();
+  const row = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (!expanded || !row.current) return;
+    const bounds = row.current.getBoundingClientRect();
+    if (bounds.top < 96 || bounds.bottom > window.innerHeight - 120)
+      row.current.scrollIntoView({ block: 'start' });
+  }, [expanded]);
+  const visit = useVocabularyVisit(word.topicId, word.id, expanded);
+  useUnavailableFallback(expanded && visit.unavailable, unavailableHref);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -372,6 +426,7 @@ function VocabularyWordDetail({ word }: { word: Word }) {
     try {
       await studentVocabularyApi.learn(word.id);
       setConfirmed(true);
+      onLearned();
     } catch (error) {
       setError(failureMessage(error));
     } finally {
@@ -382,82 +437,122 @@ function VocabularyWordDetail({ word }: { word: Word }) {
 
   return (
     <>
-      <h1 lang="en">{word.word}</h1>
-      <VisitError {...visit} />
-      <article className="vocabulary-entry-card shared-vocabulary-detail">
-        <div className="vocabulary-entry-term">
-          {(word.pronunciation || word.partOfSpeech) && (
-            <dl>
-              {word.pronunciation && (
-                <>
-                  <dt>Phiên âm</dt>
-                  <dd>{word.pronunciation}</dd>
-                </>
-              )}
-              {word.partOfSpeech && (
-                <>
-                  <dt>Từ loại</dt>
-                  <dd>{word.partOfSpeech}</dd>
-                </>
-              )}
-            </dl>
-          )}
-          <div aria-live="polite">
-            <WordStatus
-              viewed={word.viewed || visit.saved}
-              learned={learned}
-              quality={word.quality}
-            />
-          </div>
-          {word.imageUrl && (
-            <div className="vocabulary-entry-image">
-              <ServerImage source={word.imageUrl} label={word.word} />
-            </div>
-          )}
-        </div>
-        <dl className="vocabulary-entry-details">
-          <div>
-            <dt>Dịch nghĩa</dt>
-            <dd>
-              {word.meaning}
-              <VocabularyEnglishDefinition definition={word.englishDefinition} />
-            </dd>
-          </div>
-          {word.example && (
-            <div>
-              <dt>Ví dụ</dt>
-              <dd lang="en">{word.example}</dd>
-            </div>
-          )}
-        </dl>
-      </article>
-      {word.audioUrl && (
-        <AudioPlayer
-          mode="server"
-          source={word.audioUrl}
-          label={`Nghe phát âm ${word.word}`}
-          stopKey={word.id}
-          missingMessage="Bạn vẫn có thể học qua văn bản."
-        />
-      )}
-      <div className="shared-vocabulary-entry-actions">
-        <WordFavorite word={word} />
-        {!learned && (
+      <tr ref={row} className="word-summary" data-open={expanded}>
+        <th scope="row">
           <button
             type="button"
-            className="api-primary"
-            disabled={busy}
-            onClick={() => void markLearned()}
+            className="word-term"
+            lang="en"
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            onClick={onToggle}
           >
-            {busy ? 'Đang lưu…' : 'Xác nhận đã học'}
+            {word.word}
           </button>
-        )}
-      </div>
-      {error && (
-        <p className="api-error" role="alert">
-          {error}
-        </p>
-      )}
+        </th>
+        <td>
+          <span className="word-meaning">{word.meaning}</span>
+        </td>
+        <td>
+          <WordStatus
+            viewed={word.viewed || visit.saved}
+            learned={learned}
+            quality={word.quality}
+          />
+        </td>
+        <td>
+          <div className="word-actions">
+            <WordFavorite word={word} />
+            <button
+              type="button"
+              className="word-toggle"
+              aria-expanded={expanded}
+              aria-controls={panelId}
+              aria-label={`${expanded ? 'Thu gọn' : 'Xem chi tiết'} ${word.word}`}
+              title={expanded ? 'Thu gọn' : 'Xem chi tiết'}
+              onClick={onToggle}
+            >
+              <Icon name="down" />
+            </button>
+          </div>
+        </td>
+      </tr>
+      <tr className="word-panel" id={panelId} hidden={!expanded}>
+        <td colSpan={4}>
+          {expanded && (
+            <>
+              <VisitError {...visit} />
+              <article className="vocabulary-entry-card shared-vocabulary-detail">
+                <div className="vocabulary-entry-term">
+                  {(word.pronunciation || word.partOfSpeech) && (
+                    <dl>
+                      {word.pronunciation && (
+                        <div>
+                          <dt>Phiên âm</dt>
+                          <dd>{word.pronunciation}</dd>
+                        </div>
+                      )}
+                      {word.partOfSpeech && (
+                        <div>
+                          <dt>Từ loại</dt>
+                          <dd>{word.partOfSpeech}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  )}
+
+                  {word.imageUrl && (
+                    <div className="vocabulary-entry-image">
+                      <ServerImage source={word.imageUrl} label={word.word} />
+                    </div>
+                  )}
+                </div>
+                <dl className="vocabulary-entry-details">
+                  <div>
+                    <dt>Dịch nghĩa</dt>
+                    <dd>
+                      {word.meaning}
+                      <VocabularyEnglishDefinition definition={word.englishDefinition} />
+                    </dd>
+                  </div>
+                  {word.example && (
+                    <div>
+                      <dt>Ví dụ</dt>
+                      <dd lang="en">{word.example}</dd>
+                    </div>
+                  )}
+                </dl>
+              </article>
+              {word.audioUrl && (
+                <AudioPlayer
+                  mode="server"
+                  source={word.audioUrl}
+                  label={`Nghe phát âm ${word.word}`}
+                  stopKey={word.id}
+                  missingMessage="Bạn vẫn có thể học qua văn bản."
+                />
+              )}
+              <div className="shared-vocabulary-entry-actions">
+                {!learned && (
+                  <button
+                    type="button"
+                    className="api-primary"
+                    disabled={busy}
+                    onClick={() => void markLearned()}
+                  >
+                    {busy ? 'Đang lưu…' : 'Xác nhận đã học'}
+                  </button>
+                )}
+              </div>
+              {error && (
+                <p className="api-error" role="alert">
+                  {error}
+                </p>
+              )}
+            </>
+          )}
+        </td>
+      </tr>
     </>
   );
 }

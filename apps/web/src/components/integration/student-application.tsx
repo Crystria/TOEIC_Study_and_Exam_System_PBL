@@ -83,6 +83,7 @@ function AuthenticatedStudent({
   ) {
     viewParams.delete('keyword');
     viewParams.delete('status');
+    viewParams.delete('word');
     viewParams.delete('size');
     viewParams.delete('unavailable');
   }
