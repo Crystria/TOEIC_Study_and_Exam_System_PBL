@@ -114,7 +114,7 @@ services:
     cpus: ${MAILHOG_CPUS:-0.25}
     mem_limit: ${MAILHOG_MEMORY_LIMIT:-128m}
     ports:
-      - '${MAILHOG_SMTP_PORT:-1025}:1025'
+      - '${MAILHOG_SMTP_PORT:-1026}:1025'
       - '${MAILHOG_UI_PORT:-9025}:8025'
 
 volumes:
