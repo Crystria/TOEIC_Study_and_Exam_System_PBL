@@ -229,9 +229,11 @@ export function parseAudit(value: unknown) {
   return {
     id: id(r.auditId),
     actorId: optionalText(r.actorUserId),
+    actorName: optionalText(r.actorName),
     action: text(r.action),
     resourceType: 'USER',
     resourceId: optionalText(r.targetUserId),
+    targetName: optionalText(r.targetName),
     createdAt: date(r.occurredAt),
     metadata: { before: r.beforeData ?? null, after: r.afterData ?? null },
   };

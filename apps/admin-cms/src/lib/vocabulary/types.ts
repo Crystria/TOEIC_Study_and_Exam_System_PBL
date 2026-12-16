@@ -9,11 +9,13 @@ export interface VocabularySummary {
   meaning: string | null;
   pronunciation: string | null;
   topicId: string | null;
+  topicIds?: readonly string[];
 }
 export type VocabularyPreview = 'normal' | 'slow' | 'empty' | 'error';
 export interface VocabularyQuery {
   keyword: string;
   topicId: string;
+  topicStatus: 'assigned' | 'unassigned' | '';
   page: number;
   size: number;
 }
@@ -29,6 +31,7 @@ export interface VocabularyPage {
 export const DEFAULT_VOCABULARY_QUERY: VocabularyQuery = {
   keyword: '',
   topicId: '',
+  topicStatus: '',
   page: 1,
   size: 20,
 };

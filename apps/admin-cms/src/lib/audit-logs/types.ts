@@ -1,12 +1,14 @@
-// Minimal demo read model; neither AdminAuditLog from Word nor an API response.
-// Nullable fields also exercise incomplete display; they do not relax Prisma constraints.
-export interface AuditLogSummary {
+export interface AuditDisplayEntry {
   id: string;
-  userId: string | null;
   action: string | null;
+  actorName: string | null;
+  targetName: string | null;
+  createdAt: string | null;
+}
+export interface AuditLogSummary extends AuditDisplayEntry {
+  userId: string | null;
   targetType: string | null;
   targetId: string | null;
-  createdAt: string | null;
 }
 export type AuditPreview = 'normal' | 'slow' | 'empty' | 'error';
 export interface AuditQuery {
@@ -27,11 +29,21 @@ export interface AuditPage {
 export const AUDIT_DEMO_PAGE_SIZES = [6, 12, 24] as const;
 export const DEFAULT_AUDIT_QUERY: AuditQuery = { keyword: '', action: '', page: 1, size: 6 };
 
-// Labels only for the two call sites verified in AuthService; not a business enum.
-export function describeAuditAction(action: string | null): string {
-  if (action === 'USER_LOGIN') return 'Sự kiện xác thực được ghi trong luồng đăng nhập.';
-  if (action === 'USER_REGISTERED') return 'Sự kiện tài khoản được ghi trong luồng đăng ký.';
-  return 'Chưa có diễn giải hành động được xác nhận.';
+const auditActionLabels = new Map([
+  ['USER_LOGIN', 'Đăng nhập'],
+  ['USER_REGISTERED', 'Đăng ký tài khoản'],
+  ['USER_ROLES_CHANGED', 'Thay đổi vai trò'],
+  ['USER_STATUS_CHANGED', 'Thay đổi trạng thái tài khoản'],
+  ['PASSWORD_CHANGED', 'Đổi mật khẩu'],
+  ['PASSWORD_RESET', 'Đặt lại mật khẩu'],
+  ['BOOTSTRAP_SYSTEM_ADMIN', 'Khởi tạo quản trị hệ thống'],
+  ['DEV_CONTENT_ADMIN_CREATED', 'Tạo tài khoản quản trị nội dung'],
+]);
+
+export function auditActionLabel(action: string | null): string {
+  const code = action?.trim();
+  if (!code) return 'Chưa có thông tin hành động';
+  return auditActionLabels.get(code) ?? 'Hành động chưa xác định';
 }
 export function formatAuditTime(value: string | null): string {
   if (!value || !Number.isFinite(Date.parse(value))) return 'Chưa có dữ liệu';

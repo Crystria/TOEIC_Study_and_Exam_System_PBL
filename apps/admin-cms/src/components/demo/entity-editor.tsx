@@ -23,23 +23,16 @@ export function EntityEditor({
   kind,
   original,
   returnHref,
-  vocabularyTopicId,
 }: {
   kind: EntityKind;
   original?: EntityMap[EntityKind];
   returnHref?: string;
-  vocabularyTopicId?: string;
 }) {
   const { state, store, setNotice } = useWorkspace();
   const params = new URLSearchParams(useSearchParams().toString());
   const router = useRouter();
   const role = parseDemoRole(params.get('demoRole'));
-  const initialDraft = () =>
-    original
-      ? structuredClone(original)
-      : kind === 'vocabulary' && vocabularyTopicId
-        ? { ...blankRecord('vocabulary'), topicId: vocabularyTopicId }
-        : blankRecord(kind);
+  const initialDraft = () => (original ? structuredClone(original) : blankRecord(kind));
   const [draft, setDraft] = useState(initialDraft);
   const [members, setMembersValue] = useState(() =>
     kind === 'groups'

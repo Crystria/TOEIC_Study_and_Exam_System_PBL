@@ -5,13 +5,17 @@ import styles from '../ui/management-list.module.css';
 export function ManagementSearch({
   value,
   change,
+  className,
+  placeholder,
 }: {
   value: string;
   change: (value: string, data: FormData) => void;
+  className?: string;
+  placeholder?: string;
 }) {
   return (
     <form
-      className="api-search-form"
+      className={className ? `api-search-form ${className}` : 'api-search-form'}
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -20,7 +24,13 @@ export function ManagementSearch({
     >
       <label className="api-field">
         Từ khóa
-        <input key={value} name="keyword" type="search" defaultValue={value} />
+        <input
+          key={value}
+          name="keyword"
+          type="search"
+          defaultValue={value}
+          placeholder={placeholder}
+        />
       </label>
       <button type="submit">Tìm kiếm</button>
     </form>

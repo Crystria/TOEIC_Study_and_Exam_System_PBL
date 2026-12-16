@@ -61,12 +61,14 @@ export function sharedQuizDefinitions(
     SELECT word, definition
     FROM (
       SELECT DISTINCT ON (v.normalized_definition)
-        v.word, v.definition, v.topic_id = ${topicId} AS preferred
+        v.word, v.definition, COALESCE(m.topic_id = ${topicId}, false) AS preferred
       FROM vocabularies v
-      JOIN vocabulary_topics t ON t.id = v.topic_id
+      JOIN vocabulary_topic_memberships m ON m.vocabulary_id = v.id
+      JOIN vocabulary_topics t ON t.id = m.topic_id
       WHERE v.deleted_at IS NULL AND t.deleted_at IS NULL
-        AND (${availableAt}::timestamp IS NULL OR (v.created_at <= ${availableAt} AND t.created_at <= ${availableAt}))
-        AND (${source === 'CATALOG'} OR v.topic_id = ${topicId})
+        AND (${availableAt}::timestamp IS NULL OR
+          (v.created_at <= ${availableAt} AND m.created_at <= ${availableAt} AND t.created_at <= ${availableAt}))
+        AND (${source === 'CATALOG'} OR m.topic_id = ${topicId})
       ORDER BY v.normalized_definition, preferred DESC, v.id
     ) definitions
     ORDER BY preferred DESC, random()

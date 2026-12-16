@@ -65,6 +65,7 @@ export class LearningHttpFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       path: req.path,
       ...(body.currentProgress ? { currentProgress: body.currentProgress } : {}),
+      ...(body.code === 'DUPLICATE_VOCABULARY_WORD' ? { duplicateWords: body.duplicateWords } : {}),
       ...safeExtras,
     });
   }
@@ -74,6 +75,7 @@ export function configureLearning(app: INestApplication) {
   // Keep Nest's default JSON parser enabled for every other route.
   for (const [operation, limit] of [
     ['bulk', 1],
+    ['duplicates', 1],
     ['import', 4],
   ] as const) {
     const parseJson = json({ limit: `${limit}mb` });

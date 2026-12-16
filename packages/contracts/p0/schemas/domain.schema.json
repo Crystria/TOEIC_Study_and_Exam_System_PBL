@@ -410,6 +410,37 @@
       "required": ["success"],
       "additionalProperties": true
     },
+    "VocabularyTopicAssignment": {
+      "type": "object",
+      "properties": {
+        "vocabularyIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid"
+          }
+        }
+      },
+      "required": ["vocabularyIds"],
+      "additionalProperties": false
+    },
+    "VocabularyTopicAssignmentResult": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "const": true
+        },
+        "assignedCount": {
+          "description": "Number of distinct requested words assigned to the topic after the operation.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": ["success", "assignedCount"],
+      "additionalProperties": false
+    },
     "VocabularyBulkDeleted": {
       "type": "object",
       "properties": {
@@ -417,6 +448,7 @@
           "const": true
         },
         "deletedCount": {
+          "description": "Number of active words detached from the topic.",
           "type": "integer",
           "minimum": 0
         }
@@ -484,6 +516,9 @@
         "actorUserId": {
           "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid"
         },
+        "actorName": {
+          "type": ["string", "null"]
+        },
         "targetUserId": {
           "anyOf": [
             {
@@ -493,6 +528,9 @@
               "type": "null"
             }
           ]
+        },
+        "targetName": {
+          "type": ["string", "null"]
         },
         "action": {
           "type": "string",
@@ -765,11 +803,44 @@
       "required": ["topicId", "word", "definition"],
       "additionalProperties": false
     },
+    "VocabularyDuplicateCheck": {
+      "type": "object",
+      "properties": {
+        "words": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        }
+      },
+      "required": ["words"],
+      "additionalProperties": false
+    },
+    "VocabularyDuplicateCheckResult": {
+      "type": "object",
+      "properties": {
+        "duplicateWords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["duplicateWords"],
+      "additionalProperties": false
+    },
     "VocabularyBulkCreate": {
       "type": "object",
       "properties": {
         "topicId": {
           "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid"
+        },
+        "rejectExistingWords": {
+          "type": "boolean"
         },
         "items": {
           "type": "array",
@@ -863,6 +934,9 @@
     "VocabularyImportCreate": {
       "type": "object",
       "properties": {
+        "skipExistingWords": {
+          "type": "boolean"
+        },
         "source": {
           "type": "string",
           "minLength": 1,
@@ -982,6 +1056,12 @@
         "unchangedCount": {
           "type": "integer",
           "minimum": 0
+        },
+        "duplicateWords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": ["listCount", "wordCount", "createdCount", "updatedCount", "unchangedCount"],
@@ -991,7 +1071,16 @@
       "type": "object",
       "properties": {
         "topicId": {
-          "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid"
+          "anyOf": [
+            { "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid" },
+            { "type": "null" }
+          ]
+        },
+        "expectedTopicId": {
+          "anyOf": [
+            { "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid" },
+            { "type": "null" }
+          ]
         },
         "word": {
           "type": "string",
@@ -1054,16 +1143,45 @@
       },
       "required": [],
       "additionalProperties": false,
-      "minProperties": 1
+      "minProperties": 1,
+      "if": { "required": ["expectedTopicId"] },
+      "then": { "required": ["topicId"] }
     },
-    "Vocabulary": {
+    "AdminVocabulary": {
       "type": "object",
       "properties": {
         "vocabularyId": {
           "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid"
         },
         "topicId": {
-          "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid"
+          "anyOf": [
+            { "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid" },
+            { "type": "null" }
+          ]
+        },
+        "topicName": {
+          "type": ["string", "null"]
+        },
+        "topicIds": {
+          "type": "array",
+          "items": {
+            "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid"
+          },
+          "uniqueItems": true
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "topicId": {
+                "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid"
+              },
+              "topicName": { "type": "string" }
+            },
+            "required": ["topicId", "topicName"],
+            "additionalProperties": false
+          }
         },
         "word": {
           "type": "string",
@@ -1191,6 +1309,20 @@
         "updatedAt"
       ],
       "additionalProperties": true
+    },
+    "Vocabulary": {
+      "allOf": [
+        {
+          "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/AdminVocabulary"
+        },
+        {
+          "properties": {
+            "topicId": {
+              "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Uuid"
+            }
+          }
+        }
+      ]
     },
     "LessonCreate": {
       "type": "object",
@@ -3441,13 +3573,13 @@
       "required": ["items", "total", "page", "size", "totalPages"],
       "additionalProperties": true
     },
-    "VocabulariesPage": {
+    "AdminVocabulariesPage": {
       "type": "object",
       "properties": {
         "items": {
           "type": "array",
           "items": {
-            "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Vocabulary"
+            "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/AdminVocabulary"
           },
           "minItems": 0,
           "maxItems": 50
@@ -3475,6 +3607,22 @@
       },
       "required": ["items", "total", "page", "size", "totalPages"],
       "additionalProperties": true
+    },
+    "VocabulariesPage": {
+      "allOf": [
+        {
+          "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/AdminVocabulariesPage"
+        },
+        {
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "https://contracts.toeic.local/p0/domain.schema.json#/definitions/Vocabulary"
+              }
+            }
+          }
+        }
+      ]
     },
     "LessonsPage": {
       "type": "object",

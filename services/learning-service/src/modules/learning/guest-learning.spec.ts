@@ -244,7 +244,8 @@ describe('F01 shared topics and trial selection', () => {
     );
     for (const sql of [list.sql, start.sql]) {
       expect(sql).toContain('FROM vocabulary_topics t');
-      expect(sql).toContain('JOIN vocabularies v ON v.topic_id = t.id');
+      expect(sql).toContain('JOIN vocabulary_topic_memberships m ON m.topic_id = t.id');
+      expect(sql).toContain('JOIN vocabularies v ON v.id = m.vocabulary_id');
       expect(sql).toContain('t.deleted_at IS NULL');
       expect(sql).toContain('v.deleted_at IS NULL');
       for (const field of ['word', 'normalized_word', 'definition']) {

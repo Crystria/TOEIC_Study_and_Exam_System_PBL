@@ -1,5 +1,12 @@
 import type { DemoRole } from './cms-fixtures';
-import { canManage, type EntityKind, type EntityMap, type WorkspaceState } from './workspace-model';
+import {
+  canManage,
+  vocabularyTopicIds,
+  type EntityKind,
+  type EntityMap,
+  type VocabularyRecord,
+  type WorkspaceState,
+} from './workspace-model';
 import { createWorkspaceSeed } from './workspace-seed';
 import { validateRecord } from './workspace-validation';
 
@@ -13,6 +20,15 @@ function freeze<T>(value: T): T {
   }
   return value;
 }
+
+function setVocabularyTopics(word: VocabularyRecord, topicIds: string[]) {
+  const [topicId = '', ...additionalTopicIds] = topicIds;
+  const updated = { ...word, topicId };
+  if (additionalTopicIds.length) updated.additionalTopicIds = additionalTopicIds;
+  else delete updated.additionalTopicIds;
+  return updated;
+}
+
 export function createWorkspaceStore(seed: WorkspaceState = createWorkspaceSeed()) {
   let state = freeze(structuredClone(seed));
   let serial = 0;
@@ -74,17 +90,66 @@ export function createWorkspaceStore(seed: WorkspaceState = createWorkspaceSeed(
       if (Object.keys(errors).length) throw new Error(Object.values(errors)[0]);
       const items = next[kind] as EntityMap[K][];
       const index = items.findIndex((r) => r.id === record.id);
-      if (index < 0) items.unshift(record);
-      else items[index] = record;
+      let updated = record;
+      if (kind === 'vocabulary') {
+        const word = record as VocabularyRecord;
+        const storedWord = next.vocabulary.find((item) => item.id === word.id);
+        const topicIds = vocabularyTopicIds({
+          ...word,
+          additionalTopicIds: storedWord ? storedWord.additionalTopicIds : word.additionalTopicIds,
+        });
+        updated = setVocabularyTopics(word, topicIds) as EntityMap[K];
+      }
+      if (index < 0) items.unshift(updated);
+      else items[index] = updated;
       publish(next);
       return record.id;
     },
-    removeTopicVocabulary(topicId: string, role: DemoRole) {
+    createVocabularyBatch(rows: ReadonlyArray<Omit<VocabularyRecord, 'id'>>, role: DemoRole) {
+      if (!canManage('vocabulary', role)) throw new Error('Thao tác ngoài persona demo hiện tại.');
+      const records = rows.map((row) => {
+        const record = { ...row, id: '' };
+        const errors = validateRecord('vocabulary', record, state);
+        if (Object.keys(errors).length) throw new Error(Object.values(errors)[0]);
+        return record;
+      });
+      for (const record of records) record.id = `demo-created-vocabulary-${++serial}`;
+      if (records.length) publish({ ...state, vocabulary: [...records, ...state.vocabulary] });
+      return records;
+    },
+    detachTopicVocabulary(topicId: string, role: DemoRole, wordId?: string) {
       if (!canManage('topics', role)) throw new Error('Thao tác ngoài persona demo hiện tại.');
       if (!state.topics.some((topic) => topic.id === topicId))
         throw new Error('Không tìm thấy chủ đề demo.');
-      const vocabulary = state.vocabulary.filter((word) => word.topicId !== topicId);
-      const count = state.vocabulary.length - vocabulary.length;
+      let count = 0;
+      const vocabulary = state.vocabulary.map((word) => {
+        if (wordId !== undefined && word.id !== wordId) return word;
+        const topicIds = vocabularyTopicIds(word);
+        if (!topicIds.includes(topicId)) return word;
+        count++;
+        return setVocabularyTopics(
+          word,
+          topicIds.filter((id) => id !== topicId),
+        );
+      });
+      if (count) publish({ ...state, vocabulary });
+      return count;
+    },
+    attachTopicVocabulary(topicId: string, wordIds: string[], role: DemoRole) {
+      if (!canManage('topics', role)) throw new Error('Thao tác ngoài persona demo hiện tại.');
+      if (!state.topics.some((topic) => topic.id === topicId))
+        throw new Error('Không tìm thấy chủ đề demo.');
+      const selected = new Set(wordIds);
+      const words = state.vocabulary.filter((word) => selected.has(word.id));
+      if (words.length !== selected.size) throw new Error('Không tìm thấy từ vựng đã chọn.');
+      let count = 0;
+      const vocabulary = state.vocabulary.map((word) => {
+        if (!selected.has(word.id)) return word;
+        const topicIds = vocabularyTopicIds(word);
+        if (topicIds.includes(topicId)) return word;
+        count++;
+        return setVocabularyTopics(word, [...topicIds, topicId]);
+      });
       if (count) publish({ ...state, vocabulary });
       return count;
     },
@@ -92,8 +157,8 @@ export function createWorkspaceStore(seed: WorkspaceState = createWorkspaceSeed(
       if (!canManage(kind, role) || kind === 'users')
         throw new Error('Không hỗ trợ thao tác này trong persona demo.');
       const next = structuredClone(state);
-      if (kind === 'topics' && next.vocabulary.some((v) => v.topicId === id))
-        throw new Error('Chủ đề còn từ vựng. Hãy chuyển hoặc xóa các từ trước.');
+      if (kind === 'topics' && next.vocabulary.some((v) => vocabularyTopicIds(v).includes(id)))
+        throw new Error('Chủ đề còn từ vựng. Hãy gỡ hoặc chuyển các từ trước.');
       if (kind === 'questions' && next.tests.some((t) => t.questionIds.includes(id)))
         throw new Error('Câu đang nằm trong đề demo. Hãy loại khỏi đề trước.');
       if (kind === 'groups') {

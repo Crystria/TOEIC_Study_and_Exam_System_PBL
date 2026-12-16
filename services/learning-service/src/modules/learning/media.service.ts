@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Client } from 'minio';
 import { StorageAdapter, minioStorage } from '@toeic/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Tx, activeVocabulary, contentAudit, contentLock, fail, idempotent } from '../../core';
+import { Tx, contentAudit, contentLock, fail, idempotent } from '../../core';
 @Injectable()
 export class LearningMediaService implements OnModuleInit, OnModuleDestroy {
   private readonly client: Client;
@@ -58,7 +58,7 @@ export class LearningMediaService implements OnModuleInit, OnModuleDestroy {
     return this.db.$transaction(async (tx) => {
       await contentLock(tx);
       return idempotent(tx, actor, `media:${id}:presign`, key, body, async () => {
-        await activeVocabulary(tx, id);
+        await this.activeVocabulary(tx, id);
         const ticket = await this.adapter.presign(actor, id, body.contentType, body.sizeBytes);
         await tx.learningUpload.create({
           data: {
@@ -118,7 +118,7 @@ export class LearningMediaService implements OnModuleInit, OnModuleDestroy {
     return this.db.$transaction(async (tx) => {
       await contentLock(tx);
       return idempotent(tx, actor, `media:${id}:confirm`, key, { uploadId }, async () => {
-        const vocabulary = await activeVocabulary(tx, id),
+        const vocabulary = await this.activeVocabulary(tx, id),
           current = await tx.learningUpload.findUniqueOrThrow({ where: { id: uploadId } });
         if (!current.confirmedAt) {
           if (current.expiresAt <= new Date()) fail(409, 'UPLOAD_EXPIRED');
@@ -143,6 +143,21 @@ export class LearningMediaService implements OnModuleInit, OnModuleDestroy {
         return { objectKey: ticket.objectKey, url: this.url(ticket.objectKey) };
       });
     });
+  }
+  private async activeVocabulary(tx: Tx, id: string) {
+    const vocabulary = await tx.vocabulary.findFirst({
+      where: {
+        id,
+        deletedAt: null,
+        OR: [
+          { memberships: { none: {} } },
+          { memberships: { some: { topic: { deletedAt: null } } } },
+        ],
+      },
+      select: { audioKey: true, imageKey: true },
+    });
+    if (!vocabulary) fail(404, 'VOCABULARY_NOT_FOUND');
+    return vocabulary;
   }
   async garbage(tx: Tx, objectKey: string) {
     await this.garbageMany(tx, [objectKey]);

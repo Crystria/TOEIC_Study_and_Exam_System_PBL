@@ -39,7 +39,12 @@ export class UsersService {
   async listUsers(query: ListUsersQueryDto) {
     const where: Prisma.UserWhereInput = {
       status: query.status,
-      roles: query.role ? { some: { roleCode: query.role } } : undefined,
+      roles:
+        query.role === RoleCode.USER
+          ? { some: {}, every: { roleCode: RoleCode.USER } }
+          : query.role
+            ? { some: { roleCode: query.role } }
+            : undefined,
       OR: query.keyword
         ? [
             { email: { contains: query.keyword, mode: 'insensitive' } },
@@ -150,11 +155,25 @@ export class UsersService {
       }),
       this.prisma.adminAuditLog.count({ where }),
     ]);
+    const userIds = new Set<string>();
+    for (const { actorUserId, targetUserId } of rows) {
+      userIds.add(actorUserId);
+      if (targetUserId !== null) userIds.add(targetUserId);
+    }
+    const users = userIds.size
+      ? await this.prisma.user.findMany({
+          where: { id: { in: [...userIds] } },
+          select: { id: true, fullName: true },
+        })
+      : [];
+    const names = new Map(users.map(({ id, fullName }) => [id, fullName.trim() || null]));
     return {
       items: rows.map((r) => ({
         auditId: r.id,
         actorUserId: r.actorUserId,
+        actorName: names.get(r.actorUserId) ?? null,
         targetUserId: r.targetUserId,
+        targetName: r.targetUserId === null ? null : (names.get(r.targetUserId) ?? null),
         action: r.action,
         beforeData: r.beforeData,
         afterData: r.afterData,

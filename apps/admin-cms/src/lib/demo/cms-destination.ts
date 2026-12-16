@@ -10,13 +10,6 @@ export function resolveCmsDestination(
       pathname,
     );
   const section = child?.[1];
-  const parent =
-    section === 'groups'
-      ? '/questions'
-      : section === 'topics'
-        ? '/vocabulary'
-        : section
-          ? `/${section}`
-          : pathname;
+  const parent = section === 'groups' ? '/questions' : section ? `/${section}` : pathname;
   return CMS_DESTINATIONS.find((item) => item.href === parent);
 }

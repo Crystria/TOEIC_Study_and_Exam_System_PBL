@@ -16,9 +16,11 @@ import {
   mutationOutcomeUnknown,
 } from '../../../../web/src/lib/integration/client';
 import { PasswordForm } from '../../../../web/src/components/integration/password-forms';
+import { Icon } from '../../../../web/src/components/ui/icon';
 import type { User, Page } from '../../../../web/src/lib/integration/contracts';
+import { canSystemAdminViewContent } from '../../lib/demo/cms-fixtures';
 import { cmsApi, userChangeMatches, type UserChange } from '../../lib/integration/repositories';
-import { ACCOUNT_PAGE_SIZE } from '../../lib/users/types';
+import { ACCOUNT_PAGE_SIZE, USER_ROLE_LABELS } from '../../lib/users/types';
 import { ContentManagement, QuestionManagement } from './content-management';
 import { GroupManagement } from './group-management';
 import { TopicManagement } from './topic-management';
@@ -26,6 +28,8 @@ import { TestManagement } from './test-management';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { CmsShell } from '../layout/cms-shell';
+import { SystemAdminHeading } from '../layout/system-admin-heading';
+import { AuditRows } from '../audit-logs/audit-rows';
 import { AdminLoginLayout } from '../auth/admin-login-layout';
 import {
   AccountRoles,
@@ -80,14 +84,12 @@ export function ApiCmsApplication({
         return (
           <CmsShell apiAccount={user}>
             <div className="api-root">
-              {!(system ? systemWrites : writes) &&
-                path !== '/audit-logs' &&
-                path !== '/account/password' && (
-                  <Blocked>
-                    Chức năng chỉnh sửa đang tắt trong cấu hình. Bạn vẫn có thể xem và tìm kiếm dữ
-                    liệu.
-                  </Blocked>
-                )}
+              {!writes && !system && path !== '/account/password' && (
+                <Blocked>
+                  Chức năng chỉnh sửa đang tắt trong cấu hình. Bạn vẫn có thể xem và tìm kiếm dữ
+                  liệu.
+                </Blocked>
+              )}
               <CmsDomain key={path} user={user} writes={system ? systemWrites : writes} />
             </div>
           </CmsShell>
@@ -122,21 +124,28 @@ function useLocation() {
   };
 }
 function CmsDomain({ user, writes }: { user: User; writes: boolean }) {
-  const { section, path, id } = useLocation();
+  const { section, path, id, href } = useLocation();
   if (path === '/account/password')
     return (
-      <Panel>
-        <PasswordForm mode="change" />
-      </Panel>
+      <>
+        {!user.roles.includes('CONTENT_ADMIN') && (
+          <SystemAdminHeading
+            section="account"
+            title="Bảo mật tài khoản"
+            description="Cập nhật mật khẩu đăng nhập của tài khoản quản trị."
+          />
+        )}
+        <Panel className="sys-password-panel">
+          <PasswordForm mode="change" />
+        </Panel>
+      </>
     );
   const system = ['users', 'audit-logs'].includes(section),
     content = user.roles.includes('CONTENT_ADMIN'),
     admin = user.roles.includes('SYSTEM_ADMIN');
   const allowed = system
     ? admin
-    : ['questions', 'groups', 'tests', 'media'].includes(section)
-      ? content || admin
-      : content;
+    : content || (admin && (canSystemAdminViewContent(section) || section === 'media'));
   if (!allowed)
     return (
       <>
@@ -158,7 +167,24 @@ function CmsDomain({ user, writes }: { user: User; writes: boolean }) {
       </>
     );
   if (section === 'groups') return <GroupManagement writes={writes && content} />;
-  if (section === 'topics') return <TopicManagement writes={writes} />;
+  if (section === 'lessons' || section === 'vocabulary' || section === 'topics') {
+    if (!content && (id === 'new' || path.endsWith('/edit')))
+      return (
+        <Panel>
+          <h1>Bạn chỉ có quyền xem nội dung này</h1>
+          <p>Chỉ Quản trị nội dung mới có thể thêm, chỉnh sửa hoặc xóa.</p>
+          <div className="api-actions">
+            <Link href={href()}>Về danh sách</Link>
+            {id !== 'new' && <Link href={href(id)}>Xem chi tiết</Link>}
+          </div>
+        </Panel>
+      );
+    return section === 'topics' ? (
+      <TopicManagement writes={writes && content} />
+    ) : (
+      <ContentManagement kind={section} writes={writes && content} />
+    );
+  }
   if (section === 'users')
     return id ? (
       <UserDetail id={id} writes={writes} currentId={user.id} />
@@ -166,8 +192,6 @@ function CmsDomain({ user, writes }: { user: User; writes: boolean }) {
       <Users writes={writes} currentId={user.id} />
     );
   if (section === 'audit-logs') return <Audit />;
-  if (['lessons', 'vocabulary'].includes(section))
-    return <ContentManagement kind={section as 'lessons' | 'vocabulary'} writes={writes} />;
   if (section === 'media')
     return (
       <>
@@ -218,7 +242,7 @@ function Pagination({
 function Filters({
   fields,
 }: {
-  fields: Array<{ name: string; label: string; options?: readonly string[] }>;
+  fields: Array<{ name: string; label: string; options?: Readonly<Record<string, string>> }>;
 }) {
   const { params, update } = useLocation();
   return (
@@ -241,14 +265,19 @@ function Filters({
           {field.options ? (
             <select name={field.name} defaultValue={params.get(field.name) ?? ''}>
               <option value="">Tất cả</option>
-              {field.options.map((option) => (
+              {Object.entries(field.options).map(([option, label]) => (
                 <option key={option} value={option}>
-                  {accountStatusLabel(option)}
+                  {label}
                 </option>
               ))}
             </select>
           ) : (
-            <input name={field.name} defaultValue={params.get(field.name) ?? ''} />
+            <input
+              name={field.name}
+              type="search"
+              placeholder="Tìm theo tên hoặc email…"
+              defaultValue={params.get(field.name) ?? ''}
+            />
           )}
         </label>
       ))}
@@ -256,8 +285,15 @@ function Filters({
     </form>
   );
 }
-function Panel({ children }: { children: ReactNode }) {
-  return <Card className="ws-panel api-card">{children}</Card>;
+function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <Card className={`ws-panel api-card ${className}`}>{children}</Card>;
+}
+function SystemAccountWriteNotice() {
+  return (
+    <Blocked>
+      Chức năng chỉnh sửa đang tắt trong cấu hình. Bạn vẫn có thể xem và tìm kiếm dữ liệu.
+    </Blocked>
+  );
 }
 function Users({ writes, currentId }: { writes: boolean; currentId: string }) {
   const { params, path, update } = useLocation();
@@ -306,11 +342,17 @@ function Users({ writes, currentId }: { writes: boolean; currentId: string }) {
   }
 
   return (
-    <>
-      <h1>Người dùng & vai trò</h1>
+    <section className="sys-accounts-page">
+      <SystemAdminHeading
+        title="Người dùng & vai trò"
+        description="Tra cứu tài khoản, phân quyền và quản lý trạng thái truy cập."
+        section="users"
+      />
+      {!writes && <SystemAccountWriteNotice />}
       <UserAccountsTable
         key={search}
         items={data?.items}
+        total={data?.total}
         href={(accountId) => `/users/${encodeURIComponent(accountId)}?${requestParams}`}
         statuses={ACCOUNT_STATUSES}
         statusLabels={ACCOUNT_STATUS_LABELS}
@@ -322,7 +364,8 @@ function Users({ writes, currentId }: { writes: boolean; currentId: string }) {
         <Filters
           fields={[
             { name: 'keyword', label: 'Tên / email' },
-            { name: 'status', label: 'Trạng thái', options: ACCOUNT_STATUSES },
+            { name: 'role', label: 'Lọc theo vai trò', options: USER_ROLE_LABELS },
+            { name: 'status', label: 'Trạng thái', options: ACCOUNT_STATUS_LABELS },
           ]}
         />
         {resourceState}
@@ -334,7 +377,7 @@ function Users({ writes, currentId }: { writes: boolean; currentId: string }) {
           onPage={(page) => update({ page: String(page) })}
         />
       )}
-    </>
+    </section>
   );
 }
 function UserDetail({ id, currentId, writes }: { id: string; currentId: string; writes: boolean }) {
@@ -360,35 +403,66 @@ function UserDetail({ id, currentId, writes }: { id: string; currentId: string; 
     timeStyle: 'short',
   });
   return (
-    <>
-      <h1>Chi tiết người dùng</h1>
-      <Link href={href()}>← Danh sách</Link>
+    <section className="sys-account-detail">
+      <SystemAdminHeading
+        title="Chi tiết người dùng"
+        description={
+          edit
+            ? 'Cập nhật vai trò và trạng thái truy cập của tài khoản.'
+            : 'Xem hồ sơ, vai trò và trạng thái truy cập của tài khoản.'
+        }
+        section="users"
+        back={{ href: href(), label: 'Danh sách người dùng' }}
+      />
+      {!writes && <SystemAccountWriteNotice />}
       <ResourceState {...state} retry={state.reload} />
       {user && (
-        <>
-          <Panel>
-            {user.avatarUrl && (
-              // Private presigned URLs are fetched directly from storage.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={user.avatarUrl} alt="Ảnh đại diện" width={80} height={80} />
-            )}
-            <dl>
-              <dt>Số điện thoại</dt>
-              <dd>{user.phoneNumber ?? 'Chưa cập nhật'}</dd>
-              <dt>Ngày tạo</dt>
-              <dd>{formatDate.format(new Date(user.createdAt))}</dd>
-              <dt>Cập nhật gần nhất</dt>
-              <dd>{formatDate.format(new Date(user.updatedAt))}</dd>
+        <div className="sys-account-detail-grid">
+          <Panel className="sys-account-profile">
+            <div className="sys-account-identity">
+              {user.avatarUrl ? (
+                // Private presigned URLs are fetched directly from storage.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.avatarUrl} alt="Ảnh đại diện" width={52} height={52} />
+              ) : (
+                <span>
+                  <Icon name="user" />
+                </span>
+              )}
+              <div>
+                <h2>{user.fullName}</h2>
+                <p>{user.email}</p>
+              </div>
+            </div>
+            <dl className="sys-account-meta">
+              <div>
+                <dt>Số điện thoại</dt>
+                <dd>{user.phoneNumber ?? 'Chưa cập nhật'}</dd>
+              </div>
+              <div>
+                <dt>Ngày tạo</dt>
+                <dd>{formatDate.format(new Date(user.createdAt))}</dd>
+              </div>
+              <div>
+                <dt>Cập nhật gần nhất</dt>
+                <dd>{formatDate.format(new Date(user.updatedAt))}</dd>
+              </div>
             </dl>
             {editable && !edit && (
-              <Link href={href(id, true)}>Chỉnh sửa vai trò và trạng thái</Link>
+              <Link className="sys-account-edit-link" href={href(id, true)}>
+                <Icon name="pencil" /> Chỉnh sửa vai trò và trạng thái
+              </Link>
             )}
-            {edit && <Link href={href(id)}>Về chi tiết</Link>}
+            {edit && (
+              <Link className="sys-account-edit-link" href={href(id)}>
+                Về chi tiết
+              </Link>
+            )}
           </Panel>
           <UserEditor key={user.id} user={user} writes={editable && edit} />
-        </>
+        </div>
       )}
-    </>
+    </section>
   );
 }
 async function applyAccountChanges(
@@ -541,9 +615,8 @@ function UserEditor({ user: initial, writes }: { user: User; writes: boolean }) 
   }
 
   return (
-    <Panel>
-      <h2>{user.fullName}</h2>
-      <p>{user.email}</p>
+    <Panel className="sys-account-permissions">
+      <h2>Quyền truy cập</h2>
       <fieldset className="account-editor-field" disabled={busy || hasUncertain}>
         <legend>Vai trò</legend>
         {canEditRole ? (
@@ -574,11 +647,17 @@ function UserEditor({ user: initial, writes }: { user: User; writes: boolean }) 
             }
           />
         ) : (
-          <p>{accountStatusLabel(user.status)}</p>
+          <span className="account-current-status" data-status={user.status}>
+            {accountStatusLabel(user.status)}
+          </span>
         )}
       </fieldset>
       {writes && (
-        <Button disabled={busy || hasUncertain || !hasChanges} onClick={() => void save()}>
+        <Button
+          className="sys-primary-button"
+          disabled={busy || hasUncertain || !hasChanges}
+          onClick={() => void save()}
+        >
           Áp dụng
         </Button>
       )}
@@ -593,7 +672,7 @@ function UserEditor({ user: initial, writes }: { user: User; writes: boolean }) 
           </Button>
         </div>
       )}
-      <p>Thay đổi vai trò hoặc trạng thái có thể đăng xuất các phiên của tài khoản.</p>
+      {writes && <p>Thay đổi vai trò hoặc trạng thái có thể đăng xuất các phiên của tài khoản.</p>}
       {error && (
         <p role="alert" className="api-error">
           {error}
@@ -607,30 +686,34 @@ function UserEditor({ user: initial, writes }: { user: User; writes: boolean }) 
 function Audit() {
   const { params, update } = useLocation();
   const state = useResource(`audit:${params}`, (signal) => cmsApi.audit(params, signal));
+  const data = state.data;
   return (
-    <>
-      <h1>Nhật ký quản trị</h1>
-      <p>Chỉ đọc bản ghi từ server. Frontend không tạo audit.</p>
-      <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      {state.data?.items.map((item) => (
-        <Panel key={item.id}>
-          <h2>{item.action}</h2>
-          <p>{new Date(item.createdAt).toLocaleString('vi-VN')}</p>
-          <p>Người thực hiện: {item.actorId ?? 'Không được server cung cấp'}</p>
-          <p>
-            Đối tượng: {item.resourceType ?? 'Chưa có loại'} · {item.resourceId ?? 'Chưa có ID'}
-          </p>
-          {item.metadata != null && (
-            <details>
-              <summary>Metadata</summary>
-              <pre>{JSON.stringify(item.metadata, null, 2)}</pre>
-            </details>
+    <section className="audit-library" aria-labelledby="audit-title">
+      <SystemAdminHeading
+        id="audit-title"
+        section="audit"
+        title="Nhật ký quản trị"
+        description="Theo dõi các thao tác quản trị được hệ thống ghi lại."
+      />
+      <div className="audit-records">
+        <div className="audit-results-header">
+          <div>
+            <h2 id="audit-results-title">Danh sách nhật ký</h2>
+            {data && <p className="audit-result-status">{data.total} bản ghi</p>}
+          </div>
+        </div>
+        <div
+          className="audit-results"
+          aria-busy={state.loading}
+          aria-labelledby="audit-results-title"
+        >
+          <ResourceState {...state} retry={state.reload} empty={data?.items.length === 0} />
+          {data && data.items.length > 0 && (
+            <AuditRows items={data.items} label="Nhật ký quản trị" />
           )}
-        </Panel>
-      ))}
-      {state.data && (
-        <Pagination result={state.data} onPage={(page) => update({ page: String(page) })} />
-      )}
-    </>
+        </div>
+        {data && <Pagination result={data} onPage={(page) => update({ page: String(page) })} />}
+      </div>
+    </section>
   );
 }

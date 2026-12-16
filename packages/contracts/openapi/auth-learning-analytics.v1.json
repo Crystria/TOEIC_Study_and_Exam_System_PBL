@@ -3137,7 +3137,7 @@
             }
           }
         ],
-        "x-access": "CONTENT_ADMIN",
+        "x-access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
         "x-upstream-service": "learning",
         "x-contract-status": "P0_TARGET_NOT_RUNTIME",
         "responses": {
@@ -3419,7 +3419,7 @@
             }
           }
         ],
-        "x-access": "CONTENT_ADMIN",
+        "x-access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
         "x-upstream-service": "learning",
         "x-contract-status": "P0_TARGET_NOT_RUNTIME",
         "responses": {
@@ -3804,11 +3804,107 @@
       }
     },
     "/learning/admin/vocabulary-topics/{id}/vocabularies": {
-      "delete": {
-        "operationId": "archiveTopicVocabulary",
+      "post": {
+        "operationId": "assignTopicVocabulary",
         "tags": ["learning"],
-        "summary": "Archive all active vocabulary in a topic",
-        "description": "The vocabulary topic remains active. Repeating the request on an empty topic returns a deleted count of zero.",
+        "summary": "Assign existing words to a topic in one operation",
+        "description": "Adds the selected vocabulary words while preserving memberships in other topics. Words already in the target topic count as assigned. A missing, archived, or conflicting word rejects the entire operation.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "X-Correlation-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Uuid" }
+          }
+        ],
+        "x-access": "CONTENT_ADMIN",
+        "x-upstream-service": "learning",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/VocabularyTopicAssignment" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The topic contains all requested words.",
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VocabularyTopicAssignmentResult" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid topic ID or request body.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "403": {
+            "description": "Content administrator role required.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "404": {
+            "description": "Active topic or vocabulary not found.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "409": {
+            "description": "The assignment would duplicate a word in the target topic.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "503": {
+            "description": "Service temporarily unavailable.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "detachTopicVocabulary",
+        "tags": ["learning"],
+        "summary": "Detach all active vocabulary from a topic",
+        "description": "Words remain active in the vocabulary bank. Repeating the request on an empty topic returns a count of zero.",
         "security": [
           {
             "bearerAuth": []
@@ -3838,7 +3934,7 @@
         "x-upstream-service": "learning",
         "responses": {
           "200": {
-            "description": "All active words in this topic were archived.",
+            "description": "All active words in this topic were detached.",
             "headers": {
               "X-Correlation-ID": {
                 "schema": {
@@ -3914,6 +4010,76 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "/learning/admin/vocabulary-topics/{id}/vocabularies/{vocabularyId}": {
+      "delete": {
+        "operationId": "detachVocabularyFromTopic",
+        "tags": ["learning"],
+        "summary": "Detach one word from a topic",
+        "description": "Removes one membership and preserves the vocabulary and its other memberships. A repeated request returns a count of zero.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "X-Correlation-ID",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 128 }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Uuid" }
+          },
+          {
+            "name": "vocabularyId",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Uuid" }
+          }
+        ],
+        "x-access": "CONTENT_ADMIN",
+        "x-upstream-service": "learning",
+        "responses": {
+          "200": {
+            "description": "The word has no membership in this topic.",
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": { "type": "string", "minLength": 1, "maxLength": 128 }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VocabularyBulkDeleted" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid topic or vocabulary ID.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "401": {
+            "description": "Authentication required.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "403": {
+            "description": "Content administrator role required.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "404": {
+            "description": "Active topic not found.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
             }
           }
         }
@@ -4275,9 +4441,33 @@
               "minLength": 1,
               "maxLength": 255
             }
+          },
+          {
+            "name": "topicId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "topicStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["assigned", "unassigned"]
+            }
+          },
+          {
+            "name": "excludeTopicId",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/Uuid" }
           }
         ],
-        "x-access": "CONTENT_ADMIN",
+        "x-access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
         "x-upstream-service": "learning",
         "x-contract-status": "P0_TARGET_NOT_RUNTIME",
         "responses": {
@@ -4295,7 +4485,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VocabulariesPage"
+                  "$ref": "#/components/schemas/AdminVocabulariesPage"
                 }
               }
             }
@@ -4529,6 +4719,73 @@
         }
       }
     },
+    "/learning/admin/vocabularies/duplicates": {
+      "post": {
+        "operationId": "findDuplicateVocabulary",
+        "tags": ["learning"],
+        "summary": "Find words already in the vocabulary library",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-access": "CONTENT_ADMIN",
+        "x-upstream-service": "learning",
+        "x-contract-status": "P0_TARGET_NOT_RUNTIME",
+        "responses": {
+          "200": {
+            "description": "Exact normalized matches across active topics.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyDuplicateCheckResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The submitted word list is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller needs the content admin role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VocabularyDuplicateCheck"
+              }
+            }
+          }
+        }
+      }
+    },
     "/learning/admin/vocabularies/bulk": {
       "post": {
         "operationId": "createVocabularyBulk",
@@ -4675,7 +4932,7 @@
             }
           }
         },
-        "description": "Creates 1 to 50 vocabulary items in a single transaction and returns them in request order. A duplicate word in the topic or batch rejects the entire request."
+        "description": "Creates 1 to 50 vocabulary items in a single transaction and returns them in request order. A duplicate word in the topic or batch rejects the entire request. With rejectExistingWords, any exact normalized match in the active library rejects the batch with DUPLICATE_VOCABULARY_WORD and its duplicateWords."
       }
     },
     "/learning/admin/vocabularies/import": {
@@ -4824,7 +5081,7 @@
             }
           }
         },
-        "description": "Imports up to 5,000 vocabulary items in one transaction. The source identifies the workbook or course across imports. Items are matched by list and word, and the result counts created, updated and unchanged items."
+        "description": "Imports up to 5,000 vocabulary items in one transaction. The source identifies the workbook or course across imports. By default, items are matched by list and word. With skipExistingWords, exact normalized matches in the active library and earlier workbook rows are skipped and listed in duplicateWords."
       }
     },
     "/learning/admin/vocabularies/{id}": {
@@ -4857,7 +5114,7 @@
             }
           }
         ],
-        "x-access": "CONTENT_ADMIN",
+        "x-access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
         "x-upstream-service": "learning",
         "x-contract-status": "P0_TARGET_NOT_RUNTIME",
         "responses": {
@@ -4875,7 +5132,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Vocabulary"
+                  "$ref": "#/components/schemas/AdminVocabulary"
                 }
               }
             }
@@ -4966,6 +5223,7 @@
         "operationId": "updateVocabulary",
         "tags": ["learning"],
         "summary": "updateVocabulary",
+        "description": "Set topicId to null to detach a word. Supply expectedTopicId to guard the update against a change in topic since reading the word.",
         "security": [
           {
             "bearerAuth": []
@@ -5009,7 +5267,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Vocabulary"
+                  "$ref": "#/components/schemas/AdminVocabulary"
                 }
               }
             }
@@ -5620,7 +5878,7 @@
             }
           }
         ],
-        "x-access": "CONTENT_ADMIN",
+        "x-access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
         "x-upstream-service": "learning",
         "x-contract-status": "P0_TARGET_NOT_RUNTIME",
         "responses": {
@@ -5902,7 +6160,7 @@
             }
           }
         ],
-        "x-access": "CONTENT_ADMIN",
+        "x-access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
         "x-upstream-service": "learning",
         "x-contract-status": "P0_TARGET_NOT_RUNTIME",
         "responses": {
@@ -9865,6 +10123,35 @@
         "required": ["success"],
         "additionalProperties": true
       },
+      "VocabularyTopicAssignment": {
+        "type": "object",
+        "properties": {
+          "vocabularyIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": { "$ref": "#/components/schemas/Uuid" }
+          }
+        },
+        "required": ["vocabularyIds"],
+        "additionalProperties": false
+      },
+      "VocabularyTopicAssignmentResult": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "const": true
+          },
+          "assignedCount": {
+            "description": "Number of distinct requested words assigned to the topic after the operation.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": ["success", "assignedCount"],
+        "additionalProperties": false
+      },
       "VocabularyBulkDeleted": {
         "type": "object",
         "properties": {
@@ -9872,6 +10159,7 @@
             "const": true
           },
           "deletedCount": {
+            "description": "Number of active words detached from the topic.",
             "type": "integer",
             "minimum": 0
           }
@@ -9939,6 +10227,9 @@
           "actorUserId": {
             "$ref": "#/components/schemas/Uuid"
           },
+          "actorName": {
+            "type": ["string", "null"]
+          },
           "targetUserId": {
             "anyOf": [
               {
@@ -9948,6 +10239,9 @@
                 "type": "null"
               }
             ]
+          },
+          "targetName": {
+            "type": ["string", "null"]
           },
           "action": {
             "type": "string",
@@ -10220,11 +10514,44 @@
         "required": ["topicId", "word", "definition"],
         "additionalProperties": false
       },
+      "VocabularyDuplicateCheck": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        },
+        "required": ["words"],
+        "additionalProperties": false
+      },
+      "VocabularyDuplicateCheckResult": {
+        "type": "object",
+        "properties": {
+          "duplicateWords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["duplicateWords"],
+        "additionalProperties": false
+      },
       "VocabularyBulkCreate": {
         "type": "object",
         "properties": {
           "topicId": {
             "$ref": "#/components/schemas/Uuid"
+          },
+          "rejectExistingWords": {
+            "type": "boolean"
           },
           "items": {
             "type": "array",
@@ -10318,6 +10645,9 @@
       "VocabularyImportCreate": {
         "type": "object",
         "properties": {
+          "skipExistingWords": {
+            "type": "boolean"
+          },
           "source": {
             "type": "string",
             "minLength": 1,
@@ -10437,6 +10767,12 @@
           "unchangedCount": {
             "type": "integer",
             "minimum": 0
+          },
+          "duplicateWords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["listCount", "wordCount", "createdCount", "updatedCount", "unchangedCount"],
@@ -10446,7 +10782,10 @@
         "type": "object",
         "properties": {
           "topicId": {
-            "$ref": "#/components/schemas/Uuid"
+            "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }]
+          },
+          "expectedTopicId": {
+            "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }]
           },
           "word": {
             "type": "string",
@@ -10509,16 +10848,38 @@
         },
         "required": [],
         "additionalProperties": false,
-        "minProperties": 1
+        "minProperties": 1,
+        "if": { "required": ["expectedTopicId"] },
+        "then": { "required": ["topicId"] }
       },
-      "Vocabulary": {
+      "AdminVocabulary": {
         "type": "object",
         "properties": {
           "vocabularyId": {
             "$ref": "#/components/schemas/Uuid"
           },
           "topicId": {
-            "$ref": "#/components/schemas/Uuid"
+            "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }]
+          },
+          "topicName": {
+            "type": ["string", "null"]
+          },
+          "topicIds": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Uuid" },
+            "uniqueItems": true
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "topicId": { "$ref": "#/components/schemas/Uuid" },
+                "topicName": { "type": "string" }
+              },
+              "required": ["topicId", "topicName"],
+              "additionalProperties": false
+            }
           },
           "word": {
             "type": "string",
@@ -10646,6 +11007,16 @@
           "updatedAt"
         ],
         "additionalProperties": true
+      },
+      "Vocabulary": {
+        "allOf": [
+          { "$ref": "#/components/schemas/AdminVocabulary" },
+          {
+            "properties": {
+              "topicId": { "$ref": "#/components/schemas/Uuid" }
+            }
+          }
+        ]
       },
       "LessonCreate": {
         "type": "object",
@@ -12904,13 +13275,13 @@
         "required": ["items", "total", "page", "size", "totalPages"],
         "additionalProperties": true
       },
-      "VocabulariesPage": {
+      "AdminVocabulariesPage": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Vocabulary"
+              "$ref": "#/components/schemas/AdminVocabulary"
             },
             "minItems": 0,
             "maxItems": 50
@@ -12938,6 +13309,18 @@
         },
         "required": ["items", "total", "page", "size", "totalPages"],
         "additionalProperties": true
+      },
+      "VocabulariesPage": {
+        "allOf": [
+          { "$ref": "#/components/schemas/AdminVocabulariesPage" },
+          {
+            "properties": {
+              "items": {
+                "items": { "$ref": "#/components/schemas/Vocabulary" }
+              }
+            }
+          }
+        ]
       },
       "LessonsPage": {
         "type": "object",

@@ -2,6 +2,7 @@ import { ContractError } from './contracts';
 
 const keys: Record<string, readonly string[]> = {
   words: ['keyword', 'topicId', 'page', 'size'],
+  adminWords: ['keyword', 'topicId', 'excludeTopicId', 'topicStatus', 'page', 'size'],
   topics: ['keyword', 'page', 'size'],
   studentWords: ['keyword', 'page', 'size', 'status'],
   lessons: ['keyword', 'category', 'page', 'size'],
@@ -32,6 +33,8 @@ export function query(domain: string, input: URLSearchParams): string {
         !['DRAFT', 'PUBLISHED'].includes(value)
       )
         throw new ContractError('status');
+      if (key === 'topicStatus' && !['assigned', 'unassigned'].includes(value))
+        throw new ContractError('topicStatus');
       if (
         key === 'status' &&
         domain === 'studentWords' &&

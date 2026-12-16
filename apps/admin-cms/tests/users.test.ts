@@ -28,15 +28,22 @@ test('Auth/User paging bounds and supported source status domain; malformed/repe
   assert.equal(parsed.preview, 'normal');
   assert.equal(parsed.role, 'CONTENT_ADMIN');
   assert.equal(parsed.corrected, true);
-  assert.equal(readUserParams(new URLSearchParams('role=USER')).corrected, true);
+  for (const role of ['role=UNKNOWN', 'role=USER&role=CONTENT_ADMIN']) {
+    const invalid = readUserParams(new URLSearchParams(role));
+    assert.equal(invalid.corrected, true);
+    assert.equal(invalid.query.role, '');
+  }
 });
 
 test('Canonical URL round trips Unicode and special characters, query, scenario and SYSTEM_ADMIN', () => {
   const current = new URLSearchParams(
-    'demoRole=SYSTEM_ADMIN&keyword=%20A%26B+日本語%20&status=PENDING&size=3&page=2&userPreview=slow',
+    'demoRole=SYSTEM_ADMIN&keyword=%20A%26B+日本語%20&role=USER&status=PENDING&size=3&page=2&userPreview=slow',
   );
   const parsed = readUserParams(current);
   assert.equal(parsed.query.keyword, 'A&B 日本語');
+  assert.equal(parsed.query.role, 'USER');
+  assert.equal(parsed.role, 'SYSTEM_ADMIN');
+  assert.equal(parsed.corrected, false);
   assert.deepEqual(
     readUserParams(
       new URL(userHref(current, parsed.query, parsed.preview), 'http://local').searchParams,
@@ -69,6 +76,35 @@ test('Email OR name substring with AND exact status; roles and placeholder label
     ['PENDING', 6],
   ] as const)
     assert.equal(selectUserPage(USER_FIXTURES, { ...DEFAULT_USER_QUERY, status }).total, total);
+});
+
+test('Role membership combines with keyword and status before counting and paging', () => {
+  const { query } = readUserParams(
+    new URLSearchParams('keyword=DEMO.USER&role=CONTENT_ADMIN&status=LOCKED&size=2&page=2'),
+  );
+  const page = selectUserPage(USER_FIXTURES, query);
+  assert.equal(page.total, 4);
+  assert.equal(page.totalPages, 2);
+  assert.deepEqual(
+    page.items.map((account) => account.id),
+    ['demo-user-022', 'demo-user-026'],
+  );
+  const active = { ...DEFAULT_USER_QUERY, keyword: 'minh', status: 'ACTIVE' as const };
+  assert.equal(selectUserPage(USER_FIXTURES, { ...active, role: 'USER' }).total, 1);
+  assert.equal(selectUserPage(USER_FIXTURES, { ...active, role: 'SYSTEM_ADMIN' }).total, 1);
+  assert.equal(selectUserPage(USER_FIXTURES, { ...active, role: 'CONTENT_ADMIN' }).total, 0);
+});
+
+test('Learner filter excludes admins with USER and accounts without a role before paging', () => {
+  const query = { ...DEFAULT_USER_QUERY, role: 'USER' as const, size: 9 };
+  const first = selectUserPage(USER_FIXTURES, query);
+  const second = selectUserPage(USER_FIXTURES, { ...query, page: 2 });
+  assert.equal(first.total, 10);
+  assert.equal(first.totalPages, 2);
+  assert.equal(first.items.length, 9);
+  assert.equal(second.items.length, 1);
+  for (const account of [...first.items, ...second.items])
+    assert.deepEqual(account.roles, ['USER']);
 });
 
 test('All roles survive reads; missing/empty roles and status never gain defaults', () => {

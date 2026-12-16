@@ -4,6 +4,7 @@ import {
   GROUP_PARTS,
   OPTION_KEYS,
   ROLE_CODES,
+  vocabularyTopicIds,
   type EntityKind,
   type EntityMap,
   type Errors,
@@ -128,8 +129,13 @@ export function validateRecord<K extends EntityKind>(
   if (kind === 'vocabulary') {
     const r = record as EntityMap['vocabulary'];
     if (!r.word.trim()) e.word = 'Nhập từ vựng.';
-    if (!r.meaning.trim()) e.meaning = 'Nhập định nghĩa.';
-    if (!state.topics.some((t) => t.id === r.topicId)) e.topicId = 'Chọn chủ đề đang tồn tại.';
+    if (!r.meaning.trim()) e.meaning = 'Nhập nghĩa tiếng Việt.';
+    const storedWord = r.topicId ? undefined : state.vocabulary.find((item) => item.id === r.id);
+    if (
+      (!r.topicId && storedWord?.topicId !== '') ||
+      vocabularyTopicIds(r).some((id) => !state.topics.some((topic) => topic.id === id))
+    )
+      e.topicId = 'Chọn chủ đề đang tồn tại.';
   }
   if (kind === 'users') {
     const r = record as EntityMap['users'];
