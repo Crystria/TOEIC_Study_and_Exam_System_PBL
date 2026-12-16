@@ -1,5 +1,15 @@
 /** Display source numbers without changing the DTO's one-based blank tokens. */
-export function formatPassageBlanks(passage: string, instruction: string | null | undefined) {
+export function formatPassageBlanks(
+  passage: string,
+  instruction: string | null | undefined,
+  questionNumbers?: ReadonlyMap<number, number>,
+) {
+  // Guest exam bundles supply explicit positions even when there is no range in the instruction.
+  if (questionNumbers)
+    return passage.replace(/\[\[(\d+)\]\]/g, (token, position: string) => {
+      const number = questionNumbers.get(Number(position));
+      return number === undefined ? token : `_______ (${number})`;
+    });
   const range = /\bQuestions?\s+(\d+)\s*[-–—]\s*(\d+)\b/i.exec(instruction ?? '');
   if (!range) return passage;
   const start = Number(range[1]),

@@ -25,7 +25,10 @@ export function groupContentErrors(
     assets: readonly { kind: string; content: string | null; storageKey: string | null }[];
   },
   questionCount: number,
-  { validatePart6 = true }: { validatePart6?: boolean } = {},
+  {
+    validatePart6 = true,
+    pendingImage = false,
+  }: { validatePart6?: boolean; pendingImage?: boolean } = {},
 ): string[] {
   const errors: string[] = [];
   if (!(groupParts as readonly number[]).includes(group.part))
@@ -52,6 +55,7 @@ export function groupContentErrors(
   }
   if (
     group.part === 7 &&
+    !pendingImage &&
     !group.passageText.trim() &&
     !group.assets.some((asset) =>
       asset.kind === 'TEXT' ? asset.content?.trim() : asset.storageKey?.trim(),

@@ -268,12 +268,14 @@ export function ServerAttemptResult({
                                 </span>
                               </span>
                               <span
-                                className={`attempt-answer-outcome ${correct === null ? 'is-unknown' : correct ? 'is-correct' : 'is-wrong'}`}
+                                className={`attempt-answer-outcome ${correct === null ? 'is-unknown' : !selected ? 'is-blank' : correct ? 'is-correct' : 'is-wrong'}`}
                                 role="img"
                                 aria-label={outcome}
                               >
                                 {correct === null ? (
                                   '?'
+                                ) : !selected ? (
+                                  'Bỏ trống'
                                 ) : (
                                   <Icon name={correct ? 'check' : 'close'} width={17} />
                                 )}

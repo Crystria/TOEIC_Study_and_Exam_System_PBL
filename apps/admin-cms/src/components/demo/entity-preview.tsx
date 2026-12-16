@@ -1,4 +1,5 @@
 'use client';
+import { LessonReader } from '../integration/lesson-workspace';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { VocabularyActions } from '@/components/integration/vocabulary-actions';
@@ -45,8 +46,7 @@ export function EntityPreview({
     return (
       <article>
         <h2>{missing(r.title)}</h2>
-        <p>Chuyên mục: {missing(r.category)}</p>
-        <SafeMarkdown text={r.contentMarkdown} />
+        <LessonReader text={r.contentMarkdown} />
       </article>
     );
   }

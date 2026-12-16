@@ -179,7 +179,11 @@ export function parseTest(value: unknown) {
   return {
     id: id(r.testId),
     title: text(r.title),
-    type: 'FULL',
+    code: optionalText(r.code),
+    source: optionalText(r.source),
+    isDraft: r.isDraft === true,
+    fullAudioUrl: mediaUrl(r.fullAudioUrl),
+    type: (questions?.length ?? r.totalQuestions) === 200 ? 'FULL' : 'PART',
     status: r.deletedAt == null ? 'ACTIVE' : 'ARCHIVED',
     durationSeconds,
     questionCount: questions ? questions.length : count(r.totalQuestions),

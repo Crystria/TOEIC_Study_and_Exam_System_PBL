@@ -83,7 +83,7 @@ function Flashcard({ word, session }: { word: Vocabulary; session: VocabularySes
         <p>
           {revealed
             ? 'Chọn mức phù hợp để chuyển sang thẻ tiếp theo.'
-            : 'Bấm vào thẻ để xem nghĩa, sau đó tự đánh giá.'}
+            : 'Đánh giá ngay hoặc lật thẻ để xem nghĩa.'}
         </p>
         <div className="rating-grid">
           {([1, 3, 5] as const).map((quality) => (
@@ -91,12 +91,9 @@ function Flashcard({ word, session }: { word: Vocabulary; session: VocabularySes
               key={quality}
               className={`rating-button rating-button--${quality}`}
               variant="secondary"
-              disabled={!revealed}
               onClick={() => {
-                if (revealed) {
-                  const now = new Date().toISOString();
-                  update((current) => rateVocabulary(current, session.id, word.id, quality, now));
-                }
+                const now = new Date().toISOString();
+                update((current) => rateVocabulary(current, session.id, word.id, quality, now));
               }}
             >
               <span>{quality === 1 ? '↻' : quality === 3 ? '≈' : '✓'}</span>
@@ -107,7 +104,7 @@ function Flashcard({ word, session }: { word: Vocabulary; session: VocabularySes
         </div>
       </div>
       <p className="learning-keyboard-note">
-        Dùng Tab/Shift+Tab để di chuyển, Enter hoặc Space để lật thẻ và chọn đánh giá.
+        Dùng Tab/Shift+Tab để di chuyển, Enter hoặc Space để lật thẻ hoặc chọn đánh giá.
       </p>
     </>
   );

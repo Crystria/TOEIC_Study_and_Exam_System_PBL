@@ -8,7 +8,7 @@ import { Agent as HttpsAgent } from 'node:https';
 import { Readable } from 'node:stream';
 import { BufferedRequest } from './body-limit.middleware';
 import { sendGatewayError } from './http-error';
-import { matchRoute, normalizePath, proxyTimeoutMs } from './route-policy';
+import { matchPrefix, matchRoute, normalizePath, proxyTimeoutMs } from './route-policy';
 
 const logger = new Logger('GatewayProxy');
 
@@ -27,19 +27,6 @@ function correlationIdOf(req: IncomingMessage): string {
 }
 
 export function createGatewayProxy(config: ConfigService, maxSockets = 128): RequestHandler {
-  const resolveTarget = (req: IncomingMessage): string | undefined => {
-    const rule = matchRoute(pathnameOf(req.url));
-    if (!rule) {
-      return undefined;
-    }
-
-    const target = config.get<string>(rule.upstream);
-    if (!target) {
-      logger.error(`Missing upstream configuration: ${rule.upstream}`);
-    }
-    return target;
-  };
-
   const handlers = {
     proxyReq: (proxyReq: import('node:http').ClientRequest, req: IncomingMessage) => {
       const connectTimer = setTimeout(() => {
@@ -64,6 +51,11 @@ export function createGatewayProxy(config: ConfigService, maxSockets = 128): Req
       });
     },
     proxyRes: (proxyRes: IncomingMessage, req: IncomingMessage, res: ServerResponse) => {
+      if (matchPrefix(req.url ?? '/', '/api/v1/guest')) {
+        delete proxyRes.headers['set-cookie'];
+        delete proxyRes.headers['x-guest-secret'];
+        proxyRes.headers['cache-control'] = 'no-store';
+      }
       const correlationId = correlationIdOf(req);
       if (correlationId) {
         proxyRes.headers[CORRELATION_ID_HEADER] = correlationId;
@@ -80,7 +72,7 @@ export function createGatewayProxy(config: ConfigService, maxSockets = 128): Req
       const correlationId = correlationIdOf(req);
 
       logger.error(
-        `Proxy ${req.method ?? 'UNKNOWN'} ${req.url ?? '/'} failed ` +
+        `Proxy ${req.method ?? 'UNKNOWN'} ${pathnameOf(req.url)} failed ` +
           `[${correlationId || 'no-correlation-id'}]: ${error.message}`,
       );
 
@@ -109,10 +101,11 @@ export function createGatewayProxy(config: ConfigService, maxSockets = 128): Req
   proxy.on('error', handlers.error);
   const servers = new WeakSet<Server>();
   const dispatcher = ((req, res, next) => {
-    const route = matchRoute(pathnameOf(req.url));
+    const route = matchRoute(req.url, req.method);
     if (!route) return next?.();
-    const target = resolveTarget(req);
+    const target = config.get<string>(route.upstream);
     if (!target) {
+      logger.error(`Missing upstream configuration: ${route.upstream}`);
       sendGatewayError(
         req as Request,
         res as Response,

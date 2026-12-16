@@ -40,7 +40,9 @@ export function workspacePage(kind: EntityKind, state: WorkspaceState, params: U
   let result: { items: readonly { id: string }[]; total: number; page: number; totalPages: number };
   switch (kind) {
     case 'lessons': {
-      const p = readLessonParams(params);
+      const lessonParams = new URLSearchParams(params);
+      lessonParams.delete('category');
+      const p = readLessonParams(lessonParams);
       preview = p.preview;
       result = selectLessonPage(state.lessons, p.query);
       canonical = lessonHref(params, { ...p.query, page: result.page }, p.preview);

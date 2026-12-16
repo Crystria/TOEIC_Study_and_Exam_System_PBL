@@ -11,6 +11,8 @@ import { FlashcardSessionController } from './flashcard-session.controller';
 import { FlashcardSessionService } from './flashcard-session.service';
 import { StudentVocabularyController } from './student-vocabulary.controller';
 import { StudentVocabularyService } from './student-vocabulary.service';
+import { GuestLearningController } from './guest-learning.controller';
+import { GuestLearningService } from './guest-learning.service';
 @Module({
   controllers: [
     LearningController,
@@ -19,6 +21,7 @@ import { StudentVocabularyService } from './student-vocabulary.service';
     PersonalContentController,
     FlashcardSessionController,
     StudentVocabularyController,
+    GuestLearningController,
   ],
   providers: [
     ContentService,
@@ -28,6 +31,7 @@ import { StudentVocabularyService } from './student-vocabulary.service';
     PersonalContentService,
     FlashcardSessionService,
     StudentVocabularyService,
+    GuestLearningService,
   ],
   exports: [ProgressService, SessionService],
 })

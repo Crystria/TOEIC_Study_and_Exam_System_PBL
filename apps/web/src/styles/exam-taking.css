@@ -151,6 +151,26 @@
   color: inherit;
 }
 
+.reference-exam .exam-full-listening {
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 14px;
+}
+.exam-full-listening label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.reference-exam .exam-full-listening label input[type='range'] {
+  width: 105px;
+}
+.reference-exam .exam-full-listening button {
+  background: #1d4ed8;
+  padding: 6px 14px;
+  color: white;
+  border-radius: 9px;
+}
 .reference-exam-audio input[type='range'] {
   appearance: none;
   width: 100%;

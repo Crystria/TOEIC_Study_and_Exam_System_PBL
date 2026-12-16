@@ -2,14 +2,17 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/icon';
 import { StudentAuthLink, StudentAuthProvider } from '@/components/auth/student-auth-panel';
 import { studentRegistrationEnabled } from '@/lib/integration/registration-access';
+import { PublicLanding } from './public-landing';
 import '@/styles/home.css';
 
 export function StudentLandingPage({ initialAuth }: { initialAuth?: 'login' | 'register' }) {
-  const api = process.env.NEXT_PUBLIC_DATA_MODE === 'api';
-  const start = api ? '/login' : '/dashboard';
+  if (process.env.NEXT_PUBLIC_DATA_MODE === 'api')
+    return (
+      <PublicLanding registrationEnabled={studentRegistrationEnabled()} initialAuth={initialAuth} />
+    );
   return (
     <StudentAuthProvider
-      api={api}
+      api={false}
       registrationEnabled={studentRegistrationEnabled()}
       initialIntent={initialAuth}
     >
@@ -23,11 +26,8 @@ export function StudentLandingPage({ initialAuth }: { initialAuth?: 'login' | 'r
           </Link>
           <nav aria-label="Điều hướng trang chủ">
             <StudentAuthLink href="/login">Đăng nhập</StudentAuthLink>
-            <StudentAuthLink
-              className="home-button home-button--small"
-              href={api ? '/register' : '/dashboard'}
-            >
-              {api ? 'Bắt đầu học' : 'Mở bản demo'}
+            <StudentAuthLink className="home-button home-button--small" href="/dashboard">
+              Mở bản demo
             </StudentAuthLink>
           </nav>
         </header>
@@ -47,16 +47,14 @@ export function StudentLandingPage({ initialAuth }: { initialAuth?: 'login' | 'r
                 rõ ràng. Bắt đầu từ phần bạn muốn cải thiện hôm nay.
               </p>
               <div className="home-actions">
-                <StudentAuthLink className="home-button" href={start}>
-                  {api ? 'Vào không gian học tập' : 'Khám phá bản demo'}
+                <StudentAuthLink className="home-button" href="/dashboard">
+                  Khám phá bản demo
                   <Icon name="arrow" width="18" />
                 </StudentAuthLink>
               </div>
-              {!api && (
-                <p className="home-mode">
-                  DEMO · Dữ liệu minh họa và tiến độ học thử tách biệt với tài khoản thật.
-                </p>
-              )}
+              <p className="home-mode">
+                DEMO · Dữ liệu minh họa và tiến độ học thử tách biệt với tài khoản thật.
+              </p>
             </div>
             <div className="home-study-board" aria-label="Các bước học tập">
               <div className="home-board-top">

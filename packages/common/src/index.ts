@@ -7,11 +7,14 @@ export * from './auth/jwt-auth.guard';
 export * from './auth/roles.guard';
 export * from './auth/current-user.decorator';
 export * from './http/correlation-id.middleware';
+export * from './http/guest-error';
+export * from './http/guest-rollout';
 export * from './http/readiness';
 export * from './messaging/messaging.service';
 export * from './messaging/messaging.module';
 export * from './redis/redis.service';
 export * from './redis/redis.module';
+export * from './redis/guest-session.store';
 export * from './outbox/outbox';
 
 export * from './auth/access-config';

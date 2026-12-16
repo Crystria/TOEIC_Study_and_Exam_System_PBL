@@ -323,3 +323,16 @@ test('Markdown links reject executable schemes, protocol-relative links and hidd
   ])
     assert.equal(safeMarkdownHref(href), href);
 });
+
+test('lesson tables keep escaped pipes and single columns after editing', () => {
+  assert.deepEqual(parseLessonMarkdown('| A | B |\n| --- | --- |\n| x \\| y | z |'), [
+    { kind: 'table', headers: ['A', 'B'], rows: [['x | y', 'z']] },
+  ]);
+  const starts: number[] = [];
+  const blocks = parseLessonMarkdown(
+    '## Title\r\n\r\n| Word |\r\n| --- |\r\n| study |\r\n\r\nAfter',
+    starts,
+  );
+  assert.deepEqual(starts, [0, 2, 6]);
+  assert.deepEqual(blocks[1], { kind: 'table', headers: ['Word'], rows: [['study']] });
+});

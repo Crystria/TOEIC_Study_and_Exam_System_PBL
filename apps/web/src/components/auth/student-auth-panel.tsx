@@ -28,9 +28,10 @@ const StudentAuthContext = createContext<{
 export function StudentAuthLink({
   href,
   intent,
+  returnFocus,
   onClick,
   ...props
-}: ComponentProps<typeof Link> & { intent?: AuthIntent }) {
+}: ComponentProps<typeof Link> & { intent?: AuthIntent; returnFocus?: HTMLElement }) {
   const auth = useContext(StudentAuthContext);
   const path = typeof href === 'string' ? href : href.pathname;
   const destination = intent ?? (path === '/register' ? 'register' : 'login');
@@ -56,7 +57,7 @@ export function StudentAuthLink({
         )
           return;
         event.preventDefault();
-        auth.open(destination, event.currentTarget);
+        auth.open(destination, returnFocus ?? event.currentTarget);
       }}
     />
   );

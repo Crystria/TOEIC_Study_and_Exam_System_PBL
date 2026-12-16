@@ -4,6 +4,8 @@ import { AccountAnalytics } from './account-analytics';
 import { PasswordForm } from './password-forms';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
+import { rendersPublicPage } from '../../lib/integration/public-access';
+import { AccessPage } from '../home/public-page';
 import { learningApi, examApi, analyticsApi, profileApi } from '../../lib/integration/repositories';
 import { failureMessage, validationFields } from '../../lib/integration/client';
 import { matchingId, type User } from '../../lib/integration/contracts';
@@ -20,7 +22,8 @@ import { EmailActivation } from './email-activation';
 import { Blocked, ResourceState, SessionGate, useResource } from './shared';
 import { SearchForm } from './search-form';
 import { LearningLibraryNav, PersonalLearningLibrary } from './personal-learning';
-import { LearningLibraryCard } from './learning-library-card';
+import { GrammarCategory, LearningLibraryCard } from './learning-library-card';
+import { Icon } from '../ui/icon';
 import { ServerPagination } from './server-pagination';
 import { RecentVocabularyLists } from './vocabulary-saved';
 
@@ -38,11 +41,15 @@ export function ApiStudentApplication({
   examWrites?: boolean;
 }) {
   const path = usePathname();
-  if (['/', '/login', '/register', '/forgot-password', '/reset-password'].includes(path))
-    return <>{children}</>;
+  if (rendersPublicPage(path)) return <>{children}</>;
   if (path === '/verify-email') return <EmailActivation enabled={registrationEnabled} />;
   return (
-    <SessionGate key={path}>
+    <SessionGate
+      key={path}
+      denied={(issue, retry) => (
+        <AccessPage issue={issue} retry={retry} registrationEnabled={registrationEnabled} />
+      )}
+    >
       {(user) => (
         <AuthenticatedStudent
           key={user.id}
@@ -216,8 +223,10 @@ function usePageQuery() {
     path = usePathname();
   const update = (values: Record<string, string>) => {
     const params = new URLSearchParams(search.toString());
-    for (const [key, value] of Object.entries(values))
-      value ? params.set(key, value) : params.delete(key);
+    for (const [key, value] of Object.entries(values)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
     router.push(`${path}?${params}`);
   };
   return { params: new URLSearchParams(search.toString()), update };
@@ -228,20 +237,32 @@ function ProgressCards() {
     <>
       <ResourceState {...state} retry={state.reload} />
       {state.data && (
-        <div className="api-grid">
-          <article className="api-card">
-            <h2>Từ vựng</h2>
-            <p>
-              {state.data.vocabulary.reviewed + (state.data.libraries?.PERSONAL.reviewed ?? 0)} từ
-              đã ôn
+        <div className="api-grid study-progress">
+          <article className="api-card study-metric">
+            <h2>
+              <Icon name="layers" /> Từ vựng
+            </h2>
+            <p className="study-metric-value">
+              <strong>
+                {state.data.vocabulary.reviewed + (state.data.libraries?.PERSONAL.reviewed ?? 0)}
+              </strong>{' '}
+              từ đã ôn
             </p>
             <p>{state.data.vocabulary.dueToday} từ thư viện chung đến lịch ôn</p>
-            <Link href="/study/vocabulary?review=today">Luyện tập bằng flashcard</Link>
+            <Link href="/study/vocabulary?review=today">
+              Luyện tập bằng flashcard <Icon name="arrow" />
+            </Link>
           </article>
-          <article className="api-card">
-            <h2>Ngữ pháp</h2>
-            <p>{state.data.lessons.completed} bài đã hoàn thành</p>
-            <Link href="/study/grammar">Đọc bài học</Link>
+          <article className="api-card study-metric study-metric-grammar">
+            <h2>
+              <Icon name="book" /> Ngữ pháp
+            </h2>
+            <p className="study-metric-value">
+              <strong>{state.data.lessons.completed}</strong> bài đã hoàn thành
+            </p>
+            <Link href="/study/grammar">
+              Đọc bài học <Icon name="arrow" />
+            </Link>
           </article>
         </div>
       )}
@@ -251,69 +272,81 @@ function ProgressCards() {
 function ApiDashboard() {
   const state = useResource('streak', (signal) => analyticsApi.streak(signal));
   return (
-    <>
-      <h1>Mỗi ngày, tiến thêm một bước</h1>
-      <p>Tiến độ của tài khoản từ server. Tải lại sau hoạt động học để nhận số liệu mới nhất.</p>
+    <section className="member-dashboard">
+      <header>
+        <h1>Mỗi ngày, tiến thêm một bước</h1>
+        <p>Tải lại trang sau khi học để xem tiến độ mới nhất.</p>
+      </header>
       <RecentVocabularyLists />
-      <ProgressCards />
-      <ResourceState {...state} retry={state.reload} />
-      {state.data && (
-        <article className="api-card">
-          <h2>Chuỗi ngày học</h2>
-          <p>
-            {state.data.current} ngày hiện tại · Dài nhất {state.data.longest} ngày
-          </p>
-        </article>
-      )}
+      <div className="dashboard-metrics">
+        <ProgressCards />
+        <ResourceState {...state} retry={state.reload} />
+        {state.data && (
+          <article className="api-card study-metric study-metric-streak">
+            <h2>
+              <Icon name="flame" /> Chuỗi ngày học
+            </h2>
+            <p className="study-metric-value">
+              <strong>{state.data.current}</strong> ngày liên tiếp
+            </p>
+            <p>Dài nhất {state.data.longest} ngày</p>
+          </article>
+        )}
+      </div>
       <Blocked>
-        Mục tiêu và thời gian học chưa có API. Điểm Full Test và thống kê được đọc từ backend tại
+        Mục tiêu và thời gian học chưa có dữ liệu. Xem điểm Full Test và tiến độ chi tiết tại{' '}
         <Link href="/analytics">trang Thống kê</Link>.
       </Blocked>
-    </>
+    </section>
   );
 }
 function GrammarLibrary() {
   const { params, update } = usePageQuery();
   const state = useResource(`lessons:${params}`, (signal) => learningApi.lessons(params, signal));
   return (
-    <>
+    <section className="grammar-library">
       <h1>Thư viện ngữ pháp</h1>
       <LearningLibraryNav kind="grammar" />
-      <SearchForm
-        value={params.get('keyword') ?? ''}
-        onSearch={(keyword) => update({ keyword, page: '1' })}
-      />
-      <form
-        className="api-search-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          update({
-            category: String(new FormData(e.currentTarget).get('category') ?? '').trim(),
-            page: '1',
-          });
-        }}
-      >
-        <label className="api-field">
-          Danh mục
-          <input name="category" defaultValue={params.get('category') ?? ''} />
-        </label>
-        <button>Lọc bài học</button>
-      </form>
+      <div className="personal-learning-filters">
+        <SearchForm
+          value={params.get('keyword') ?? ''}
+          onSearch={(keyword) => update({ keyword, page: '1' })}
+        />
+        <form
+          className="api-search-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            update({
+              category: String(new FormData(e.currentTarget).get('category') ?? '').trim(),
+              page: '1',
+            });
+          }}
+        >
+          <label className="api-field">
+            Danh mục
+            <input name="category" defaultValue={params.get('category') ?? ''} />
+          </label>
+          <button>Lọc bài học</button>
+        </form>
+      </div>
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      <div className="api-grid">
+      <div className="api-grid personal-learning-grid">
         {state.data?.items.map((lesson) => (
           <LearningLibraryCard
             key={lesson.id}
             title={lesson.title}
             openLabel={`Xem bài: ${lesson.title}`}
             href={`/study/grammar/${encodeURIComponent(lesson.id)}`}
+            eyebrow={<GrammarCategory level={lesson.level} />}
           >
-            <p>Danh mục: {lesson.level}</p>
+            <span className="grammar-read-link" aria-hidden="true">
+              Đọc bài học <Icon name="arrow" />
+            </span>
           </LearningLibraryCard>
         ))}
       </div>
       {state.data && <ServerPagination result={state.data} />}
-    </>
+    </section>
   );
 }
 function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
@@ -327,22 +360,27 @@ function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
     [error, setError] = useState(''),
     lock = useRef(false);
   return (
-    <>
+    <section className="grammar-reader">
       <Link href="/study/grammar">← Thư viện ngữ pháp</Link>
       <ResourceState {...state} retry={state.reload} />
       {state.data &&
         (state.data.status !== 'PUBLISHED' ? (
           <Blocked>Bài học chưa được công bố. Cần backend kiểm soát trạng thái truy cập.</Blocked>
         ) : (
-          <article className="api-card">
-            <h1>{state.data.title}</h1>
-            <p>Danh mục: {state.data.level}</p>
+          <article className="api-card grammar-paper">
+            <header>
+              <span className="personal-learning-category">
+                <Icon name="book" /> Danh mục: {state.data.level}
+              </span>
+              <h1>{state.data.title}</h1>
+            </header>
             {state.data.content ? (
               <LessonMarkdown content={state.data.content} />
             ) : (
               <p>Server chưa có nội dung bài học.</p>
             )}
             <button
+              className="api-primary grammar-complete"
               disabled={
                 busy ||
                 !writes ||
@@ -399,7 +437,7 @@ function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
             <ResourceState {...progress} retry={progress.reload} />
           </article>
         ))}
-    </>
+    </section>
   );
 }
 function ExamLibrary({ practice }: { practice: boolean }) {
@@ -411,20 +449,25 @@ function ExamLibrary({ practice }: { practice: boolean }) {
     ),
   );
   return (
-    <>
+    <section className="member-exam-library">
       <h1>Thư viện đề thi</h1>
+      <p>
+        {practice
+          ? 'Chọn đề để luyện một hoặc nhiều Part theo thời lượng bạn đặt.'
+          : 'Chọn đề để thi Full Test hoặc luyện theo Part.'}
+      </p>
       <SearchForm
         value={params.get('keyword') ?? ''}
         onSearch={(keyword) => update({ keyword, page: '1' })}
       />
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      <div className="api-grid">
+      <div className="member-exam-list">
         {state.data?.items.map((test) => (
           <ExamLibraryCard test={test} key={test.id} practice={practice} />
         ))}
       </div>
       {state.data && <ServerPagination result={state.data} />}
-    </>
+    </section>
   );
 }
 function Profile({

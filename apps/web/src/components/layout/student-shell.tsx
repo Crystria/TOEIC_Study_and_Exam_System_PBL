@@ -207,7 +207,7 @@ export function StudentShell({
                   <Icon name="user" width="17" /> Hồ sơ học viên{!apiAccount && ' demo'}
                 </Link>
                 {apiAccount ? (
-                  <LogoutButton />
+                  <LogoutButton redirectTo="/" />
                 ) : (
                   <>
                     <Link href="/login">

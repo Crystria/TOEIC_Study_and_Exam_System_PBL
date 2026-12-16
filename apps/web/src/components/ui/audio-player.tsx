@@ -173,7 +173,11 @@ function AudioSource({
           Thử tải lại audio
         </Button>
       </div>
-      <p role={state === 'error' ? 'alert' : 'status'} className="player-audio-status">
+      <p
+        data-stalled={stalled}
+        role={state === 'error' ? 'alert' : 'status'}
+        className="player-audio-status"
+      >
         {locked
           ? 'Điều khiển nghe đã khóa; âm thanh được tạm dừng.'
           : stalled && state !== 'error'

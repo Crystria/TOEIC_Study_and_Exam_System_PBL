@@ -9,10 +9,12 @@ import { ProgressService } from './progress.service';
 import {
   createDistractorPicker,
   personalQuizDefinitions,
+  PracticeOption,
   quizDefinitionLimit,
+  quizFor,
   sharedQuizDefinitions,
 } from './quiz-distractors';
-import { QuizAnswer, SessionReview, shuffle } from './session.service';
+import { QuizAnswer, SessionReview } from './session.service';
 import { vietnamDate } from './sm2';
 
 export interface FlashcardSessionCreate {
@@ -41,39 +43,7 @@ interface PracticeCard {
   snapshot: Prisma.InputJsonValue;
 }
 
-interface PracticeOption {
-  code: string;
-  text: string;
-  vocabularyId?: string;
-}
-
 type Round = Prisma.FlashcardSessionGetPayload<{ include: { items: true } }>;
-
-function quizFor(
-  definition: string,
-  distractors: Array<{ definition: string; vocabularyId?: string }>,
-) {
-  const confirmation = distractors.length === 0;
-  const choices: (Omit<PracticeOption, 'code'> & { correct: boolean })[] = confirmation
-    ? [
-        { text: 'Có', correct: true },
-        { text: 'Không', correct: false },
-      ]
-    : [
-        { text: definition, correct: true },
-        ...distractors.map((entry) => ({
-          text: entry.definition,
-          vocabularyId: entry.vocabularyId,
-          correct: false,
-        })),
-      ];
-  const options = shuffle(choices).map((choice, index) => ({ ...choice, code: 'ABCD'[index] }));
-  return {
-    direction: confirmation ? 'MEANING_CONFIRMATION' : 'WORD_TO_MEANING',
-    options: options.map(({ code, text, vocabularyId }) => ({ code, text, vocabularyId })),
-    correctOption: options.find((option) => option.correct)!.code,
-  };
-}
 
 @Injectable()
 export class FlashcardSessionService {

@@ -2,7 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
-  ArrayMinSize,
+  IsOptional,
+  IsBoolean,
+  MaxLength,
+  Matches,
   IsArray,
   IsInt,
   IsNotEmpty,
@@ -31,6 +34,14 @@ export class TestQuestionDto {
 }
 
 export class CreateTestDto {
+  @IsOptional()
+  @Matches(/^tests\/listening\/[a-f0-9-]{36}\.mp3$/)
+  fullAudioKey?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(80) code?: string;
+  @IsOptional() @IsString() @MaxLength(200) source?: string;
+  @IsOptional() @IsBoolean() isDraft?: boolean;
+
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
@@ -44,7 +55,6 @@ export class CreateTestDto {
 
   @ApiProperty({ type: [TestQuestionDto] })
   @IsArray()
-  @ArrayMinSize(200)
   @ArrayMaxSize(200)
   @ValidateNested({ each: true })
   @Type(() => TestQuestionDto)

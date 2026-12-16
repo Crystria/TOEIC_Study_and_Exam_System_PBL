@@ -140,14 +140,18 @@ function PracticeRound({ cards, reload }: { cards: DueCard[]; reload: () => void
           />
           <div className="flashcard-rating">
             <h3>Bạn nhớ từ này đến mức nào?</h3>
-            <p>{revealed ? 'Chọn mức độ nhớ để lưu lịch ôn.' : 'Bấm vào thẻ để xem nghĩa.'}</p>
+            <p>
+              {revealed
+                ? 'Chọn mức độ nhớ để lưu lịch ôn.'
+                : 'Đánh giá ngay hoặc lật thẻ để xem nghĩa.'}
+            </p>
             <div className="rating-grid">
               {ratings.map(({ quality, label }) => (
                 <Button
                   key={quality}
                   className={`rating-button rating-button--${quality}`}
                   variant="secondary"
-                  disabled={!revealed || busy || !!saveError?.recovery}
+                  disabled={busy || !!saveError?.recovery}
                   onClick={() => void rate(quality)}
                 >
                   <strong>{label}</strong>

@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import guestExamples from '@toeic/contracts/guest/examples.cjs';
+import { GET, POST } from '../../apps/web/src/app/api/frontend/[...path]/route';
+import { trials, trialAccess } from '../../apps/web/src/lib/integration/public-access';
+import {
+  parseGuestCards,
+  parseGuestQuiz,
+} from '../../apps/web/src/lib/integration/guest-contracts';
 import {
   handleBridge,
   requiredRoles,
@@ -115,6 +122,383 @@ const bridge = (
     path.split('/'),
     c,
   );
+const guestFlags = { guestFlashcardsEnabled: true, guestPartEnabled: true };
+const guestKey = 'a'.repeat(43);
+const guestJar = `toeic_web_guest=${guestKey}; toeic_web_access=member; toeic_web_refresh=refresh`;
+
+for (const flow of ['learning', 'exam'] as const) {
+  test(
+    'web rollout keeps the other flow independent when draining or closing ' + flow,
+    async (t) => {
+      const original = process.env;
+      const trial = flow === 'learning' ? trials.flashcards : trials.part;
+      const beforeLearning = { ...trials.flashcards };
+      const beforeExam = { ...trials.part };
+      t.after(() => {
+        Object.assign(trials.flashcards, beforeLearning);
+        Object.assign(trials.part, beforeExam);
+        process.env = original;
+      });
+      Object.assign(trials.flashcards, trialAccess('on'));
+      Object.assign(trials.part, trialAccess('on'));
+      process.env = {
+        ...original,
+        NEXT_PUBLIC_DATA_MODE: 'api',
+        FRONTEND_API_ENV: 'local',
+        FRONTEND_GATEWAY_URL: 'http://localhost:3000/api/v1',
+      };
+      const upstream = t.mock.method(globalThis, 'fetch', async () =>
+        json({ code: 'RATE_LIMITED' }, 429),
+      );
+      for (const mode of ['on', 'drain', 'off']) {
+        Object.assign(trial, trialAccess(mode));
+        for (const { path, request } of Object.values(guestExamples)) {
+          const [method, suffix] = path.split(' ');
+          const route = 'guest/' + suffix;
+          const query =
+            method === 'GET'
+              ? '?' +
+                new URLSearchParams(
+                  Object.entries(request).map(([key, value]) => [key, String(value)]),
+                )
+              : '';
+          const before = upstream.mock.callCount();
+          const webRoute = method === 'GET' ? GET : POST;
+          const response = await webRoute(
+            req(route + query, method, method === 'POST' ? request : undefined, guestJar),
+            { params: { path: route.split('/') } },
+          );
+          const allowed =
+            !suffix.startsWith(flow + '/') ||
+            mode === 'on' ||
+            (mode === 'drain' && /\/(quiz|draft|submit)$/.test(suffix));
+          assert.equal(upstream.mock.callCount(), before + Number(allowed), mode + ' ' + path);
+          assert.equal(response.status, allowed ? 429 : 503);
+          if (!allowed) assert.equal((await response.json()).code, 'GUEST_DISABLED');
+        }
+      }
+    },
+  );
+}
+
+const guest = (
+  target: string,
+  method: string,
+  body: unknown,
+  c: BridgeConfig,
+  cookie = guestJar,
+  extra: Record<string, string> = {},
+) => handleBridge(req(target, method, body, cookie, extra), target.split('?')[0].split('/'), c);
+
+for (const [operation, sample] of Object.entries(guestExamples)) {
+  test('guest bridge D02: ' + operation, async () => {
+    const [method, route] = sample.path.split(' ');
+    const post = method === 'POST';
+    const path = 'guest/' + route;
+    const target = post
+      ? path
+      : path +
+        '?' +
+        new URLSearchParams(
+          Object.entries(sample.request).map(([key, value]) => [key, String(value)]),
+        );
+    const body = post ? sample.request : undefined;
+    let calls = 0;
+    const c = cfg(async (url, init) => {
+      calls++;
+      assert.equal(String(url), 'http://127.0.0.1:3999/api/v1/' + target);
+      assert.equal(init?.method, method);
+      assert.equal(init?.cache, 'no-store');
+      assert.equal(init?.redirect, 'error');
+      assert.equal(init?.body, post ? JSON.stringify(body) : undefined);
+      const headers = new Headers(init?.headers);
+      for (const name of ['Authorization', 'Cookie', 'Idempotency-Key'])
+        assert.equal(headers.has(name), false);
+      assert.equal(headers.get('X-Guest-Secret'), post ? guestKey : null);
+      return json(sample.response);
+    }, guestFlags);
+    const r = await guest(target, method, body, c, guestJar, {
+      authorization: 'Bearer injected',
+      'x-guest-secret': 'b'.repeat(43),
+      'idempotency-key': 'member',
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('set-cookie'), null);
+    assert.match(r.headers.get('cache-control') ?? '', /no-store/);
+    assert.deepEqual(await r.json(), sample.response);
+    assert.equal((await guest(target, method, body, { ...c, app: 'cms' })).status, 501);
+    assert.equal((await guest(path, post ? 'GET' : 'POST', undefined, c)).status, 501);
+    assert.equal((await guest(path + '/extra', method, body, c)).status, 501);
+    const off = route.startsWith('learning/')
+      ? { guestFlashcardsEnabled: false }
+      : { guestPartEnabled: false };
+    assert.equal((await guest(target, method, body, { ...c, ...off })).status, 503);
+    if (post) {
+      assert.equal(
+        (await guest(path, method, body, c, guestJar, { origin: 'https://other.invalid' })).status,
+        403,
+      );
+      assert.equal((await guest(path + '?mode=FULL', method, body, c)).status, 400);
+      assert.equal(
+        (await guest(path, method, { ...body, ...sample.forbiddenRequest }, c)).status,
+        400,
+      );
+    } else {
+      const forbidden = Object.keys(sample.forbiddenRequest)[0];
+      assert.equal((await guest(target + '&' + forbidden + '=1', method, body, c)).status, 400);
+      assert.equal(
+        (await guest(target + '&' + Object.keys(sample.request)[0] + '=2', method, body, c)).status,
+        400,
+      );
+    }
+    assert.equal(calls, 1);
+    const leaky = cfg(
+      async () => json({ ...Object(sample.response), ...sample.forbiddenResponse }),
+      guestFlags,
+    );
+    const unsafe = await guest(target, method, body, leaky);
+    assert.equal(unsafe.status, 502);
+    assert.equal((await unsafe.json()).code, 'INVALID_GATEWAY_RESPONSE');
+  });
+}
+
+test('guest input is validated before upstream calls and membership cannot enable disabled flows', async () => {
+  let calls = 0;
+  const c = cfg(async () => {
+    calls++;
+    return json({});
+  }, guestFlags);
+  const post = (route: string, body: unknown, headers: Record<string, string> = {}) =>
+    guest('guest/' + route, 'POST', body, c, guestJar, headers);
+  for (const path of [
+    'exam/parts',
+    'exam/parts?testId=%20',
+    'exam/tests?page=0',
+    'exam/tests?size=51',
+    'learning/topics?size=2.1',
+    'learning/topics?keyword=extra',
+    'learning/topics?pa%67e=1&page=2',
+  ])
+    assert.equal((await guest('guest/' + path, 'GET', undefined, c)).status, 400);
+  for (const part of [[1], 1.2, '1', 0, 8])
+    assert.equal(
+      (await post('exam/start', { ...guestExamples.startExam.request, part })).status,
+      400,
+    );
+  const ans = { questionId: 'r1', selectedOption: 'A' };
+  for (const answers of [
+    [ans, { ...ans, selectedOption: 'B' }],
+    [{ ...ans, isCorrect: true }],
+    [{ ...ans, selectedOption: 'E' }],
+    Array(201).fill(ans),
+  ])
+    assert.equal((await post('exam/submit', { sessionId: 's', answers })).status, 400);
+  assert.equal(
+    (await post('learning/quiz', { sessionId: 's', vocabularyIds: Array(20).fill('same') })).status,
+    400,
+  );
+  assert.equal((await post('learning/submit', { sessionId: 's', answers: [ans] })).status, 400);
+  assert.equal(
+    (await post('learning/start', { topicId: 't' }, { 'content-type': 'text/plain' })).status,
+    400,
+  );
+  assert.equal(
+    (await post('learning/start', { topicId: 't' }, { 'content-length': '2000000' })).status,
+    413,
+  );
+  assert.equal(
+    (
+      await guest(
+        'guest/exam/tests',
+        'GET',
+        undefined,
+        cfg(c.fetcher!, { writesEnabled: true, examWritesEnabled: true }),
+      )
+    ).status,
+    503,
+  );
+  assert.equal(
+    (
+      await guest('guest/exam/draft', 'POST', guestExamples.saveDraft.request, c, '', {
+        'X-Guest-Secret': guestKey,
+      })
+    ).status,
+    404,
+  );
+  assert.equal(calls, 0);
+});
+
+test('guest exam binds responses to the requested test, Part, duration and draft version', async () => {
+  const { parts, startExam, saveDraft, submitExam } = guestExamples;
+  const cases = [
+    ['parts?testId=other', undefined, parts.response],
+    ['start', { ...startExam.request, part: 5 }, startExam.response],
+    ['start', { ...startExam.request, durationSeconds: 300 }, startExam.response],
+    ['draft', saveDraft.request, { version: 2 }],
+    [
+      'submit',
+      submitExam.request,
+      { correctCount: 6, wrongCount: 3, unansweredCount: 1, accuracy: 6 / 9 },
+    ],
+  ] as const;
+  for (const [route, body, response] of cases) {
+    const c = cfg(async () => json(response), { guestPartEnabled: true });
+    const result = await guest('guest/exam/' + route, body ? 'POST' : 'GET', body, c);
+    assert.equal(result.status, 502, route);
+    assert.equal(result.headers.get('set-cookie'), null);
+  }
+});
+
+test('guest exam draft signals deadline or previous submission without forwarding error details', async () => {
+  for (const code of ['DEADLINE_PASSED', 'ALREADY_SUBMITTED', 'STALE_DRAFT', 'UNKNOWN']) {
+    const c = cfg(async () => json({ code, message: 'private', details: guestKey }, 409), {
+      guestPartEnabled: true,
+    });
+    const r = await guest('guest/exam/draft', 'POST', guestExamples.saveDraft.request, c);
+    assert.equal(r.status, 409);
+    const error = await r.json();
+    assert.equal(error.code, code === 'UNKNOWN' ? 'GUEST_CONFLICT' : code);
+    assert.deepEqual(Object.keys(error).sort(), ['code', 'message']);
+    assert.doesNotMatch(error.message, /private/);
+  }
+});
+
+test('guest learning rejects changed topics and mismatched quizzes without setting a session', async () => {
+  const c = cfg(
+    async (url) => {
+      if (String(url).endsWith('/start'))
+        return json({ code: 'TOPIC_UNAVAILABLE', message: 'private details' }, 409);
+      const { vocabularies } = parseGuestCards(guestExamples.startLearning.response);
+      const { quiz } = parseGuestQuiz(
+        guestExamples.openQuiz.response,
+        vocabularies.map(({ vocabularyId }) => vocabularyId),
+      );
+      return json({ quiz: [{ ...quiz[0], vocabularyId: 'other-topic' }, ...quiz.slice(1)] });
+    },
+    { guestFlashcardsEnabled: true },
+  );
+  const stale = await guest(
+    'guest/learning/start',
+    'POST',
+    guestExamples.startLearning.request,
+    c,
+    '',
+  );
+  assert.equal(stale.status, 409);
+  assert.deepEqual(await stale.json(), {
+    code: 'TOPIC_UNAVAILABLE',
+    message: 'Chủ đề này hiện chưa đủ 20 từ. Hãy chọn chủ đề khác.',
+  });
+  assert.equal(stale.headers.get('set-cookie'), null);
+  const mismatch = await guest('guest/learning/quiz', 'POST', guestExamples.openQuiz.request, c);
+  assert.equal(mismatch.status, 502);
+  assert.equal(mismatch.headers.get('set-cookie'), null);
+  assert.doesNotMatch(await mismatch.text(), /other-topic/);
+});
+
+test('guest secret belongs to the browser and is forgotten on successful web login', async () => {
+  const secrets: string[] = [];
+  const c = cfg(async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith('/auth/login'))
+      return json({ accessToken: 'login-a', refreshToken: 'login-r' });
+    if (path.endsWith('/users/me')) return json(user);
+    const key = new Headers(init?.headers).get('X-Guest-Secret')!;
+    if (path.endsWith('/start')) {
+      secrets.push(key);
+      return json(guestExamples.startLearning.response);
+    }
+    return key === secrets[0]
+      ? json(guestExamples.openQuiz.response)
+      : json({ code: 'NOT_FOUND' }, 404);
+  }, guestFlags);
+  const jars: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const response = await handleBridge(
+      new Request('https://localhost:3006/api/frontend/guest/learning/start', {
+        method: 'POST',
+        headers: {
+          origin: 'https://localhost:3006',
+          'Content-Type': 'application/json',
+          'X-Guest-Secret': guestKey,
+        },
+        body: JSON.stringify(guestExamples.startLearning.request),
+      }),
+      ['guest', 'learning', 'start'],
+      c,
+    );
+    assert.equal(response.status, 200);
+    const cookie = response.headers.get('set-cookie')!;
+    assert.match(
+      cookie,
+      /^toeic_web_guest=[a-zA-Z0-9_-]{43}; HttpOnly; SameSite=Strict; Path=\/api\/frontend\/guest; Secure$/,
+    );
+    assert.equal(cookie.split(';')[0], 'toeic_web_guest=' + secrets[i]);
+    assert.equal((await response.text()).includes(secrets[i]), false);
+    jars.push(cookie.split(';')[0]);
+  }
+  assert.notEqual(secrets[0], secrets[1]);
+  assert.ok(!secrets.includes(guestKey));
+  for (const [index, jar] of jars.entries()) {
+    const r = await guest('guest/learning/quiz', 'POST', guestExamples.openQuiz.request, c, jar);
+    assert.equal(r.status, index === 0 ? 200 : 404);
+  }
+  const login = await bridge('auth/login', 'POST', {}, c);
+  assert.equal(login.status, 200);
+  assert.ok(
+    login.headers
+      .getSetCookie()
+      .some(
+        (v) =>
+          v.startsWith('toeic_web_guest=;') && v.includes('Path=/api/frontend/guest; Max-Age=0'),
+      ),
+  );
+});
+
+test('guest failures never refresh or clear member sessions or forward upstream details', async () => {
+  for (const status of [401, 404, 410, 429, 503]) {
+    const calls: string[] = [];
+    const c = cfg(async (input) => {
+      calls.push(String(input));
+      return new Response(
+        JSON.stringify({ code: 'PRIVATE', message: guestKey, details: { secret: true } }),
+        { status, headers: { 'retry-after': '15', 'set-cookie': 'foreign=secret' } },
+      );
+    }, guestFlags);
+    const r = await guest('guest/exam/submit', 'POST', guestExamples.submitExam.request, c);
+    assert.equal(calls.length, 1);
+    assert.equal(r.status, status);
+    assert.equal(r.headers.get('set-cookie'), null);
+    assert.equal(r.headers.get('retry-after'), status === 429 ? '15' : null);
+    assert.doesNotMatch(await r.text(), new RegExp('PRIVATE|secret|' + guestKey));
+  }
+});
+
+test('session probe distinguishes no cookie, expired identity and inactive account', async () => {
+  let calls = 0;
+  const c = cfg(async () => {
+    calls++;
+    return json({}, 401);
+  });
+  const probe = (cookie: string, config = c) =>
+    handleBridge(req('auth/session', 'GET', undefined, cookie), ['auth', 'session'], config);
+  const none = await probe('');
+  assert.equal(none.status, 401);
+  assert.equal((await none.json()).details.code, 'SESSION_REQUIRED');
+  assert.equal(none.headers.has('set-cookie'), false);
+  assert.equal(calls, 0);
+  const expired = await probe('toeic_web_access=old');
+  assert.equal(expired.status, 401);
+  assert.equal((await expired.json()).details.code, 'SESSION_EXPIRED');
+  assert.equal(expired.headers.getSetCookie().length, 2);
+  const inactive = await probe(
+    'toeic_web_access=locked',
+    cfg(async () => json({ code: 'ACCOUNT_NOT_ACTIVE' }, 403)),
+  );
+  assert.equal(inactive.status, 403);
+  assert.equal((await inactive.json()).details.code, 'ACCOUNT_NOT_ACTIVE');
+});
+
 test('API requires explicit local/test configuration; rejects remote production and embedded credentials', async () => {
   for (const extra of [
     { enabled: false },

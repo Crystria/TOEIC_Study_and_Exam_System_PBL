@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { CORRELATION_ID_HEADER } from '@toeic/common';
+import { matchPrefix } from './route-policy';
 
 export interface GatewayErrorBody {
   statusCode: number;
@@ -27,6 +28,18 @@ export function sendGatewayError(
   message: string,
 ): void {
   if (res.headersSent) {
+    return;
+  }
+
+  if (matchPrefix(req.path, '/api/v1/guest')) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (statusCode >= 500) {
+      res
+        .status(503)
+        .json({ code: 'DEPENDENCY_UNAVAILABLE', message: 'Service temporarily unavailable' });
+    } else {
+      res.status(statusCode).json({ code, message });
+    }
     return;
   }
 

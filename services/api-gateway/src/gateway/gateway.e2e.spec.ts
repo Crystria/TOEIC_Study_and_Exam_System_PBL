@@ -4,7 +4,9 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { JwtPayload, RedisService, RoleCode } from '@toeic/common';
+import examples from '@toeic/contracts/guest/examples.cjs';
 import express, { Express } from 'express';
+import httpProxy from 'http-proxy';
 import {
   createServer,
   IncomingMessage,
@@ -12,7 +14,7 @@ import {
   Server,
   ServerResponse,
 } from 'node:http';
-import { AddressInfo } from 'node:net';
+import { AddressInfo, Socket } from 'node:net';
 import request from 'supertest';
 import { configureGateway } from '../main';
 import { HealthController } from '../health/health.controller';
@@ -22,6 +24,7 @@ import { correlationIdMiddleware } from './correlation-id.middleware';
 import { createJwtMiddleware } from './jwt.middleware';
 import { gatewayNotFoundMiddleware } from './not-found.middleware';
 import { createGatewayProxy } from './proxy';
+import { releasedGuestOperations } from './guest-policy';
 import {
   createIpRateLimitMiddleware,
   createUserRateLimitMiddleware,
@@ -146,6 +149,131 @@ async function chunkedRequest(
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 }
+
+describe('guest gateway in memory', () => {
+  const secret = 'g'.repeat(43);
+  const cases = Object.values(examples).map((sample) => {
+    const [method, suffix] = sample.path.split(' ');
+    const query =
+      method === 'GET'
+        ? '?' +
+          new URLSearchParams(
+            Object.entries(sample.request).map<[string, string]>(([k, v]) => [k, String(v)]),
+          )
+        : '';
+    return {
+      method,
+      url: '/api/v1/guest/' + suffix + query,
+      body: method === 'POST' ? JSON.stringify(sample.request) : '',
+    };
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  // Run the Express chain with an unconnected socket, replacing only the
+  // upstream transport. No live user, listening server or Redis is needed.
+  async function dispatch(method: string, url: string, body = '', guestSecret = secret) {
+    const redis = fakeRedis();
+    const proxy = httpProxy.createProxyServer();
+    jest.spyOn(httpProxy, 'createProxyServer').mockReturnValueOnce(proxy);
+    const upstream = jest.spyOn(proxy, 'web').mockImplementation((req, res) => {
+      const reply = new IncomingMessage(req.socket);
+      reply.headers = { 'set-cookie': ['member=test'], 'x-guest-secret': secret };
+      proxy.emit('proxyRes', reply, req, res);
+      for (const [key, value] of Object.entries(reply.headers))
+        if (value !== undefined) res.setHeader(key, value);
+      (res as express.Response).json({ ok: true });
+    });
+    const app = createTestApp('http://example.invalid', redis);
+    const socket = new Socket();
+    const req = new IncomingMessage(socket);
+    req.url = url;
+    req.method = method;
+    req.headers = {
+      authorization: method === 'POST' ? 'Bearer unused' : undefined,
+      cookie: 'member=test',
+      'x-user-id': 'forged',
+      'x-guest-secret': guestSecret,
+      'content-type': 'application/json',
+      'content-length': String(Buffer.byteLength(body)),
+    };
+    const res = new ServerResponse(req);
+    try {
+      const response = await new Promise<unknown>((resolve) => {
+        Object.assign(res, { json: resolve });
+        app(req, res);
+        if (body) req.push(Buffer.from(body));
+        req.push(null);
+      });
+      return { req, res, response, upstream, redis };
+    } finally {
+      socket.destroy();
+    }
+  }
+
+  it.each(cases)(
+    'isolates approved $method $url from member data',
+    async ({ method, url, body }) => {
+      const { req, res, upstream, redis } = await dispatch(method, url, body);
+      expect(upstream).toHaveBeenCalledTimes(1);
+      expect(res.statusCode).toBe(200);
+      expect(req.url).toBe(url);
+      expect((req as IncomingMessage & { rawBody: Buffer }).rawBody.toString()).toBe(body);
+      expect(req.headers.authorization).toBeUndefined();
+      expect(req.headers.cookie).toBeUndefined();
+      expect(req.headers['x-user-id']).toBeUndefined();
+      expect(req.headers['x-guest-secret']).toBe(method === 'POST' ? secret : undefined);
+      expect(res.getHeader('x-guest-secret')).toBeUndefined();
+      expect(res.getHeader('set-cookie')).toBeUndefined();
+      expect(res.getHeader('cache-control')).toBe('no-store');
+      expect(redis.consumeToken).toHaveBeenCalledTimes(1);
+      expect(redis.consumeToken.mock.calls[0][0]).toMatch(/^ratelimit:ip:.*:guest-/);
+    },
+  );
+
+  it('strips guest headers on non-guest routes and keeps protected reads behind JWT', async () => {
+    const login = await dispatch('POST', '/api/v1/auth/login', '{}');
+    expect(login.upstream).toHaveBeenCalledTimes(1);
+    expect(login.req.headers['x-guest-secret']).toBeUndefined();
+    for (const path of ['/api/v1/learning/student-vocabulary/topics', '/api/v1/attempts']) {
+      const denied = await dispatch('GET', path);
+      expect(denied.res.statusCode).toBe(401);
+      expect(denied.upstream).not.toHaveBeenCalled();
+    }
+  });
+
+  it('can close Part traffic independently of flashcards', async () => {
+    jest.spyOn(releasedGuestOperations, 'has').mockImplementation((op) => !op.includes(' exam/'));
+    const blocked = await dispatch('POST', '/api/v1/guest/exam/start');
+    expect(blocked.res.statusCode).toBe(404);
+    expect(blocked.upstream).not.toHaveBeenCalled();
+    const learning = await dispatch('GET', '/api/v1/guest/learning/topics');
+    expect(learning.upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks misspelled, wrong-method and malformed requests before forwarding', async () => {
+    const path = '/api/v1/guest/exam/start';
+    for (const { method, url } of cases) {
+      const denied = await dispatch(method === 'POST' ? 'GET' : 'POST', url);
+      expect(denied.res.statusCode).toBe(404);
+      expect(denied.upstream).not.toHaveBeenCalled();
+    }
+    for (const invalid of [path + '/', path + '/other', '/api/v1/guest/learning/admin']) {
+      const denied = await dispatch('POST', invalid);
+      expect(denied.res.statusCode).toBe(404);
+      expect(denied.upstream).not.toHaveBeenCalled();
+    }
+    for (const value of ['', 'a'.repeat(42), secret + ', ' + secret, '/'.repeat(43)]) {
+      const denied = await dispatch('POST', path, '{}', value);
+      expect(denied.res.statusCode).toBe(400);
+      expect(denied.response).toEqual({
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid guest session',
+      });
+      expect(denied.upstream).not.toHaveBeenCalled();
+    }
+  });
+});
 
 describe('API Gateway e2e', () => {
   let upstream: Server;
