@@ -14,6 +14,7 @@ describe('Test HTTP write authorization', () => {
   const jwt = { verifyAsync: jest.fn() };
   const authorization = { verify: jest.fn() };
   const service = {
+    presignAudio: jest.fn(),
     list: jest.fn(),
     findById: jest.fn(),
     create: jest.fn(),
@@ -36,6 +37,12 @@ describe('Test HTTP write authorization', () => {
     questions: fullFixture().items,
   };
   const mutations = [
+    {
+      method: 'post' as const,
+      path: '/api/v1/tests/media/presign',
+      body: {},
+      handler: 'presignAudio' as const,
+    },
     { method: 'post' as const, path: '/api/v1/tests', body: create, handler: 'create' as const },
     {
       method: 'patch' as const,
@@ -132,6 +139,74 @@ describe('Test HTTP write authorization', () => {
       ).status,
     ).toBe(200);
     expect(service.list).toHaveBeenCalledWith(expect.anything(), true);
-    expect(service.findById).toHaveBeenCalledWith('test-1', true);
+    expect(service.findById).toHaveBeenCalledWith('test-1', false);
+  });
+  it.each([RoleCode.USER, RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN])(
+    'only permits explicit draft detail requests for admins (%s)',
+    async (role) => {
+      jwt.verifyAsync.mockResolvedValue({ ...claims, roles: [role] });
+      for (const query of ['', '?includeDrafts=true']) {
+        await request(app.getHttpServer())
+          .get('/api/v1/tests/test-1' + query)
+          .auth('isolated-token', { type: 'bearer' })
+          .expect(200);
+        expect(service.findById).toHaveBeenLastCalledWith(
+          'test-1',
+          query !== '' && role !== RoleCode.USER,
+        );
+      }
+    },
+  );
+});
+
+describe('Draft visibility', () => {
+  it.each([
+    { admin: true, status: 'DRAFT' as const, isDraft: true },
+    { admin: true, status: 'PUBLISHED' as const, isDraft: false },
+    { admin: false, status: 'DRAFT' as const, isDraft: false },
+  ])('filters $status before paging for admin=$admin', async ({ admin, status, isDraft }) => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const count = jest.fn().mockResolvedValue(14);
+    const service = new TestsService(
+      {
+        test: { findMany, count },
+        $transaction: (calls: Promise<unknown>[]) => Promise.all(calls),
+      } as never,
+      {} as never,
+    );
+    const result = await service.list(
+      { page: 2, size: 10, includeDeleted: false, includeDrafts: true, status, keyword: 'ETS' },
+      admin,
+    );
+    const where = findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({
+      isDraft,
+      deletedAt: null,
+      OR: expect.arrayContaining([{ title: { contains: 'ETS', mode: 'insensitive' } }]),
+    });
+    expect(count).toHaveBeenCalledWith({ where });
+    expect(findMany.mock.calls[0][0]).toMatchObject({ skip: 10, take: 10 });
+    expect(result.total).toBe(14);
+  });
+
+  it.each([
+    [false, false, false],
+    [false, true, false],
+    [true, false, false],
+    [true, true, true],
+  ])('admin=%s includeDrafts=%s returns drafts=%s', async (admin, includeDrafts, visible) => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const count = jest.fn().mockResolvedValue(0);
+    const tests = new TestsService(
+      {
+        test: { findMany, count },
+        $transaction: (calls: Promise<unknown>[]) => Promise.all(calls),
+      } as never,
+      {} as never,
+    );
+    await tests.list({ page: 1, size: 10, includeDeleted: false, includeDrafts }, admin);
+    const where = { deletedAt: null, ...(visible ? {} : { isDraft: false }) };
+    expect(findMany.mock.calls[0][0].where).toEqual(where);
+    expect(count).toHaveBeenCalledWith({ where });
   });
 });

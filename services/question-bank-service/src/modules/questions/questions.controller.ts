@@ -58,8 +58,8 @@ export class QuestionsController {
   @Roles(RoleCode.CONTENT_ADMIN)
   @Delete(':id')
   @ApiOperation({ summary: 'Xóa/ngưng sử dụng câu hỏi' })
-  remove(@Param('id') id: string) {
-    return this.questionsService.remove(id);
+  remove(@Param('id') id: string, @Headers('authorization') authorization: string) {
+    return this.questionsService.remove(id, authorization);
   }
 
   @ApiBearerAuth()

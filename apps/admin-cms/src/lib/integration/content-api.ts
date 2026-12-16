@@ -330,6 +330,8 @@ export const emptyQuestion = (part = 5): QuestionInput => ({
 export function parseBankQuestion(value: unknown) {
   const r = record(value);
   return {
+    reused: r.reused === true,
+    isComplete: r.isComplete === true,
     id: id(r.questionId),
     audioUrl: mediaUrl(r.audioUrl),
     imageUrl: mediaUrl(r.imageUrl),
@@ -349,11 +351,12 @@ export function parseBankQuestion(value: unknown) {
       }),
       tags: list(r.tags, (v) => text(v)),
     } satisfies QuestionInput,
-  } satisfies BankQuestion;
+  } satisfies BankQuestion & { reused: boolean; isComplete: boolean };
 }
 export function parseGroup(value: unknown) {
   const r = record(value);
   return {
+    reused: r.reused === true,
     id: id(r.groupId),
     audioUrl: mediaUrl(r.audioUrl),
     part: count(r.part),
@@ -374,7 +377,7 @@ export function parseGroup(value: unknown) {
     questionIds: list(r.questionIds, (v) => id(v)),
     audioKey: optionalText(r.audioKey),
     isComplete: r.isComplete === true,
-  } satisfies BankGroup;
+  } satisfies BankGroup & { reused: boolean };
 }
 export const bankApi = {
   questionBatch: (ids: string[], signal?: AbortSignal) =>
@@ -406,6 +409,17 @@ export const bankApi = {
     gateway(`question-groups/${segment(itemId)}`, { signal }).then((v) =>
       matchingId(parseGroup(v), itemId),
     ),
+  async updatePassage(groupId: string, passageText: string) {
+    const updated = await gateway(`question-groups/${segment(groupId)}`, {
+      method: 'PATCH',
+      body: { passageText },
+    });
+    return matchingId(parseGroup(updated), groupId);
+  },
+  async updateConversation(groupId: string, body: { audioKey?: string; transcript?: string }) {
+    const updated = await gateway(`question-groups/${segment(groupId)}`, { method: 'PATCH', body });
+    return matchingId(parseGroup(updated), groupId);
+  },
   async saveGroup(
     input: {
       part: number;

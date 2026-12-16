@@ -172,6 +172,7 @@ services:
         bind:
           create_host_path: false
     environment:
+      EXAM_SERVICE_URL: http://exam-service:3003
       AUTH_SERVICE_SECRET_FILE: /run/toeic-keys/auth-service-secret.key
       AUTH_INTERNAL_URL: http://auth-service:3001
       NODE_ENV: development
@@ -251,6 +252,12 @@ services:
       QUESTION_BANK_GRPC_URL: question-bank-service:50052
       JWT_ISSUER: ${JWT_ISSUER:-toeic-auth}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-toeic-api}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://localhost:19000}
+      MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-toeic-media}
       MEDIA_PUBLIC_BASE_URL: ${MEDIA_PUBLIC_BASE_URL:-http://localhost:19000/toeic-media}
     develop:
       watch:

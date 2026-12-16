@@ -1,6 +1,8 @@
 import { gateway } from '../../../../web/src/lib/integration/client';
 import {
+  count,
   page,
+  optionalText,
   parseAudit,
   parseQuestionSummary,
   parseUser,
@@ -27,11 +29,30 @@ export function userChangeMatches(user: Pick<User, 'roles' | 'status'>, change: 
 export const cmsApi = {
   questions: (params: URLSearchParams, signal?: AbortSignal) =>
     gateway(`questions?${query('questions', params)}`, { signal }).then((v) =>
-      page(v, parseQuestionSummary),
+      page(v, (item) => ({
+        ...parseQuestionSummary(item),
+        transcript: optionalText(record(item).transcript),
+      })),
     ),
+  async questionUsage(id: string) {
+    let drafts: number, published: number;
+    try {
+      const usage = record(await gateway('tests/question-usage/' + segment(id)));
+      drafts = count(usage.drafts);
+      published = count(usage.published);
+      if (usage.questionId !== id || usage.inUse !== drafts + published > 0)
+        throw new ContractError('question usage');
+    } catch {
+      throw new Error(
+        'Chưa kiểm tra được câu hỏi có thuộc đề thi nào không. Câu hỏi chưa bị xóa. Vui lòng thử lại.',
+      );
+    }
+    return { drafts, published };
+  },
   async archiveQuestion(id: string) {
     const response = record(await gateway(`questions/${segment(id)}`, { method: 'DELETE' }));
     if (!boolean(response.success)) throw new Error('Server chưa xác nhận ngưng sử dụng câu hỏi.');
+    return true;
   },
   users: (params: URLSearchParams, signal?: AbortSignal) =>
     gateway(`admin/users?${query('users', params)}`, { signal }).then((v) => page(v, parseUser)),

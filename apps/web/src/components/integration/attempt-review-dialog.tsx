@@ -44,7 +44,9 @@ function OpenReviewDialog({
       .filter((value): value is string => !!value)
       .map(normalized),
   );
-  const assetTexts = (group?.assets ?? []).flatMap((asset) => {
+  const documents = question.part === 7 && !group?.passage ? group?.assets : undefined;
+  const assets = documents ? [] : (group?.assets ?? []);
+  const assetTexts = assets.flatMap((asset) => {
     if (!asset.content || textSources.has(normalized(asset.content))) return [];
     textSources.add(normalized(asset.content));
     return [{ id: asset.id, content: asset.content }];
@@ -55,7 +57,7 @@ function OpenReviewDialog({
     question.audioUrl,
   ].filter((value): value is string => !!value);
   const imageSources = [
-    ...(group?.assets.filter((asset) => asset.kind === 'IMAGE').map((asset) => asset.url) ?? []),
+    ...assets.filter((asset) => asset.kind === 'IMAGE').map((asset) => asset.url),
     question.imageUrl,
   ].filter((value): value is string => !!value);
   const groupTranscript = group?.transcript?.trim();
@@ -64,6 +66,7 @@ function OpenReviewDialog({
     group?.instruction ||
     group?.passage ||
     groupTranscript ||
+    documents?.length ||
     assetTexts.length ||
     audioSources.length ||
     imageSources.length;
@@ -126,6 +129,17 @@ function OpenReviewDialog({
                   stopKey={question.id}
                 />
               ))}
+              {documents?.map((asset, index) =>
+                asset.kind === 'IMAGE' && asset.url ? (
+                  <img key={asset.id} src={asset.url} alt={'Tài liệu ' + (index + 1)} />
+                ) : asset.kind === 'TEXT' && asset.content ? (
+                  <LessonMarkdown
+                    key={asset.id}
+                    content={asset.content}
+                    idPrefix={'asset-' + asset.id + '-'}
+                  />
+                ) : null,
+              )}
               {[...new Set(imageSources)].map((source, i) => (
                 <img
                   key={source}

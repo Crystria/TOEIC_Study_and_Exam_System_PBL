@@ -3,9 +3,11 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import type { ListeningAudioTrack } from '../../lib/exams/listening-audio';
 import { Icon } from '../ui/icon';
+import { FullListening } from './full-listening';
 import { ExamAudio } from './exam-audio';
 
 interface ExamToolbarProps {
+  fullListening?: { attemptId: string; source: string };
   audioTracks: ListeningAudioTrack[];
   audioLabel?: string;
   showAudio: boolean;
@@ -16,6 +18,7 @@ interface ExamToolbarProps {
 }
 
 export function ExamToolbar({
+  fullListening,
   audioTracks,
   audioLabel = 'Audio bài nghe',
   showAudio,
@@ -46,14 +49,18 @@ export function ExamToolbar({
           <Icon name="info" width="16" height="16" />
         </span>
       </div>
-      <ExamAudio
-        key={JSON.stringify(audioTracks.map((track) => track.source))}
-        tracks={audioTracks}
-        label={audioLabel}
-        visible={showAudio}
-        locked={locked}
-        onEnded={onAudioEnd}
-      />
+      {fullListening ? (
+        <FullListening key={fullListening.attemptId} {...fullListening} locked={locked} />
+      ) : (
+        <ExamAudio
+          key={JSON.stringify(audioTracks.map((track) => track.source))}
+          tracks={audioTracks}
+          label={audioLabel}
+          visible={showAudio}
+          locked={locked}
+          onEnded={onAudioEnd}
+        />
+      )}
     </div>
   );
 }

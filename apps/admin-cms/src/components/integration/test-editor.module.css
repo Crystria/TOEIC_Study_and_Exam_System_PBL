@@ -1,0 +1,627 @@
+.editor {
+  --blue: #2563eb;
+  --border: #dce5f1;
+  color: #33435d;
+  font-size: 15px;
+  container-type: inline-size;
+  min-width: 0;
+}
+.editor header,
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.editor h1,
+.editor h2 {
+  font-weight: 750;
+  color: #10182c;
+  margin: 0;
+}
+.editor h1 {
+  font-size: 30px;
+}
+.editor h2 {
+  font-size: 20px;
+}
+.editor header p,
+.parts span,
+.parts footer {
+  color: #647697;
+  margin: 4px 0;
+}
+.editor :where(.layout, .modes, dialog > div:last-child, header) small {
+  background: #eee9ff;
+  color: #7134de;
+  border-radius: 30px;
+  padding: 5px 12px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(270px, 32fr) minmax(0, 68fr);
+  gap: 22px;
+  margin-top: 22px;
+}
+.info,
+.parts,
+.editor dialog {
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 18px;
+  min-width: 0;
+  overflow: hidden;
+  color: #33435d;
+}
+.layout .info {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: clamp(18px, 2cqw, 28px);
+  border: 1px solid #dce5f1;
+  box-shadow: 0 4px 14px #19396306;
+  align-self: start;
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 0;
+}
+.editor :where(.layout, .modes, dialog > div:last-child, header) label {
+  display: block;
+  font-weight: 600;
+}
+.editor :where(.layout, .modes, dialog > div:last-child, header) input {
+  display: block;
+  width: 100%;
+  background: #f7f9fc;
+  border: 1px solid var(--border);
+  padding: 12px;
+  border-radius: 11px;
+  margin-top: 6px;
+  color: #11203a;
+  font-weight: 400;
+}
+.editor :where(.layout, .modes, dialog > div:last-child, header) button,
+.info a {
+  background: white;
+  color: var(--blue);
+  border: 1px solid currentColor;
+  padding: 7px 12px;
+  border-radius: 11px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.heading,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #e7edf5;
+  padding-bottom: 14px;
+}
+.heading span {
+  color: #5b7091;
+  font-size: 13px;
+  font-weight: 500;
+}
+.editor .heading h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.35;
+}
+.layout .info input {
+  font-size: 15px;
+  line-height: 22px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  box-sizing: border-box;
+  background: #f8fafc;
+}
+.layout .info input:focus {
+  outline: none;
+  border-color: #3976f6;
+  background: white;
+  box-shadow: 0 0 0 3px #2563eb1a;
+}
+.info strong {
+  font-weight: 600;
+}
+.toggle {
+  background: #eff3f9;
+  padding: 4px;
+  margin-top: 7px;
+  border-radius: 12px;
+}
+.info .toggle button {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: #526681;
+  border-radius: 9px;
+  padding: 8px 4px;
+}
+.info .toggle button[aria-pressed='true'],
+.info button[type='submit'] {
+  color: white;
+  background: var(--blue);
+  box-shadow: 0 2px 5px #1d4ed826;
+}
+.progressBox {
+  border-top: 1px solid #e7edf5;
+  padding-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.progressBox .line:first-child b {
+  color: var(--blue);
+}
+.progressBox .line:not(:first-child) {
+  color: #576986;
+  font-size: 13px;
+}
+.progressBox progress {
+  height: 7px;
+  margin: 11px 0 13px;
+}
+.info a,
+.parts button[data-full='true'] {
+  border-color: #cad6e6;
+  color: #33435d;
+}
+.info a,
+.info button[type='submit'] {
+  padding: 12px;
+  font-size: 16px;
+}
+.editor :where(.layout, .modes, dialog > div:last-child, header) button:hover,
+.info a:hover {
+  filter: brightness(0.94);
+}
+.editor :where(.layout, .modes, dialog > div:last-child, header) button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.editor progress {
+  appearance: none;
+  width: 100%;
+  height: 9px;
+  display: block;
+  margin: 9px 0;
+  border: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #e3eaf3;
+  accent-color: var(--blue);
+}
+.editor progress::-webkit-progress-bar {
+  background: #e3eaf3;
+}
+.editor progress::-webkit-progress-value {
+  background: var(--blue);
+}
+.editor td:has(b[data-full='true']) + td {
+  --blue: #16a34a;
+}
+.editor b[data-full='true'] {
+  color: #139448;
+}
+.line {
+  margin-top: 6px;
+}
+.layout .info aside {
+  font-size: 13px;
+  line-height: 1.55;
+  background: #eff6ff;
+  color: #365886;
+  padding: 14px;
+  border-radius: 12px;
+}
+.parts header,
+.parts footer {
+  padding: 22px;
+}
+.partTable {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 14px;
+  text-align: left;
+}
+.partTable th,
+.partTable td {
+  padding: 15px clamp(7px, 1cqw, 18px);
+}
+.partTable th,
+.parts footer {
+  background: #f8fafc;
+  font-size: 13px;
+}
+.partTable thead th {
+  text-transform: uppercase;
+  color: #647697;
+}
+.partTable tbody th {
+  background: #f1f5f9;
+  padding-block: 8px;
+}
+.partTable td {
+  border-bottom: 1px solid var(--border);
+  height: 64px;
+}
+.partTable td:nth-child(5) {
+  width: 17%;
+  min-width: 84px;
+}
+.editor dialog {
+  margin: auto;
+  width: min(1460px, 96vw);
+  background: #f4f7fc;
+  max-height: 95vh;
+  overflow: auto;
+  padding: 0 22px 22px;
+}
+.editor dialog::backdrop {
+  background: #10182c66;
+}
+.editor dialog > header {
+  position: sticky;
+  top: 0;
+  background: #f4f7fc;
+  padding: 14px 0;
+  z-index: 2;
+}
+.editor dialog > div:last-child > fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.editor summary {
+  cursor: pointer;
+}
+.editor li {
+  overflow-wrap: anywhere;
+  padding: 5px;
+}
+.editor li button {
+  margin-left: 5px;
+}
+@container (max-width:960px) {
+  .layout {
+    grid-template-columns: 100%;
+  }
+  .layout .info {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .info .heading,
+  .info .progressBox,
+  .info [role='status'],
+  .info aside {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width:590px) {
+  .layout .info {
+    display: flex;
+  }
+  .editor :where(.layout, .modes, dialog > div:last-child, header) small {
+    display: none;
+  }
+}
+
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.modes button.cancelBank {
+  color: #475569;
+  border-color: #cbd5e1;
+}
+.modes button[aria-pressed='true'] {
+  background: #2563eb;
+  color: white;
+}
+.editor dialog > div[hidden] {
+  display: none;
+}
+.editor dialog > div:last-child {
+  max-width: 900px;
+  container-type: inline-size;
+  margin: auto;
+}
+
+.fullAudio {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-block: 1px solid var(--cms-line);
+  padding: 14px 0;
+}
+.fullAudio p {
+  margin: 0;
+  color: var(--cms-muted);
+  font-size: 13px;
+}
+.fullAudio audio,
+.fullAudio label {
+  width: 100%;
+  min-width: 0;
+}
+.fullAudio p[role='alert'] {
+  color: #b91c1c;
+}
+.fullAudio input::file-selector-button {
+  cursor: pointer;
+  color: #1d4ed8;
+  border: none;
+  border-radius: 6px;
+  background: #dbeafe;
+  padding: 6px 8px;
+}
+.selection {
+  min-width: 0;
+}
+.selection > summary {
+  font-weight: 600;
+  padding: 10px 0;
+  color: var(--cms-ink);
+}
+.selection ol {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+  margin: 4px 0 10px;
+}
+.editor .selection li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  background: var(--cms-surface);
+  border: 1px solid var(--cms-line);
+  border-radius: 14px;
+}
+.identity {
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+  gap: 14px;
+  min-width: 0;
+}
+.identity > div {
+  flex: 1;
+  min-width: 0;
+}
+.identity img {
+  width: 116px;
+  height: 88px;
+  display: block;
+  object-fit: contain;
+  background: var(--cms-surface-muted);
+  border-radius: 9px;
+}
+.identity strong {
+  font-size: 1rem;
+  color: var(--cms-ink);
+}
+.editor .identity small {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  margin-left: 10px;
+  padding: 3px 9px;
+  background: var(--cms-blue-surface);
+  color: var(--cms-link);
+  border-radius: 20px;
+}
+.identity p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 4px 0;
+  font-size: 0.9rem;
+  color: var(--cms-muted);
+}
+.identity details {
+  font-size: 0.86rem;
+  white-space: pre-line;
+}
+.identity summary {
+  color: var(--cms-link);
+  font-weight: 600;
+}
+.identity audio {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 10px 0;
+}
+.identity div:has(> details[open]) > p {
+  display: none;
+}
+@container (max-width:620px) {
+  .editor .selection li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .identity img {
+    width: 84px;
+    height: 72px;
+  }
+  .identity {
+    gap: 10px;
+  }
+}
+
+.warning {
+  font-size: 0.85rem;
+  color: light-dark(#99520b, #f9c887);
+}
+
+.bankActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.editor .selection .bankActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.bankActions svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.9;
+}
+.editor .bankActions .moveQuestion {
+  color: var(--cms-ink);
+  background: var(--cms-surface-muted);
+}
+.editor .bankActions .moveQuestion:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.editor .bankActions .moveQuestion:enabled:hover {
+  color: var(--cms-link);
+  background: var(--cms-blue-surface);
+}
+.editor .editQuestion {
+  color: var(--cms-link);
+  background: var(--cms-blue-surface);
+}
+.editor .bankActions :is(.deleteQuestion, .removeQuestion) {
+  color: light-dark(#dc343e, #ffabb0);
+  background: light-dark(#fff0f1, #49212b);
+}
+.editor .bankActions .addQuestion {
+  background: var(--cms-blue);
+  color: white;
+}
+.editor .editQuestion:enabled:hover,
+.editor .bankActions .addQuestion:enabled:hover {
+  background: #1d4ed8;
+  color: white;
+}
+.editor .bankActions :is(.deleteQuestion, .removeQuestion):enabled:hover {
+  background: #cc2934;
+  color: white;
+}
+.editor .bankActions .addQuestion:disabled {
+  background: var(--cms-surface-muted);
+  color: var(--cms-muted);
+}
+.editor .bankActions .addQuestion[data-selected='true'] {
+  color: light-dark(#08794e, #99edc2);
+  background: light-dark(#e7f8ef, #17382c);
+  opacity: 1;
+}
+.bankActions button:focus-visible {
+  outline: 2px solid var(--cms-link);
+  outline-offset: 2px;
+}
+.bankGroup {
+  border: 1px solid var(--cms-line);
+  border-radius: 16px;
+  background: var(--cms-surface);
+  overflow: hidden;
+  margin: 12px 0 20px;
+}
+.groupIntro {
+  padding: 16px 18px;
+  background: var(--cms-blue-surface);
+  overflow-wrap: anywhere;
+}
+.groupIntro h3 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--cms-ink);
+}
+.groupIntro h3 span {
+  font-size: 0.8rem;
+  background: var(--cms-surface);
+  color: var(--cms-link);
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+.groupIntro summary {
+  list-style: none;
+}
+.groupIntro summary::-webkit-details-marker {
+  display: none;
+}
+.groupIntro summary p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 8px 0;
+  color: var(--cms-ink);
+  font-size: 0.92rem;
+}
+.groupIntro details[open] summary :is(p, .thumbnails) {
+  display: none;
+}
+.groupLink {
+  display: inline-block;
+  font-size: 0.86rem;
+  color: var(--cms-link);
+  font-weight: 600;
+  margin-top: 6px;
+}
+.groupLink:before {
+  content: '▸ ';
+}
+.groupIntro details[open] .groupLink:before {
+  content: '▾ ';
+}
+.thumbnails {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.thumbnails img {
+  width: 90px;
+  height: 62px;
+  object-fit: contain;
+  background: white;
+  border-radius: 6px;
+}
+.selection .bankGroup > ol {
+  margin: 0;
+  gap: 0;
+}
+.editor .selection .bankGroup > ol > li {
+  border: 0;
+  border-top: 1px solid var(--cms-line);
+  border-radius: 0;
+  padding-inline: 18px;
+}

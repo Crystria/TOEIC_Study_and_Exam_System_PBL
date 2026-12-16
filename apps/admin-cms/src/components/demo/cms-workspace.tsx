@@ -143,9 +143,9 @@ export function CmsWorkspace({ kind }: { kind: EntityKind }) {
           back={
             id
               ? {
-                  href: backHref,
-                  label: returnToTopic ? 'Quay lại chủ đề' : `Về danh sách ${title.toLowerCase()}`,
-                }
+                href: backHref,
+                label: returnToTopic ? 'Quay lại chủ đề' : `Về danh sách ${title.toLowerCase()}`,
+              }
               : undefined
           }
         />
