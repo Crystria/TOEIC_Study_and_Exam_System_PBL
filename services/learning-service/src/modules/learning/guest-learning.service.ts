@@ -66,7 +66,8 @@ export class GuestLearningService {
     const topics = await this.db.$queryRaw<Topic[]>`
       SELECT t.id AS "topicId", t.name AS "topicName"
       FROM vocabulary_topics t
-      JOIN vocabularies v ON v.topic_id = t.id
+      JOIN vocabulary_topic_memberships m ON m.topic_id = t.id
+      JOIN vocabularies v ON v.id = m.vocabulary_id
       WHERE t.deleted_at IS NULL AND ${eligibleWord}
       GROUP BY t.id, t.name
       HAVING count(DISTINCT v.normalized_word) >= ${CARD_COUNT}
@@ -86,7 +87,8 @@ export class GuestLearningService {
         v.phonetic, v.part_of_speech AS "partOfSpeech", v.example,
         v.english_definition AS "englishDefinition", v.audio_key AS "audioKey", v.image_key AS "imageKey"
       FROM vocabulary_topics t
-      LEFT JOIN vocabularies v ON v.topic_id = t.id AND ${eligibleWord}
+      LEFT JOIN vocabulary_topic_memberships m ON m.topic_id = t.id
+      LEFT JOIN vocabularies v ON v.id = m.vocabulary_id AND ${eligibleWord}
       WHERE t.id = ${topicId} AND t.deleted_at IS NULL`;
     if (!rows.length) fail(404, 'NOT_FOUND');
     const words = new Map<string, Word>();

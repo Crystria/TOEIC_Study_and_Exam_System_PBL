@@ -5,7 +5,7 @@ import { AUDIT_LOG_FIXTURES, DEMO_AUDIT_ACTIONS } from '../src/lib/audit-logs/fi
 import {
   DEFAULT_AUDIT_QUERY,
   AUDIT_DEMO_PAGE_SIZES,
-  describeAuditAction,
+  auditActionLabel,
   formatAuditTime,
 } from '../src/lib/audit-logs/types';
 import { demoAuditRepository } from '../src/lib/audit-logs/demo-repository';
@@ -52,7 +52,7 @@ test('Unknown action is an open string no-match, with Unicode/special chars and 
   assert.equal(selectAuditPage(AUDIT_LOG_FIXTURES, parsed.query).total, 0);
 });
 
-test('Search literal IDs/action/type with exact action AND; never infer actor, outcome or missing fields', () => {
+test('Search matches display names and actions while preserving ID and exact action filters', () => {
   const query = { ...DEFAULT_AUDIT_QUERY, keyword: 'DEMO-AUDIT-USER-001', size: 24 };
   assert.deepEqual(
     selectAuditPage(AUDIT_LOG_FIXTURES, query).items.map((i) => i.id),
@@ -71,6 +71,16 @@ test('Search literal IDs/action/type with exact action AND; never infer actor, o
   assert.equal(
     selectAuditPage(AUDIT_LOG_FIXTURES, { ...query, keyword: 'demo_target_type' }).total,
     1,
+  );
+  assert.deepEqual(
+    selectAuditPage(AUDIT_LOG_FIXTURES, { ...query, keyword: 'nguyễn an' }).items.map((i) => i.id),
+    ['demo-audit-001', 'demo-audit-005', 'demo-audit-009', 'demo-audit-013'],
+  );
+  assert.deepEqual(
+    selectAuditPage(AUDIT_LOG_FIXTURES, { ...query, keyword: 'đăng ký tài khoản' }).items.map(
+      (i) => i.id,
+    ),
+    ['demo-audit-003', 'demo-audit-006', 'demo-audit-009', 'demo-audit-012', 'demo-audit-015'],
   );
 });
 
@@ -102,7 +112,16 @@ test('Fixture safe allowlist: fake IDs, no identity join, raw metadata or authen
   for (const item of AUDIT_LOG_FIXTURES) {
     assert.deepEqual(
       Object.keys(item).sort(),
-      ['id', 'userId', 'action', 'targetType', 'targetId', 'createdAt'].sort(),
+      [
+        'id',
+        'userId',
+        'actorName',
+        'action',
+        'targetType',
+        'targetId',
+        'targetName',
+        'createdAt',
+      ].sort(),
     );
     for (const field of [item.id, item.userId, item.targetId])
       if (field) assert.match(field, /^demo-/);
@@ -118,10 +137,12 @@ test('Fixture safe allowlist: fake IDs, no identity join, raw metadata or authen
   );
 });
 
-test('Only confirmed source call sites receive summaries; fixed time zone and missing time', () => {
-  assert.match(describeAuditAction('USER_LOGIN'), /luồng đăng nhập/);
-  assert.match(describeAuditAction('USER_REGISTERED'), /luồng đăng ký/);
-  assert.equal(describeAuditAction('UNRECOGNIZED'), describeAuditAction(null));
+test('Audit action labels never expose unknown codes; time uses a fixed zone', () => {
+  assert.equal(auditActionLabel('USER_LOGIN'), 'Đăng nhập');
+  assert.equal(auditActionLabel('USER_REGISTERED'), 'Đăng ký tài khoản');
+  assert.equal(auditActionLabel('USER_ROLES_CHANGED'), 'Thay đổi vai trò');
+  assert.equal(auditActionLabel('UNRECOGNIZED'), 'Hành động chưa xác định');
+  assert.equal(auditActionLabel(null), 'Chưa có thông tin hành động');
   assert.match(formatAuditTime('2026-10-28T10:50:00Z'), /17:50:00/);
   assert.match(formatAuditTime('2026-10-28T10:50:00Z'), /28\/10\/2026/);
   assert.equal(formatAuditTime(null), 'Chưa có dữ liệu');

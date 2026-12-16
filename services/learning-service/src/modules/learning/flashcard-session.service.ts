@@ -194,7 +194,9 @@ export class FlashcardSessionService {
     await contentLock(tx);
     const topic = await this.content.get('topics', body.topicId, false, tx);
     const where = {
-      topicId: body.topicId,
+      memberships: {
+        some: { topicId: body.topicId, createdAt: selection ? { lte: at } : undefined },
+      },
       deletedAt: null,
       ...(selection && {
         id: { in: selection.words.map((word) => word.id) },
@@ -234,7 +236,7 @@ export class FlashcardSessionService {
         word: word.word,
         definition: word.definition,
         revision,
-        snapshot: inputJson(await this.content.present('vocabularies', word, tx)),
+        snapshot: inputJson(await this.content.present('vocabularies', word, tx, body.topicId)),
       })),
     );
     return { cards, definitions };

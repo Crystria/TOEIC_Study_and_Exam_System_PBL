@@ -47,7 +47,7 @@ export function ServerExamDetail({
   const state = useResource(`test:${id}`, (s) => examApi.detail(id, s));
   const available = useResource(`parts:${id}`, (s) => examApi.parts(id, s));
   const router = useRouter();
-  const [mode, setMode] = useState(practiceEntry ? 'PART' : 'FULL'),
+  const [choice, setMode] = useState(practiceEntry ? 'PART' : 'FULL'),
     [parts, setParts] = useState<number[]>([]),
     [duration, setDuration] = useState(1800);
   const [busy, setBusy] = useState(false),
@@ -55,6 +55,7 @@ export function ServerExamDetail({
     [uncertain, setUncertain] = useState(false);
   const lock = useRef(false),
     pending = useRef<{ key: string; mode: string; parts: number[]; duration: number }>();
+  const mode = state.data?.type === 'PART' ? 'PART' : choice;
   const fullAvailable = available.data?.length === 7 && available.data.every((p) => p.available);
   return (
     <section className="member-exam-setup">
@@ -64,7 +65,10 @@ export function ServerExamDetail({
         <article>
           <h1>{state.data.title}</h1>
           <p>
-            {state.data.questionCount} câu · {state.data.durationSeconds / 60} phút cho Full Test
+            {state.data.questionCount} câu ·{' '}
+            {state.data.type === 'PART'
+              ? 'Luyện theo Part'
+              : state.data.durationSeconds / 60 + ' phút cho Full Test'}
           </p>
           <div className="member-exam-columns">
             <fieldset disabled={busy || uncertain || !writes}>

@@ -23,7 +23,7 @@ export function examSettings(config: ConfigService) {
 // Fetch only the selected questions. No attempt, account, draft or scoring side effects.
 export async function snapshotContent(
   bank: QuestionBankClient,
-  test: { questions: TestItem[]; durationSeconds: number },
+  test: { questions: TestItem[]; durationSeconds: number; fullAudioKey?: string | null },
   parts: number[],
   mode: 'FULL' | 'PART',
 ) {
@@ -45,7 +45,12 @@ export async function snapshotContent(
     bank.getAnswerBundle(ids),
   ]);
   assertBundle(items, bundle, keys);
-  return { items, bundle, keys };
+  return {
+    items,
+    bundle,
+    keys,
+    fullAudioKey: mode === 'FULL' ? (test.fullAudioKey ?? null) : null,
+  };
 }
 
 export function inspectParts(questions: TestItem[], bundle: QuestionBundle) {

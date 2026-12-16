@@ -49,6 +49,11 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
     api()
       .delete('/api/v1/learning/admin/' + path)
       .auth(tokens.CONTENT_ADMIN, { type: 'bearer' });
+  const assign = (topicId: string, vocabularyIds: unknown, role = 'CONTENT_ADMIN') =>
+    api()
+      .post(`/api/v1/learning/admin/vocabulary-topics/${topicId}/vocabularies`)
+      .auth(tokens[role], { type: 'bearer' })
+      .send({ vocabularyIds });
   async function createTopic(count = 6, definitions?: string[]) {
     const r = await post(
       'admin/vocabulary-topics',
@@ -333,7 +338,193 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
       }),
     ).toBe(items.length);
   });
-  it('archives only the active vocabulary of a topic and lets admins archive the empty topic', async () => {
+  it('requires a topic for new vocabulary and preserves legacy unassigned entries', async () => {
+    const topicId = (await createTopic(0)).topic;
+    const path = 'admin/vocabularies';
+    const word = 'Warehouse ' + randomUUID();
+    const item = {
+      word,
+      partOfSpeech: 'noun',
+      phonetic: '/ˈweəhaʊs/',
+      definition: 'Nhà kho',
+      example: 'The goods are in the warehouse.',
+      englishDefinition: 'A building for storing goods.',
+    };
+    for (const fields of [{}, { topicId: null }]) {
+      expect((await post(path, { ...fields, ...item }, 'CONTENT_ADMIN')).status).toBe(400);
+      expect(
+        (await post(`${path}/bulk`, { ...fields, items: [item] }, 'CONTENT_ADMIN')).status,
+      ).toBe(400);
+    }
+
+    const { id: vocabularyId } = await db.vocabulary.create({
+      data: {
+        ...item,
+        wordKey: word.toLowerCase(),
+        definitionKey: item.definition.toLowerCase(),
+      },
+    });
+    const detail = `${path}/${vocabularyId}`;
+    const keyword = encodeURIComponent(word);
+    const warehouse = await get(`${path}?keyword=${keyword}`, 'CONTENT_ADMIN');
+    validateRequest('AdminVocabulariesPage', warehouse.body);
+    expect(warehouse.body.items).toMatchObject([{ vocabularyId, topicId: null, topicName: null }]);
+    const filtered = (status: string) =>
+      get(`${path}?topicStatus=${status}&keyword=${keyword}&size=1`, 'CONTENT_ADMIN');
+    expect((await filtered('unassigned')).body).toMatchObject({
+      items: warehouse.body.items,
+      total: 1,
+    });
+    expect((await filtered('assigned')).body).toMatchObject({ items: [], total: 0 });
+    expect((await filtered('unknown')).status).toBe(400);
+    expect(
+      (await get(`${path}?topicId=${topicId}&keyword=${keyword}`, 'CONTENT_ADMIN')).body.items,
+    ).toEqual([]);
+    expect((await get(`vocabularies/${vocabularyId}`)).status).toBe(404);
+
+    const duplicates = await post(`${path}/duplicates`, { words: [word] }, 'CONTENT_ADMIN');
+    expect(duplicates.body).toEqual({ duplicateWords: [word.toLowerCase()] });
+
+    const updated = await patch(`vocabularies/${vocabularyId}`, { example: 'An updated example.' });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({ example: 'An updated example.', topicId: null });
+    expect((await patch(`vocabularies/${vocabularyId}`, { expectedTopicId: null })).status).toBe(
+      400,
+    );
+    const assign = { topicId, expectedTopicId: null };
+    const assigned = await patch(`vocabularies/${vocabularyId}`, assign).expect(200);
+    expect(assigned.body).toMatchObject({ topicId, topicName: expect.stringMatching(/^P3 /) });
+    expect((await patch(`vocabularies/${vocabularyId}`, assign).expect(200)).body).toEqual(
+      assigned.body,
+    );
+    expect((await filtered('assigned')).body).toMatchObject({ items: [assigned.body], total: 1 });
+    expect((await filtered('unassigned')).body).toMatchObject({ items: [], total: 0 });
+    const studentWord = await get(`vocabularies/${vocabularyId}`);
+    expect(studentWord.status).toBe(200);
+    validateRequest('Vocabulary', studentWord.body);
+    const grade = { operationId: randomUUID(), baseEntityRevision: '0', quality: 5 };
+    await post(`flashcards/${vocabularyId}/review`, grade, 'OTHER').expect(200);
+    const favorites = 'student-vocabulary/favorites/words';
+    await api()
+      .put(`/api/v1/learning/${favorites}/${vocabularyId}`)
+      .auth(tokens.OTHER, { type: 'bearer' })
+      .expect(204);
+
+    const newTopic = (await createTopic(0)).topic;
+    const stale = await patch(`vocabularies/${vocabularyId}`, {
+      topicId: null,
+      expectedTopicId: newTopic,
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.code).toBe('VOCABULARY_TOPIC_CHANGED');
+    const detached = await patch(`vocabularies/${vocabularyId}`, {
+      topicId: null,
+      expectedTopicId: topicId,
+    });
+    expect(detached.status).toBe(200);
+    expect((await get(detail, 'CONTENT_ADMIN')).body).toMatchObject({
+      vocabularyId,
+      topicId: null,
+      deletedAt: null,
+    });
+    expect((await filtered('unassigned')).body.total).toBe(1);
+    expect((await get(`vocabularies/${vocabularyId}`)).status).toBe(404);
+    expect((await get(`${favorites}?keyword=${keyword}`, 'OTHER')).body.total).toBe(0);
+
+    const duplicate = await post(path, { ...item, topicId }, 'CONTENT_ADMIN').expect(201);
+    await del(`vocabulary-topics/${topicId}/vocabularies`).expect(200);
+    expect((await filtered('unassigned')).body.total).toBe(2);
+    expect(
+      (await get(`${path}/${duplicate.body.vocabularyId}`, 'CONTENT_ADMIN')).body,
+    ).toMatchObject({
+      topicId: null,
+      deletedAt: null,
+    });
+
+    await patch(`vocabularies/${vocabularyId}`, {
+      topicId: newTopic,
+      expectedTopicId: null,
+    }).expect(200);
+    const restored = await get(
+      `student-vocabulary/topics/${newTopic}/words/${vocabularyId}`,
+      'OTHER',
+    ).expect(200);
+    expect(restored.body).toMatchObject({
+      vocabularyId,
+      topicId: newTopic,
+      favorite: true,
+      quality: 5,
+    });
+  });
+  it('checks duplicate words across the library and rechecks them when saving', async () => {
+    const topicA = (await createTopic(0)).topic;
+    const topicB = (await createTopic(0)).topic;
+    const checkPath = 'admin/vocabularies/duplicates';
+    const bulkPath = 'admin/vocabularies/bulk';
+    const word = 'Café ' + randomUUID();
+    const original = { word, definition: 'Original meaning' };
+    const stored = await post(
+      'admin/vocabularies',
+      { topicId: topicA, ...original },
+      'CONTENT_ADMIN',
+    );
+    expect(stored.status).toBe(201);
+    const duplicate = { word: `  ${word.normalize('NFD').toUpperCase()}  `, definition: 'Changed' };
+    const checkBody = { words: [duplicate.word, 'Café', `${word} bar`] };
+    expect((await post(checkPath, checkBody, 'USER')).status).toBe(403);
+    const check = await post(checkPath, checkBody, 'CONTENT_ADMIN');
+    expect(check.status).toBe(200);
+    validateRequest('VocabularyDuplicateCheckResult', check.body);
+    expect(check.body).toEqual({ duplicateWords: [word.toLowerCase()] });
+
+    const batch = { topicId: topicB, items: [duplicate], rejectExistingWords: true };
+    const conflict = await post(bulkPath, batch, 'CONTENT_ADMIN');
+    expect(conflict.status).toBe(409);
+    expect(conflict.body).toMatchObject({
+      code: 'DUPLICATE_VOCABULARY_WORD',
+      duplicateWords: [word.toLowerCase()],
+    });
+    const concurrent = { word: 'Concurrent ' + randomUUID(), definition: 'Created once' };
+    const writes = await Promise.all(
+      [topicA, topicB].map((topicId) =>
+        post(bulkPath, { ...batch, topicId, items: [concurrent] }, 'CONTENT_ADMIN'),
+      ),
+    );
+    expect(writes.map(({ status }) => status).sort()).toEqual([201, 409]);
+
+    const excelWord = { word: 'Excel ' + randomUUID(), definition: 'New meaning' };
+    const source = 'strict-' + randomUUID();
+    const imported = await post(
+      'admin/vocabularies/import',
+      {
+        source,
+        skipExistingWords: true,
+        lists: [
+          { name: 'Duplicate list', words: [duplicate] },
+          { name: 'Excel list', words: [excelWord, duplicate, excelWord] },
+        ],
+      },
+      'CONTENT_ADMIN',
+    );
+    expect(imported.status).toBe(201);
+    validateRequest('VocabularyImportResult', imported.body);
+    expect(imported.body).toEqual({
+      listCount: 2,
+      wordCount: 4,
+      createdCount: 1,
+      updatedCount: 0,
+      unchangedCount: 0,
+      duplicateWords: [duplicate.word, duplicate.word, excelWord.word],
+    });
+    expect(await db.vocabularyTopic.count({ where: { importSource: source } })).toBe(1);
+    expect((await get('vocabularies/' + stored.body.vocabularyId)).body).toMatchObject(original);
+
+    expect((await del('vocabularies/' + stored.body.vocabularyId)).status).toBe(200);
+    expect((await post(checkPath, checkBody, 'CONTENT_ADMIN')).body).toEqual({
+      duplicateWords: [],
+    });
+  });
+  it('detaches only active vocabulary, preserves its media and lets admins archive the empty topic', async () => {
     const { topic: target, cards: words } = await createTopic(4);
     const targetPath = 'vocabulary-topics/' + target;
     const path = targetPath + '/vocabularies';
@@ -371,16 +562,164 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
     }
     expect((await get(targetPath)).body).toMatchObject({ topicId: target, vocabularyCount: 0 });
     expect((await get('vocabularies?topicId=' + topic)).body.total).toBe(cards.length);
+    expect(await db.vocabulary.findUnique({ where: { id: activeIds[0] } })).toMatchObject({
+      topicId: null,
+      deletedAt: null,
+      imageKey,
+    });
     expect(
       await db.contentAudit.count({
-        where: { action: 'VOCABULARIES_DELETED', entityId: { in: [archived, ...activeIds] } },
+        where: { action: 'VOCABULARIES_UPDATED', entityId: { in: activeIds } },
       }),
-    ).toBe(words.length);
-    expect(await db.learningStorageGarbage.findUnique({ where: { objectKey: imageKey } })).not.toBe(
-      null,
-    );
+    ).toBe(activeIds.length);
+    expect(await db.vocabulary.findUnique({ where: { id: archived } })).toMatchObject({
+      topicId: target,
+      deletedAt: expect.any(Date),
+    });
+    expect(
+      await db.learningStorageGarbage.findUnique({ where: { objectKey: imageKey } }),
+    ).toBeNull();
     expect((await del(targetPath)).status).toBe(200);
     expect((await get(targetPath)).status).toBe(404);
+  });
+  it('assigns selected existing words together and makes retries for the same topic read-only', async () => {
+    const { topic: source, cards: words } = await createTopic(2);
+    const { topic: target } = await createTopic(0);
+    const wordIds = words.map(({ vocabularyId }) => vocabularyId as string);
+    await del(`vocabulary-topics/${source}/vocabularies`).expect(200);
+
+    await assign(target, wordIds, 'USER').expect(403);
+    await assign(target, wordIds, 'SYSTEM_ADMIN').expect(403);
+    await assign(target, []).expect(400);
+    await assign(target, ['invalid']).expect(400);
+    await assign(target, Array(101).fill(wordIds[0])).expect(400);
+
+    const attached = await assign(target, [...wordIds, wordIds[0]]).expect(200);
+    validateRequest('VocabularyTopicAssignmentResult', attached.body);
+    expect(attached.body).toEqual({ success: true, assignedCount: words.length });
+    const list = await get(`admin/vocabularies?topicId=${target}`, 'CONTENT_ADMIN').expect(200);
+    expect(list.body.total).toBe(words.length);
+    expect(list.body.items).toMatchObject(
+      words.map(({ vocabularyId, word, definition }) => ({
+        vocabularyId,
+        word,
+        definition,
+        topicId: target,
+        deletedAt: null,
+      })),
+    );
+
+    const audits = () =>
+      db.contentAudit.count({
+        where: { action: 'VOCABULARIES_UPDATED', entityId: { in: wordIds } },
+      });
+    expect(await audits()).toBe(4);
+    expect((await assign(target, [...wordIds].reverse()).expect(200)).body).toEqual(attached.body);
+    expect(await audits()).toBe(4);
+    expect(
+      (await get(`admin/vocabularies?topicId=${target}`, 'CONTENT_ADMIN').expect(200)).body,
+    ).toEqual(list.body);
+  });
+  it('rolls back conflicting assignments and preserves memberships added concurrently', async () => {
+    const { topic: source, cards: words } = await createTopic(3);
+    const {
+      topic: target,
+      cards: [duplicate],
+    } = await createTopic(1);
+    const {
+      topic: foreign,
+      cards: [foreignWord],
+    } = await createTopic(1);
+    const [duplicateWord, available, archived] = words.map(
+      ({ vocabularyId }) => vocabularyId as string,
+    );
+    const selected = [available, duplicateWord];
+    await del(`vocabularies/${archived}`).expect(200);
+    await del(`vocabulary-topics/${source}/vocabularies`).expect(200);
+
+    await assign(target, [available, randomUUID()]).expect(404);
+    await assign(target, [available, archived]).expect(404);
+    const conflictingSelection = await assign(target, [available, foreignWord.vocabularyId]).expect(
+      409,
+    );
+    expect(conflictingSelection.body.code).toBe('DUPLICATE_CONTENT');
+    const duplicateConflict = await assign(target, selected).expect(409);
+    expect(duplicateConflict.body.code).toBe('DUPLICATE_CONTENT');
+    const stillUnassigned = await db.vocabulary.findMany({
+      where: { id: { in: selected } },
+      select: { topicId: true, deletedAt: true },
+    });
+    expect(stillUnassigned).toEqual([
+      { topicId: null, deletedAt: null },
+      { topicId: null, deletedAt: null },
+    ]);
+    expect(
+      await db.vocabulary.findUnique({ where: { id: foreignWord.vocabularyId } }),
+    ).toMatchObject({ topicId: foreign });
+    expect(
+      await db.contentAudit.count({
+        where: { action: 'VOCABULARIES_UPDATED', entityId: { in: selected } },
+      }),
+    ).toBe(2);
+
+    await del(`vocabularies/${duplicate.vocabularyId}`).expect(200);
+    const outcomes = await Promise.all([assign(target, selected), assign(source, selected)]);
+    expect(outcomes.map(({ status }) => status)).toEqual([200, 200]);
+    for (const topicId of [target, source]) {
+      expect(
+        await db.vocabularyTopicMembership.count({
+          where: { vocabularyId: { in: selected }, topicId },
+        }),
+      ).toBe(selected.length);
+    }
+  });
+  it('lists, learns and detaches a shared vocabulary record across topics', async () => {
+    const { topic: source } = await createTopic(0);
+    const { topic: target } = await createTopic(0);
+    const { topic: replacement } = await createTopic(0);
+    const word = `membership-${randomUUID()}`;
+    const created = await post(
+      'admin/vocabularies',
+      { topicId: source, word, definition: 'Shared vocabulary' },
+      'CONTENT_ADMIN',
+    ).expect(201);
+    const vocabularyId = created.body.vocabularyId as string;
+    const topicWords = (topicId: string) => `vocabulary-topics/${topicId}/vocabularies`;
+    const detail = () => get(`admin/vocabularies/${vocabularyId}`, 'CONTENT_ADMIN').expect(200);
+    const bank = (filters: string) =>
+      get(`admin/vocabularies?keyword=${word}&${filters}`, 'CONTENT_ADMIN').expect(200);
+    const read = (topicId: string) =>
+      get(`student-vocabulary/topics/${topicId}/words/${vocabularyId}`);
+
+    expect((await bank(`excludeTopicId=${target}&topicStatus=assigned`)).body.total).toBe(1);
+    await assign(target, [vocabularyId]).expect(200);
+    expect((await detail()).body).toMatchObject({ topicId: source, topicIds: [source, target] });
+    expect((await bank(`excludeTopicId=${target}&topicStatus=assigned`)).body.total).toBe(0);
+    expect((await bank('topicStatus=unassigned')).body.total).toBe(0);
+    for (const topicId of [source, target]) {
+      expect((await get(`vocabulary-topics/${topicId}`).expect(200)).body.vocabularyCount).toBe(1);
+      expect((await get(`vocabularies?topicId=${topicId}`).expect(200)).body.items).toMatchObject([
+        { vocabularyId, topicId },
+      ]);
+      expect((await read(topicId).expect(200)).body).toMatchObject({ vocabularyId, topicId });
+    }
+
+    await patch(`vocabularies/${vocabularyId}`, { topicId: replacement }).expect(200);
+    expect((await detail()).body.topicIds).toEqual(expect.arrayContaining([replacement, target]));
+    await read(source).expect(404);
+    expect((await del(`${topicWords(replacement)}/${vocabularyId}`).expect(200)).body).toEqual({
+      success: true,
+      deletedCount: 1,
+    });
+    expect(
+      (await del(`${topicWords(replacement)}/${vocabularyId}`).expect(200)).body.deletedCount,
+    ).toBe(0);
+    expect((await detail()).body).toMatchObject({ topicId: target, topicIds: [target] });
+    await read(target).expect(200);
+    expect((await del(topicWords(target)).expect(200)).body.deletedCount).toBe(1);
+    expect((await bank('topicStatus=unassigned')).body.items).toMatchObject([
+      { vocabularyId, topicId: null, topicIds: [] },
+    ]);
   });
   it('imports workbook lists atomically and updates vocabulary without duplicating it', async () => {
     const path = 'admin/vocabularies/import';
@@ -1198,7 +1537,9 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
       expect(round.quiz).toHaveLength(remaining);
       const body = submission(round, 5, true);
       const path = `flashcard-sessions/${round.sessionId}`;
-      expect((await post(`${path}/reviews`, { reviews: body.reviews.slice(0, 1) })).status).toBe(200);
+      expect((await post(`${path}/reviews`, { reviews: body.reviews.slice(0, 1) })).status).toBe(
+        200,
+      );
       expect((await get(`review-today?topicId=${topicId}`)).body.total).toBe(remaining - 1);
       if (remaining === 1) {
         const result = await post(`${path}/submit`, body);
@@ -1314,9 +1655,16 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
         where: { userId: ids.USER, vocabulary: { topicId } },
       });
     expect(await progress()).toMatchObject([
-      { vocabularyId: first.vocabularyId, quality: 5, revision: 1n, nextReviewDate: expect.any(Date) },
+      {
+        vocabularyId: first.vocabularyId,
+        quality: 5,
+        revision: 1n,
+        nextReviewDate: expect.any(Date),
+      },
     ]);
-    expect((await post(`${path}/reviews`, { reviews: [{ ...first, quality: 1 }] })).status).toBe(409);
+    expect((await post(`${path}/reviews`, { reviews: [{ ...first, quality: 1 }] })).status).toBe(
+      409,
+    );
     expect((await post(`${path}/submit`, body)).status).toBe(409);
     expect((await post(`${path}/reviews`, { reviews: [second] })).status).toBe(200);
     expect(await progress()).toHaveLength(2);
@@ -1327,10 +1675,17 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
     expect(result.body).toMatchObject({ quizScore: 0, quizTotal: 2 });
     expect((await post(`${path}/submit`, body)).body).toEqual(result.body);
     for (const entry of await progress())
-      expect(entry).toMatchObject({ quality: 5, revision: 1n, repetitionNumber: 1, intervalDays: 1 });
+      expect(entry).toMatchObject({
+        quality: 5,
+        revision: 1n,
+        repetitionNumber: 1,
+        intervalDays: 1,
+      });
 
     const reviewStart = { ...start, mode: 'REVIEW', limit: 1 };
-    expect((await post('flashcard-sessions', reviewStart)).body.code).toBe('NO_ELIGIBLE_FLASHCARDS');
+    expect((await post('flashcard-sessions', reviewStart)).body.code).toBe(
+      'NO_ELIGIBLE_FLASHCARDS',
+    );
     await db.userPersonalVocabularyProgress.updateMany({
       where: { userId: ids.USER, vocabularyId: first.vocabularyId },
       data: { nextReviewDate: new Date(0) },
@@ -1339,7 +1694,9 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
     expect(due.status).toBe(201);
     expect(due.body.vocabularies).toMatchObject([{ vocabularyId: first.vocabularyId }]);
     expect(due.body.quiz).toHaveLength(1);
-    const saved = await post(`flashcard-sessions/${due.body.sessionId}/reviews`, { reviews: [first] });
+    const saved = await post(`flashcard-sessions/${due.body.sessionId}/reviews`, {
+      reviews: [first],
+    });
     expect(saved.status).toBe(200);
     expect(await progress()).toEqual(
       expect.arrayContaining([
@@ -1351,7 +1708,9 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
         }),
       ]),
     );
-    expect((await post('flashcard-sessions', reviewStart)).body.code).toBe('NO_ELIGIBLE_FLASHCARDS');
+    expect((await post('flashcard-sessions', reviewStart)).body.code).toBe(
+      'NO_ELIGIBLE_FLASHCARDS',
+    );
 
     const removedWord = await api()
       .delete(`/api/v1/learning/personal/vocabularies/${first.vocabularyId}`)
@@ -1452,7 +1811,7 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
 
   it('keeps learner vocabulary bookmarks and mastery evidence independent of review scheduling', async () => {
     const { topic: topicId, cards: words } = await createTopic(5);
-    const [viewed, manual, forgotten, uncertain, mastered] = words.map((word) => word.vocabularyId);
+    const [viewed, legacy, forgotten, uncertain, mastered] = words.map((word) => word.vocabularyId);
     const base = 'student-vocabulary/';
     const topicPath = base + 'topics/' + topicId;
     const wordsPath = topicPath + '/words';
@@ -1493,24 +1852,27 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
       viewed: false,
     });
 
-    await change('put', base + 'words/' + manual + '/learned');
+    // Older accounts can still have manual credit without a review history.
+    await db.studentVocabularyState.create({
+      data: { userId: ids.USER, vocabularyId: legacy, learnedManually: true },
+    });
     await grade(forgotten, 0);
     await grade(uncertain, 4);
     await grade(mastered, 5);
     expect((await get(topicPath).expect(200)).body).toMatchObject({
       favorite: true,
-      progress: { total: 5, learned: 2, due: 0, mastered: 1 },
+      progress: { total: 5, learned: 4, due: 0, mastered: 1 },
     });
     expect((await get(wordsPath + '?status=unlearned').expect(200)).body.items).toMatchObject([
       { vocabularyId: viewed },
     ]);
     expect((await get(wordsPath + '?status=uncertain').expect(200)).body.items).toMatchObject([
-      { vocabularyId: uncertain, quality: 4, learned: false },
+      { vocabularyId: uncertain, quality: 4, learned: true },
     ]);
     expect((await get(wordsPath + '?status=mastered').expect(200)).body.items).toMatchObject([
       { vocabularyId: mastered, quality: 5, learned: true },
     ]);
-    expect((await get(wordsPath + '/' + manual).expect(200)).body).toMatchObject({
+    expect((await get(wordsPath + '/' + legacy).expect(200)).body).toMatchObject({
       learned: true,
       quality: null,
     });
@@ -1522,7 +1884,7 @@ integration('P3 Learning via Gateway with real Auth/PostgreSQL/RabbitMQ/MinIO', 
       items: [{ vocabularyId: mastered, quality: 1, learned: true }],
     });
     expect((await get(topicPath).expect(200)).body.progress).toMatchObject({
-      learned: 2,
+      learned: 4,
       mastered: 0,
     });
     expect((await get(topicPath, 'OTHER').expect(200)).body.progress).toMatchObject({

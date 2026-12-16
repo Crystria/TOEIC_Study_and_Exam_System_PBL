@@ -2,16 +2,18 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Icon } from '../../../../web/src/components/ui/icon';
+import { SystemAdminHeading } from '@/components/layout/system-admin-heading';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { AuditRows } from './audit-rows';
 import { demoAuditRepository } from '@/lib/audit-logs/demo-repository';
 import { readAuditParams, auditHref } from '@/lib/audit-logs/query';
 import { DEMO_AUDIT_ACTIONS } from '@/lib/audit-logs/fixtures';
 import {
   DEFAULT_AUDIT_QUERY,
   AUDIT_DEMO_PAGE_SIZES,
-  describeAuditAction,
-  formatAuditTime,
+  auditActionLabel,
   type AuditPage,
   type AuditPreview,
   type AuditQuery,
@@ -117,64 +119,51 @@ export function AuditList() {
 
   return (
     <section className="audit-library" aria-labelledby="audit-title">
-      <div className="audit-intro">
-        <div>
-          <span className="cms-eyebrow">QUẢN TRỊ HỆ THỐNG</span>
-          <h1 id="audit-title">Nhật ký quản trị</h1>
-          <p>Tra cứu bản ghi minh họa theo các trường hiện có trong source.</p>
-        </div>
-        <span className="cms-badge">CHỈ ĐỌC · DỮ LIỆU DEMO</span>
-      </div>
-      <div className="audit-demo-note">
-        <p>
-          ID có tiền tố demo đều là mã giả. Source hiện ghi sự kiện đăng ký/đăng nhập; chưa xác nhận
-          ghi đủ nhật ký truy cập và thao tác quản trị mà Word yêu cầu.
-        </p>
-        <p>
-          userId là người dùng liên quan, chưa được xác nhận là người thực hiện quản trị.
-          targetType/targetId là tham chiếu đích, chưa đồng nhất với tài khoản bị tác động trong
-          Word. Trường thiếu hiển thị “Chưa có dữ liệu”; không suy ra kết quả hành động.
-        </p>
-      </div>
+      <SystemAdminHeading
+        id="audit-title"
+        section="audit"
+        title="Nhật ký quản trị"
+        description="Tra cứu các sự kiện đăng ký, đăng nhập và những bản ghi minh họa khác."
+      />
       <Card className="audit-filter-card">
         <form onSubmit={submit} aria-label="Tìm kiếm và lọc nhật ký">
+          <h2 className="audit-filter-title">Lọc nhật ký</h2>
           <div className="audit-filters">
             <div className="audit-field audit-keyword">
               <label htmlFor="audit-keyword">Từ khóa</label>
-              <input
-                id="audit-keyword"
-                type="search"
-                value={draft.keyword}
-                onChange={(event) => setDraft({ ...draft, keyword: event.target.value })}
-                placeholder="Tìm mã bản ghi, hành động hoặc ID…"
-                aria-describedby="audit-search-hint"
-              />
+              <div className="audit-search">
+                <Icon name="search" width={17} height={17} />
+                <input
+                  id="audit-keyword"
+                  type="search"
+                  value={draft.keyword}
+                  onChange={(event) => setDraft({ ...draft, keyword: event.target.value })}
+                  placeholder="Tìm theo hành động hoặc tên tài khoản…"
+                  aria-describedby="audit-search-hint"
+                />
+              </div>
             </div>
             <div className="audit-field">
-              <label htmlFor="audit-action">Mã hành động trong bộ demo</label>
+              <label htmlFor="audit-action">Hành động</label>
               <select
                 id="audit-action"
                 value={draft.action}
                 onChange={(event) => setDraft({ ...draft, action: event.target.value })}
               >
-                <option value="">Tất cả mã trong bộ demo</option>
+                <option value="">Tất cả hành động</option>
                 {draft.action && !DEMO_AUDIT_ACTIONS.includes(draft.action) && (
-                  <option value={draft.action}>Mã ngoài bộ demo: {draft.action}</option>
+                  <option value={draft.action}>{auditActionLabel(draft.action)}</option>
                 )}
                 {DEMO_AUDIT_ACTIONS.map((action) => (
                   <option key={action} value={action}>
-                    {action}
+                    {auditActionLabel(action)}
                   </option>
                 ))}
               </select>
             </div>
           </div>
           <div className="audit-filter-footer">
-            <p id="audit-search-hint">
-              Tìm chuỗi trong mã bản ghi, action, userId, targetType hoặc targetId, không phân biệt
-              hoa thường; kết hợp mã action khớp chính xác. Nhấn Áp dụng hoặc Enter. Đây là lọc cục
-              bộ, chưa phải tham số API; các mã mẫu không phải enum nghiệp vụ đầy đủ.
-            </p>
+            <p id="audit-search-hint">Có thể nhập một phần tên hoặc hành động để tìm kiếm.</p>
             <div>
               <Button type="submit" disabled={!ready}>
                 Áp dụng bộ lọc
@@ -204,10 +193,7 @@ export function AuditList() {
             <option value="empty">Bộ dữ liệu trống mô phỏng</option>
             <option value="error">Lỗi tải mô phỏng</option>
           </select>
-          <p>
-            Chỉ để xem thử UI bằng dữ liệu và thời gian chờ cục bộ. Không gọi API. Reload kịch bản
-            lỗi sẽ mô phỏng lỗi lại.
-          </p>
+          <p>Tải lại trang sẽ chạy lại kịch bản đã chọn.</p>
         </div>
       </details>
       {normalization && (
@@ -215,161 +201,125 @@ export function AuditList() {
           {normalization}
         </p>
       )}
-      <div className="audit-results-header">
-        <h2 ref={resultHeading} tabIndex={-1} id="audit-results-title">
-          Danh sách nhật ký
-        </h2>
-        <div className="audit-page-size">
-          <label htmlFor="audit-size">Số bản ghi mỗi trang</label>
-          <select
-            id="audit-size"
-            disabled={!ready}
-            value={query.size}
-            onChange={(event) => navigate({ ...query, size: Number(event.target.value), page: 1 })}
-          >
-            {AUDIT_DEMO_PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
+      <div className="audit-records">
+        <div className="audit-results-header">
+          <div>
+            <h2 ref={resultHeading} tabIndex={-1} id="audit-results-title">
+              Danh sách nhật ký
+            </h2>
+            <p className="audit-result-status" role="status" aria-live="polite" aria-atomic="true">
+              {statusMessage}
+            </p>
+          </div>
+          <div className="audit-page-size">
+            <label htmlFor="audit-size">Số bản ghi mỗi trang</label>
+            <select
+              id="audit-size"
+              disabled={!ready}
+              value={query.size}
+              onChange={(event) =>
+                navigate({ ...query, size: Number(event.target.value), page: 1 })
+              }
+            >
+              {AUDIT_DEMO_PAGE_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div
+          className="audit-results"
+          aria-busy={state === 'loading'}
+          aria-labelledby="audit-results-title"
+        >
+          {state === 'loading' && (
+            <div className="audit-loading" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <div key={n}>
+                  <span />
+                  <span />
+                </div>
+              ))}
+            </div>
+          )}
+          {state === 'error' && (
+            <Card className="audit-state">
+              <h3>Chưa đọc được dữ liệu demo</h3>
+              <p>
+                Lỗi đọc dữ liệu đang được mô phỏng. Thử lại để đọc bộ dữ liệu bình thường trên trình
+                duyệt.
+              </p>
+              <Button
+                onClick={() => {
+                  pendingFocus.current = true;
+                  setRecovery({ scope, count: retry + 1 });
+                }}
+              >
+                Thử lại dữ liệu demo
+              </Button>
+            </Card>
+          )}
+          {data && data.total === 0 && (
+            <Card className="audit-state">
+              <h3>
+                {data.catalogTotal === 0
+                  ? 'Chưa có nhật ký trong bộ demo'
+                  : 'Không tìm thấy nhật ký phù hợp'}
+              </h3>
+              <p>
+                {data.catalogTotal === 0
+                  ? 'Đang xem bộ dữ liệu trống mô phỏng. Chọn bộ dữ liệu bình thường trong công cụ xem thử để tiếp tục.'
+                  : 'Thử từ khóa khác hoặc xóa bộ lọc để xem lại toàn bộ bản ghi minh họa.'}
+              </p>
+              {data.catalogTotal !== 0 && (
+                <Button variant="secondary" onClick={clear}>
+                  Xóa bộ lọc kết quả
+                </Button>
+              )}
+            </Card>
+          )}
+          {data && data.total > 0 && (
+            <>
+              <AuditRows items={data.items} label="Nhật ký minh họa" />
+              <nav className="audit-pagination" aria-label="Phân trang nhật ký">
+                <p>
+                  Hiển thị {(data.page - 1) * data.size + 1}–
+                  {Math.min(data.page * data.size, data.total)} / {data.total} bản ghi
+                  {filtered ? ' phù hợp' : ''}
+                </p>
+                <div>
+                  <Button
+                    variant="secondary"
+                    disabled={data.page <= 1}
+                    onClick={() => {
+                      pendingFocus.current = true;
+                      navigate({ ...query, page: data.page - 1 });
+                    }}
+                  >
+                    Trang trước
+                  </Button>
+                  <span aria-current="page">
+                    Trang {data.page} / {data.totalPages}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    disabled={data.page >= data.totalPages}
+                    onClick={() => {
+                      pendingFocus.current = true;
+                      navigate({ ...query, page: data.page + 1 });
+                    }}
+                  >
+                    Trang sau
+                  </Button>
+                </div>
+              </nav>
+            </>
+          )}
         </div>
       </div>
-      <p className="audit-pagination-note">
-        6/12/24 bản ghi mỗi trang là lựa chọn UI demo, không phải giới hạn backend. Thời gian ghi
-        (createdAt) hiển thị tại Asia/Ho_Chi_Minh · UTC+07:00, chưa đồng nhất với occurred_at.
-      </p>
-      <p className="audit-result-status" role="status" aria-live="polite" aria-atomic="true">
-        {statusMessage}
-      </p>
-      <div
-        className="audit-results"
-        aria-busy={state === 'loading'}
-        aria-labelledby="audit-results-title"
-      >
-        {state === 'loading' && (
-          <div className="audit-loading" aria-hidden="true">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <div key={n}>
-                <span />
-                <span />
-              </div>
-            ))}
-          </div>
-        )}
-        {state === 'error' && (
-          <Card className="audit-state">
-            <h3>Chưa đọc được dữ liệu demo</h3>
-            <p>
-              Lỗi đọc dữ liệu đang được mô phỏng. Thử lại để đọc bộ dữ liệu bình thường trên trình
-              duyệt.
-            </p>
-            <Button
-              onClick={() => {
-                pendingFocus.current = true;
-                setRecovery({ scope, count: retry + 1 });
-              }}
-            >
-              Thử lại dữ liệu demo
-            </Button>
-          </Card>
-        )}
-        {data && data.total === 0 && (
-          <Card className="audit-state">
-            <h3>
-              {data.catalogTotal === 0
-                ? 'Chưa có nhật ký trong bộ demo'
-                : 'Không tìm thấy nhật ký phù hợp'}
-            </h3>
-            <p>
-              {data.catalogTotal === 0
-                ? 'Đang xem bộ dữ liệu trống mô phỏng. Chọn bộ dữ liệu bình thường trong công cụ xem thử để tiếp tục.'
-                : 'Thử từ khóa khác hoặc xóa bộ lọc để xem lại toàn bộ bản ghi minh họa.'}
-            </p>
-            {data.catalogTotal !== 0 && (
-              <Button variant="secondary" onClick={clear}>
-                Xóa bộ lọc kết quả
-              </Button>
-            )}
-          </Card>
-        )}
-        {data && data.total > 0 && (
-          <>
-            <div className="audit-list-heading" aria-hidden="true">
-              <span>Hành động & tóm tắt</span>
-              <span>Người dùng liên quan</span>
-              <span>Tham chiếu đích</span>
-              <span>Thời gian ghi</span>
-            </div>
-            <ul className="audit-list" aria-label="Nhật ký minh họa">
-              {data.items.map((item) => (
-                <li key={item.id} data-audit-id={item.id}>
-                  <div className="audit-name">
-                    <span className="audit-code">{item.id}</span>
-                    <span className="audit-cell-label">Hành động (action)</span>
-                    <h3>{item.action?.trim() || 'Chưa có dữ liệu'}</h3>
-                    <p className="audit-summary">{describeAuditAction(item.action)}</p>
-                  </div>
-                  <div>
-                    <span className="audit-cell-label">Người dùng liên quan (userId)</span>
-                    {item.userId?.trim() || 'Chưa có dữ liệu'}
-                  </div>
-                  <div>
-                    <span className="audit-cell-label">Loại đích (targetType)</span>
-                    <p>{item.targetType?.trim() || 'Chưa có dữ liệu'}</p>
-                    <span className="audit-target-label">ID đích (targetId)</span>
-                    <p>{item.targetId?.trim() || 'Chưa có dữ liệu'}</p>
-                  </div>
-                  <div>
-                    <span className="audit-cell-label">Thời gian ghi (createdAt)</span>
-                    {item.createdAt ? (
-                      <time dateTime={item.createdAt}>{formatAuditTime(item.createdAt)}</time>
-                    ) : (
-                      'Chưa có dữ liệu'
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <nav className="audit-pagination" aria-label="Phân trang nhật ký">
-              <p>
-                Hiển thị {(data.page - 1) * data.size + 1}–
-                {Math.min(data.page * data.size, data.total)} / {data.total} bản ghi
-                {filtered ? ' phù hợp' : ''}
-              </p>
-              <div>
-                <Button
-                  variant="secondary"
-                  disabled={data.page <= 1}
-                  onClick={() => {
-                    pendingFocus.current = true;
-                    navigate({ ...query, page: data.page - 1 });
-                  }}
-                >
-                  Trang trước
-                </Button>
-                <span aria-current="page">
-                  Trang {data.page} / {data.totalPages}
-                </span>
-                <Button
-                  variant="secondary"
-                  disabled={data.page >= data.totalPages}
-                  onClick={() => {
-                    pendingFocus.current = true;
-                    navigate({ ...query, page: data.page + 1 });
-                  }}
-                >
-                  Trang sau
-                </Button>
-              </div>
-            </nav>
-          </>
-        )}
-      </div>
-      <p className="audit-bottom-note">
-        Chỉ đọc dữ liệu demo cục bộ · Không có API hoặc phát sinh audit. Không hiển thị metadata hay
-        dữ liệu trước/sau vì chưa có phép chiếu an toàn được xác nhận.
-      </p>
+      <p className="audit-pagination-note">Thời gian ghi theo giờ Việt Nam (UTC+07:00).</p>
     </section>
   );
 }

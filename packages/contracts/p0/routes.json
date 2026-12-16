@@ -243,7 +243,7 @@
     "method": "get",
     "path": "/learning/admin/vocabulary-topics",
     "operationId": "adminListTopic",
-    "access": "CONTENT_ADMIN",
+    "access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
     "request": null,
     "response": "TopicsPage",
     "status": 200,
@@ -255,7 +255,7 @@
     "method": "get",
     "path": "/learning/admin/vocabulary-topics/{id}",
     "operationId": "adminGetTopic",
-    "access": "CONTENT_ADMIN",
+    "access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
     "request": null,
     "response": "Topic",
     "status": 200
@@ -293,9 +293,29 @@
   },
   {
     "service": "learning",
+    "method": "post",
+    "path": "/learning/admin/vocabulary-topics/{id}/vocabularies",
+    "operationId": "assignTopicVocabulary",
+    "access": "CONTENT_ADMIN",
+    "request": "VocabularyTopicAssignment",
+    "response": "VocabularyTopicAssignmentResult",
+    "status": 200
+  },
+  {
+    "service": "learning",
     "method": "delete",
     "path": "/learning/admin/vocabulary-topics/{id}/vocabularies",
-    "operationId": "archiveTopicVocabulary",
+    "operationId": "detachTopicVocabulary",
+    "access": "CONTENT_ADMIN",
+    "request": null,
+    "response": "VocabularyBulkDeleted",
+    "status": 200
+  },
+  {
+    "service": "learning",
+    "method": "delete",
+    "path": "/learning/admin/vocabulary-topics/{id}/vocabularies/{vocabularyId}",
+    "operationId": "detachVocabularyFromTopic",
     "access": "CONTENT_ADMIN",
     "request": null,
     "response": "VocabularyBulkDeleted",
@@ -328,21 +348,21 @@
     "method": "get",
     "path": "/learning/admin/vocabularies",
     "operationId": "adminListVocabulary",
-    "access": "CONTENT_ADMIN",
+    "access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
     "request": null,
-    "response": "VocabulariesPage",
+    "response": "AdminVocabulariesPage",
     "status": 200,
     "pagination": true,
-    "filters": ["keyword"]
+    "filters": ["keyword", "topicId", "topicStatus", "excludeTopicId"]
   },
   {
     "service": "learning",
     "method": "get",
     "path": "/learning/admin/vocabularies/{id}",
     "operationId": "adminGetVocabulary",
-    "access": "CONTENT_ADMIN",
+    "access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
     "request": null,
-    "response": "Vocabulary",
+    "response": "AdminVocabulary",
     "status": 200
   },
   {
@@ -355,6 +375,16 @@
     "response": "Vocabulary",
     "status": 201,
     "idempotency": true
+  },
+  {
+    "service": "learning",
+    "method": "post",
+    "path": "/learning/admin/vocabularies/duplicates",
+    "operationId": "findDuplicateVocabulary",
+    "access": "CONTENT_ADMIN",
+    "request": "VocabularyDuplicateCheck",
+    "response": "VocabularyDuplicateCheckResult",
+    "status": 200
   },
   {
     "service": "learning",
@@ -385,7 +415,7 @@
     "operationId": "updateVocabulary",
     "access": "CONTENT_ADMIN",
     "request": "VocabularyPatch",
-    "response": "Vocabulary",
+    "response": "AdminVocabulary",
     "status": 200
   },
   {
@@ -425,7 +455,7 @@
     "method": "get",
     "path": "/learning/admin/lessons",
     "operationId": "adminListLesson",
-    "access": "CONTENT_ADMIN",
+    "access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
     "request": null,
     "response": "LessonsPage",
     "status": 200,
@@ -437,7 +467,7 @@
     "method": "get",
     "path": "/learning/admin/lessons/{id}",
     "operationId": "adminGetLesson",
-    "access": "CONTENT_ADMIN",
+    "access": "CONTENT_ADMIN_OR_SYSTEM_ADMIN",
     "request": null,
     "response": "Lesson",
     "status": 200

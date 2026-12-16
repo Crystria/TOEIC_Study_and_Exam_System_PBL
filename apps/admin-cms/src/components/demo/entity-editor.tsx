@@ -1,4 +1,5 @@
 'use client';
+import { LessonFields } from '../integration/lesson-workspace';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -22,23 +23,16 @@ export function EntityEditor({
   kind,
   original,
   returnHref,
-  vocabularyTopicId,
 }: {
   kind: EntityKind;
   original?: EntityMap[EntityKind];
   returnHref?: string;
-  vocabularyTopicId?: string;
 }) {
   const { state, store, setNotice } = useWorkspace();
   const params = new URLSearchParams(useSearchParams().toString());
   const router = useRouter();
   const role = parseDemoRole(params.get('demoRole'));
-  const initialDraft = () =>
-    original
-      ? structuredClone(original)
-      : kind === 'vocabulary' && vocabularyTopicId
-        ? { ...blankRecord('vocabulary'), topicId: vocabularyTopicId }
-        : blankRecord(kind);
+  const initialDraft = () => (original ? structuredClone(original) : blankRecord(kind));
   const [draft, setDraft] = useState(initialDraft);
   const [members, setMembersValue] = useState(() =>
     kind === 'groups'
@@ -48,6 +42,7 @@ export function EntityEditor({
   const [errors, setErrors] = useState<Errors>({});
   const [preview, setPreview] = useState<EntityMap[EntityKind] | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [resetVersion, setResetVersion] = useState(0);
   const [reset, setReset] = useState(false);
   const [failure, setFailure] = useState('');
   const previewRef = useRef<HTMLDivElement>(null);
@@ -107,86 +102,131 @@ export function EntityEditor({
       setFailure(e instanceof Error ? e.message : 'Không cập nhật được bản ghi demo.');
     }
   }
+  const lesson = draft as EntityMap['lessons'];
   return (
-    <div className="ws-editor-grid">
-      <Card className="ws-panel">
-        <h2>{original ? 'Chỉnh sửa bản ghi demo' : 'Tạo bản ghi demo'}</h2>
+    <div className={kind === 'lessons' ? undefined : 'ws-editor-grid'}>
+      {kind === 'lessons' ? (
         <form
           ref={form}
-          tabIndex={-1}
-          noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            if (validate()) {
-              setPreview(structuredClone(draft));
-              requestAnimationFrame(() => previewRef.current?.focus());
-            }
+            if (preview) save();
           }}
         >
-          <EntityFields
-            kind={kind}
-            draft={draft}
-            onChange={update}
-            errors={errors}
-            members={members}
-            setMembers={setMembers}
+          <h2>{original ? 'Chỉnh sửa bài học ngữ pháp' : 'Tạo bài học ngữ pháp'}</h2>
+          <LessonFields
+            allowWordImport={!original}
+            key={resetVersion}
+            title={lesson.title}
+            text={lesson.contentMarkdown}
+            change={(title, contentMarkdown) => update({ ...lesson, title, contentMarkdown })}
+            checkPreview={() => {
+              if (!validate()) return false;
+              setPreview(draft);
+              return true;
+            }}
+            controls={
+              <>
+                <p>Xem trước để kiểm tra bài học trước khi lưu trong RAM.</p>
+                {(failure || Object.keys(errors).length > 0) && (
+                  <p role="alert">{failure || Object.values(errors).join(' ')}</p>
+                )}
+                <button type="submit" disabled={!preview}>
+                  Cập nhật demo trong RAM
+                </button>
+                <button type="button" onClick={() => setReset(true)}>
+                  Khôi phục form
+                </button>
+                <Link href={workspaceHref(kind, state, params, original?.id)}>Hủy / quay lại</Link>
+              </>
+            }
           />
-          {!!Object.keys(errors).length && (
-            <p role="alert" className="ws-error">
-              Có {Object.keys(errors).length} trường cần kiểm tra. Dữ liệu vừa nhập được giữ lại.
-            </p>
-          )}
-          {failure && (
-            <p role="alert" className="ws-error">
-              {failure}
-            </p>
-          )}
-          <div className="ws-actions">
-            <Button type="submit">Xem trước và kiểm tra</Button>
-            <Button
-              variant="secondary"
-              disabled={!preview}
-              onClick={() => {
-                if (validate()) kind === 'users' ? setConfirm(true) : save();
+        </form>
+      ) : (
+        <>
+          <Card className="ws-panel">
+            <h2>{original ? 'Chỉnh sửa bản ghi demo' : 'Tạo bản ghi demo'}</h2>
+            <form
+              ref={form}
+              tabIndex={-1}
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (validate()) {
+                  setPreview(structuredClone(draft));
+                  requestAnimationFrame(() => previewRef.current?.focus());
+                }
               }}
             >
-              Cập nhật demo trong RAM
-            </Button>
-            <Button variant="ghost" onClick={() => setReset(true)}>
-              Khôi phục form
-            </Button>
-            <Link
-              href={returnHref ?? workspaceHref(kind, state, params, original?.id)}
-              className="ws-link"
-            >
-              Hủy / quay lại
-            </Link>
-          </div>
-          <p className="ws-note">
-            Xem trước lại sau mỗi lần sửa để mở nút cập nhật. Rời form bỏ phần chưa cập nhật; reload
-            bỏ mọi thay đổi demo.
-          </p>
-        </form>
-      </Card>
-      <Card className="ws-panel ws-preview" tabIndex={-1}>
-        <div ref={previewRef} tabIndex={-1}>
-          <h2>Xem trước</h2>
-          {preview ? (
-            <EntityPreview
-              kind={kind}
-              record={
-                kind === 'groups' ? { ...preview, id: preview.id || 'demo-preview-group' } : preview
-              }
-              state={previewState}
-            />
-          ) : (
-            <p>
-              Nhập dữ liệu và chọn “Xem trước và kiểm tra”. Khi sửa dữ liệu, bản xem trước cũ được
-              gỡ.
-            </p>
-          )}
-        </div>
-      </Card>
+              <EntityFields
+                kind={kind}
+                draft={draft}
+                onChange={update}
+                errors={errors}
+                members={members}
+                setMembers={setMembers}
+              />
+              {!!Object.keys(errors).length && (
+                <p role="alert" className="ws-error">
+                  Có {Object.keys(errors).length} trường cần kiểm tra. Dữ liệu vừa nhập được giữ
+                  lại.
+                </p>
+              )}
+              {failure && (
+                <p role="alert" className="ws-error">
+                  {failure}
+                </p>
+              )}
+              <div className="ws-actions">
+                <Button type="submit">Xem trước và kiểm tra</Button>
+                <Button
+                  variant="secondary"
+                  disabled={!preview}
+                  onClick={() => {
+                    if (validate()) kind === 'users' ? setConfirm(true) : save();
+                  }}
+                >
+                  Cập nhật demo trong RAM
+                </Button>
+                <Button variant="ghost" onClick={() => setReset(true)}>
+                  Khôi phục form
+                </Button>
+                <Link
+                  href={returnHref ?? workspaceHref(kind, state, params, original?.id)}
+                  className="ws-link"
+                >
+                  Hủy / quay lại
+                </Link>
+              </div>
+              <p className="ws-note">
+                Xem trước lại sau mỗi lần sửa để mở nút cập nhật. Rời form bỏ phần chưa cập nhật;
+                reload bỏ mọi thay đổi demo.
+              </p>
+            </form>
+          </Card>
+          <Card className="ws-panel ws-preview" tabIndex={-1}>
+            <div ref={previewRef} tabIndex={-1}>
+              <h2>Xem trước</h2>
+              {preview ? (
+                <EntityPreview
+                  kind={kind}
+                  record={
+                    kind === 'groups'
+                      ? { ...preview, id: preview.id || 'demo-preview-group' }
+                      : preview
+                  }
+                  state={previewState}
+                />
+              ) : (
+                <p>
+                  Nhập dữ liệu và chọn “Xem trước và kiểm tra”. Khi sửa dữ liệu, bản xem trước cũ
+                  được gỡ.
+                </p>
+              )}
+            </div>
+          </Card>
+        </>
+      )}
       {confirm && (
         <Confirm
           title="Xác nhận đổi vai trò / trạng thái demo"
@@ -216,6 +256,7 @@ export function EntityEditor({
           onClose={() => setReset(false)}
           onConfirm={() => {
             setDraft(initialDraft());
+            setResetVersion((v) => v + 1);
             setErrors({});
             setPreview(null);
             setFailure('');

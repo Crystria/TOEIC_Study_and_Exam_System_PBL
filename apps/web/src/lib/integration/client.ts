@@ -80,8 +80,20 @@ export async function gateway(
         503: 'Kết nối API local/test chưa được cấu hình.',
         504: 'Server phản hồi quá chậm. Chưa xác nhận thao tác thành công.',
       };
-      const code =
-        payload && typeof payload === 'object' && 'code' in payload ? payload.code : null;
+      let code = payload && typeof payload === 'object' && 'code' in payload ? payload.code : null;
+      if (
+        code === 'GATEWAY_ERROR' &&
+        options.method === 'DELETE' &&
+        path.startsWith('questions/') &&
+        payload &&
+        typeof payload === 'object' &&
+        'details' in payload &&
+        payload.details &&
+        typeof payload.details === 'object' &&
+        'code' in payload.details
+      ) {
+        code = payload.details.code;
+      }
       if (path.startsWith('guest/'))
         throw new GatewayError(
           response.status,
@@ -89,6 +101,10 @@ export async function gateway(
           payload,
         );
       const codeMessages: Record<string, string> = {
+        QUESTION_IN_USE:
+          'Không thể xóa câu hỏi vì câu này đang thuộc đề đã xuất bản hoặc bản nháp đã lưu. Hãy gỡ câu khỏi các đề đó và lưu thay đổi trước khi xóa.',
+        QUESTION_USAGE_UNAVAILABLE:
+          'Chưa kiểm tra được câu hỏi có thuộc đề thi nào không. Câu hỏi chưa bị xóa. Vui lòng thử lại.',
         ISOLATED_TEST_WRITES_NOT_ENABLED:
           'Thao tác ghi đang tắt. Chưa thể cập nhật dữ liệu tài khoản.',
         METADATA_RUNTIME_VERIFICATION_REQUIRED:

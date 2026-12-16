@@ -232,6 +232,22 @@ async function guardTarget() {
     return route.continue();
   });
 }
+async function checkAuditRow() {
+  const { user: actor } = await actorRead('auth/session');
+  const row = page.locator('.audit-list > li').first();
+  await row.waitFor();
+  const text = await row.innerText();
+  assert(actor.fullName && text.includes(actor.fullName), 'Audit row shows the actor name');
+  assert(text.includes(own.target.fullName), 'Audit row shows the target name');
+  const auditId = await row.getAttribute('data-audit-id');
+  assert(auditId);
+  assert(!text.includes(auditId), 'Audit row hides the audit ID');
+  assert(!text.includes(actors.system_admin.userId), 'Audit row hides the actor ID');
+  assert(!text.includes(own.target.userId), 'Audit row hides the target ID');
+  assert.doesNotMatch(text, /USER_(ROLES|STATUS)_CHANGED|Metadata/);
+  assert.equal(await row.locator('details, pre').count(), 0);
+  return row;
+}
 async function keyboardReadback() {
   let patches = 0;
   page.on('request', (r) => {
@@ -239,7 +255,7 @@ async function keyboardReadback() {
   });
   await check(
     'B-keyboard-final-readback',
-    'Keyboard role/status selectors, menu and metadata work without mutation; target remains USER ACTIVE',
+    'Keyboard role/status selectors and menu work without mutation; audit names are visible and metadata is hidden; target remains USER ACTIVE',
     async () => {
       await roleSelect().focus();
       await page.keyboard.press('ArrowDown');
@@ -270,14 +286,15 @@ async function keyboardReadback() {
         await route.fulfill({ response });
       });
       await page.goto(
-        'http://localhost:3007/audit-logs?targetUserId=' + own.target.userId + '&size=1',
+        'http://localhost:3007/audit-logs?targetUserId=' +
+          own.target.userId +
+          '&actorUserId=' +
+          actors.system_admin.userId +
+          '&size=1',
       );
       await page.locator('.api-root').waitFor();
       await page.getByText('Đang tải dữ liệu server…', { exact: true }).waitFor();
-      const metadata = page.getByText('Metadata', { exact: true });
-      await metadata.focus();
-      await page.keyboard.press('Enter');
-      assert(await metadata.evaluate((e) => e.parentElement.open));
+      await checkAuditRow();
       const current = await target();
       assert.deepEqual(current.roles, ['USER']);
       assert.equal(current.status, 'ACTIVE');
@@ -289,7 +306,8 @@ async function keyboardReadback() {
         roleSelectKeyboard: true,
         statusSelectKeyboard: true,
         menuEscapeFocus: true,
-        metadataKeyboard: true,
+        auditNamesVisible: true,
+        metadataHidden: true,
         loadingObserved: true,
       };
     },
@@ -593,7 +611,7 @@ async function acceptance(resume = false) {
   );
   await check(
     'B-audit-actor-target-before-after-paging',
-    'Four committed changes create four matching audit records; no duplicates from reconcile/retry; UI filter/paging/metadata agree with API',
+    'Four committed changes create four matching audit records; no duplicates from reconcile/retry; UI shows action and names with working filters and pagination',
     async () => {
       const all = await actorRead(auditPath + '&size=50');
       const added = all.items
@@ -645,12 +663,9 @@ async function acceptance(resume = false) {
           actors.system_admin.userId +
           '&size=1',
       );
-      await page
-        .getByText('Người thực hiện: ' + actors.system_admin.userId, { exact: true })
-        .waitFor();
+      const row = await checkAuditRow();
+      assert.equal(await row.getByRole('heading').innerText(), 'Thay đổi vai trò');
       await page.getByRole('button', { name: 'Trang sau', exact: true }).waitFor();
-      await page.getByText('Metadata', { exact: true }).click();
-      assert((await page.locator('pre').innerText()).includes('"before"'));
       const auditViews = await responsive('audit-target');
       const response = page.waitForResponse(
         (r) =>
@@ -673,7 +688,7 @@ async function acceptance(resume = false) {
         duplicateIds: 0,
         actorId: actors.system_admin.userId,
         targetId: own.target.userId,
-        metadata: true,
+        metadataHidden: true,
         empty: true,
         viewports: auditViews,
       };

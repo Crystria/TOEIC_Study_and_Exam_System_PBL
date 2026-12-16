@@ -2,18 +2,34 @@
 import { useState } from 'react';
 import { ResourceState, useResource } from '../../../../web/src/components/integration/shared';
 import { bankApi, contentApi } from '../../lib/integration/content-api';
+import { VocabularyTopicPicker } from './vocabulary-topic-picker';
 
-export function RelationPicker({
-  kind,
-  value,
-  change,
-  part,
-}: {
+type RelationPickerProps = {
   kind: 'topic' | 'group';
   value: string;
   change: (id: string) => void;
   part?: number;
-}) {
+  compact?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
+  optional?: boolean;
+};
+
+export function RelationPicker({ compact, invalid, describedBy, ...props }: RelationPickerProps) {
+  if (compact && props.kind === 'topic') {
+    return (
+      <VocabularyTopicPicker
+        value={props.value}
+        change={props.change}
+        invalid={invalid}
+        describedBy={describedBy}
+      />
+    );
+  }
+  return <PagedRelationPicker {...props} />;
+}
+
+function PagedRelationPicker({ kind, value, change, part, optional }: RelationPickerProps) {
   const [keyword, setKeyword] = useState(''),
     [page, setPage] = useState(1);
   const label = kind === 'topic' ? 'Chủ đề' : 'Nhóm câu hỏi';
@@ -56,9 +72,14 @@ export function RelationPicker({
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
       <label className="api-field">
         {label}
-        <select aria-label={label} required value={value} onChange={(e) => change(e.target.value)}>
-          <option value="" disabled>
-            Chọn {label.toLowerCase()}
+        <select
+          aria-label={label}
+          required={!optional}
+          value={value}
+          onChange={(e) => change(e.target.value)}
+        >
+          <option value="" disabled={!optional}>
+            {optional ? 'Chưa gắn chủ đề' : `Chọn ${label.toLowerCase()}`}
           </option>
           {value && !state.data?.items.some((v) => v.id === value) && (
             <option value={value}>Đang gắn: {value}</option>
@@ -70,7 +91,7 @@ export function RelationPicker({
           ))}
         </select>
       </label>
-      {state.data && (
+      {kind === 'group' && state.data && (
         <div className="api-actions">
           <button type="button" disabled={page <= 1} onClick={() => setPage((n) => n - 1)}>
             Trang lựa chọn trước

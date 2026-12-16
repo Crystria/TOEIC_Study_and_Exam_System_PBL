@@ -1,6 +1,5 @@
 import { Suspense } from 'react';
 import { AuditList } from '@/components/audit-logs/audit-log-list';
-import '@/styles/audit-logs.css';
 
 export const metadata = { title: 'Nhật ký quản trị' };
 

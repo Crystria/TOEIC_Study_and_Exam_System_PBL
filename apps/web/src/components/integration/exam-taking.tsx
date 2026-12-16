@@ -12,6 +12,11 @@ import { Icon } from '../ui/icon';
 
 type Question = ServerAttempt['questions'][number];
 
+function hasPrompt(q: Question) {
+  const text = q.text.trim();
+  return q.part > 2 && !!text && !(q.part === 6 && /^\[\d+\]$/.test(text));
+}
+
 export function ServerExamTaking({
   attempt: a,
   choices,
@@ -98,7 +103,7 @@ export function ServerExamTaking({
     <article
       key={q.id}
       id={`exam-question-${q.id}`}
-      className={`reference-exam-question ${q.id === currentId ? 'is-current' : ''} ${q.part <= 2 || q.part === 6 ? 'is-options-only' : ''}`}
+      className={`reference-exam-question ${q.id === currentId ? 'is-current' : ''} ${hasPrompt(q) ? '' : 'is-options-only'}`}
       tabIndex={-1}
       onFocus={() => setCurrentId(q.id)}
     >
@@ -113,7 +118,7 @@ export function ServerExamTaking({
         >
           {q.orderNo}
         </button>
-        {q.part > 2 && q.part !== 6 && (
+        {hasPrompt(q) && (
           <div className="reference-exam-prompt" data-highlightable>
             <LessonMarkdown content={q.text} idPrefix={`question-${q.id}-`} />
           </div>
@@ -168,6 +173,11 @@ export function ServerExamTaking({
       <div className="reference-exam-layout">
         <section className="reference-exam-main" aria-label={`Nội dung Part ${part}`}>
           <ExamToolbar
+            fullListening={
+              a.mode === 'FULL' && a.fullAudioUrl
+                ? { attemptId: a.attemptId, source: a.fullAudioUrl }
+                : undefined
+            }
             audioTracks={audioTracks}
             audioLabel="Audio toàn bộ phần nghe"
             showAudio={part <= 4}

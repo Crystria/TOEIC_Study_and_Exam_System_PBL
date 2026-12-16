@@ -128,10 +128,17 @@ export const learningApi = {
   },
 };
 export const examApi = {
-  list: (params: URLSearchParams, signal?: AbortSignal) =>
-    gateway(`tests?${query('tests', params)}`, { signal }).then((v) => page(v, parseTest)),
-  detail: (id: string, signal?: AbortSignal) =>
-    gateway(`tests/${segment(id)}`, { signal }).then((v) => matchingId(parseTest(v), id)),
+  list: (params: URLSearchParams, signal?: AbortSignal, includeDrafts = false) =>
+    gateway(
+      `tests?${includeDrafts ? 'includeDrafts=true&' : ''}${query(includeDrafts ? 'adminTests' : 'tests', params)}`,
+      {
+        signal,
+      },
+    ).then((v) => page(v, parseTest)),
+  detail: (id: string, signal?: AbortSignal, includeDrafts = false) =>
+    gateway(`tests/${segment(id)}${includeDrafts ? '?includeDrafts=true' : ''}`, { signal }).then(
+      (v) => matchingId(parseTest(v), id),
+    ),
   result: async (id: string, signal?: AbortSignal) => {
     const result = parseAttempt(await gateway(`attempts/${segment(id)}`, { signal }));
     if (result.attemptId !== id) throw new ContractError('attempt.attemptId');

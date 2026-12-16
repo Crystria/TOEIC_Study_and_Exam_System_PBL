@@ -29,13 +29,19 @@ export interface TopicRecord {
 export interface VocabularyRecord {
   id: string;
   word: string;
+  partOfSpeech: string;
   meaning: string;
   englishDefinition: string;
   pronunciation: string;
   example: string;
   topicId: string;
+  additionalTopicIds?: string[];
   audioId: string;
   imageId: string;
+}
+
+export function vocabularyTopicIds(word: VocabularyRecord) {
+  return [...new Set([word.topicId, ...(word.additionalTopicIds ?? [])].filter(Boolean))];
 }
 export interface QuestionRecord {
   id: string;
@@ -103,11 +109,12 @@ export function canManage(kind: EntityKind, role: DemoRole) {
 }
 export function blankRecord<K extends EntityKind>(kind: K): EntityMap[K] {
   const records: EntityMap = {
-    lessons: { id: '', title: '', category: '', contentMarkdown: '' },
+    lessons: { id: '', title: '', category: 'Ngữ pháp', contentMarkdown: '' },
     topics: { id: '', name: '' },
     vocabulary: {
       id: '',
       word: '',
+      partOfSpeech: '',
       meaning: '',
       englishDefinition: '',
       pronunciation: '',

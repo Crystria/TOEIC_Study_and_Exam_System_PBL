@@ -11,6 +11,9 @@ const {
   AuthorizationStateVerifier,
   validateEvent,
 } = require('../dist');
+const validEvents = require('@toeic/contracts/p0/fixtures/events.valid.json');
+const fullCompleted = validEvents.find((fixture) => fixture.name === 'full-completed');
+assert.ok(fullCompleted, 'Missing full-completed event fixture');
 const pair = generateKeyPairSync('rsa', {
   modulusLength: 2048,
   publicKeyEncoding: { type: 'spki', format: 'pem' },
@@ -130,9 +133,7 @@ test('retry confirms delivery to same consumer before original ack', async () =>
     {
       fields: { routingKey: 'test.submitted.v2' },
       properties: { headers: {} },
-      content: Buffer.from(
-        JSON.stringify(require('@toeic/contracts/p0/fixtures/events.valid.json')[0].data),
-      ),
+      content: Buffer.from(JSON.stringify(fullCompleted.data)),
     },
     async () => {
       throw Error('DB');
@@ -176,8 +177,7 @@ test('poison v2 is dead lettered without calling business handler', async () => 
   assert.deepEqual(calls, ['confirm-dlq', 'ack']);
 });
 test('runtime validators accept golden events and reject semantic invalidity', () => {
-  for (const fixture of require('@toeic/contracts/p0/fixtures/events.valid.json'))
-    assert.ok(validateEvent(fixture.data).endsWith('.v2'));
+  for (const fixture of validEvents) assert.ok(validateEvent(fixture.data).endsWith('.v2'));
   for (const fixture of require('@toeic/contracts/p0/fixtures/events.invalid.json'))
     assert.throws(() => validateEvent(fixture.data), fixture.name);
 });
@@ -227,7 +227,7 @@ test('authorization cache invalidation and dependency outage fail closed', async
 
 test('V2 outbox row and retries preserve the validated envelope event ID', async () => {
   const { writeV2Outbox, outboxRoute } = require('../dist');
-  const envelope = require('../../contracts/p0/fixtures/events.valid.json')[0].data;
+  const envelope = fullCompleted.data;
   let row;
   await writeV2Outbox(
     {

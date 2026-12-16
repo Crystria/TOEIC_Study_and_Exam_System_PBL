@@ -5,6 +5,7 @@ import { createWorkspaceStore } from '../src/lib/demo/workspace-store';
 import {
   blankRecord,
   canManage,
+  vocabularyTopicIds,
   type QuestionRecord,
   type WorkspaceState,
 } from '../src/lib/demo/workspace-model';
@@ -154,38 +155,94 @@ test('persona checks cover all entity commands without implying authentication',
   assert.ok(!canManage('users', content));
   const store = createWorkspaceStore();
   assert.throws(() => store.save('lessons', lesson(), admin));
-  assert.throws(() => store.remove('lessons', store.getSnapshot().lessons[0].id, admin));
   assert.throws(() => store.save('users', store.getSnapshot().users[0], content));
-  for (const kind of ['questions', 'groups', 'tests'] as const) {
+  for (const kind of ['questions', 'groups', 'tests', 'lessons', 'vocabulary', 'topics'] as const) {
     const destination = resolveCmsDestination(`/${kind}/demo-id`);
     assert.ok(destination);
     assert.ok(canViewDemoDestination(destination, admin));
     assert.ok(canViewDemoDestination(destination, content));
     assert.equal(canManage(kind, admin), false);
     assert.equal(canManage(kind, content), true);
+    assert.throws(() => store.remove(kind, 'demo-id', admin), /persona demo/);
   }
 });
-test('lesson title/category/Markdown are required without arbitrary length rules', () => {
+test('lesson title and Markdown are required without arbitrary length rules', () => {
   const s = createWorkspaceSeed();
-  assert.equal(Object.keys(validateRecord('lessons', blankRecord('lessons'), s)).length, 3);
+  assert.deepEqual(Object.keys(validateRecord('lessons', blankRecord('lessons'), s)), [
+    'title',
+    'contentMarkdown',
+  ]);
   assert.deepEqual(
     validateRecord(
       'lessons',
-      { ...lesson(), title: 'a', contentMarkdown: '<script>literal</script>' },
+      { ...lesson(), category: '', title: 'a', contentMarkdown: '<script>literal</script>' },
       s,
     ),
     {},
   );
 });
-test('vocabulary requires existing topic, word and meaning, permits optional fields', () => {
+test('new vocabulary requires word, Vietnamese meaning, and an existing topic', () => {
   const s = createWorkspaceSeed();
   const r = { ...blankRecord('vocabulary'), word: 'a', meaning: 'b', topicId: s.topics[0].id };
   assert.deepEqual(validateRecord('vocabulary', r, s), {});
+  assert.ok(validateRecord('vocabulary', { ...r, topicId: '' }, s).topicId);
   assert.ok(validateRecord('vocabulary', { ...r, topicId: 'missing' }, s).topicId);
   assert.deepEqual(
     validateRecord('vocabulary', { ...r, audioId: 'missing', imageId: 'missing' }, s),
     {},
   );
+  const existing = s.vocabulary[0];
+  assert.ok(validateRecord('vocabulary', { ...existing, topicId: '' }, s).topicId);
+  const legacy = { ...existing, topicId: '' };
+  assert.deepEqual(
+    validateRecord(
+      'vocabulary',
+      { ...legacy, meaning: 'Cập nhật nghĩa' },
+      {
+        ...s,
+        vocabulary: [legacy, ...s.vocabulary.slice(1)],
+      },
+    ),
+    {},
+  );
+});
+
+test('batch vocabulary writes publish all validated records in a single snapshot', () => {
+  const store = createWorkspaceStore();
+  const before = store.getSnapshot();
+  const first = {
+    ...blankRecord('vocabulary'),
+    word: 'warehousing',
+    meaning: 'lưu kho',
+    topicId: before.topics[0].id,
+  };
+  const second = {
+    ...first,
+    word: 'inventory',
+    partOfSpeech: 'noun',
+    pronunciation: '/ˈɪnvəntri/',
+    meaning: 'hàng tồn kho',
+    example: 'The inventory is checked every week.',
+    englishDefinition: 'Goods held in stock.',
+    topicId: before.topics[0].id,
+  };
+  let updates = 0;
+  store.subscribe(() => updates++);
+  assert.throws(() =>
+    store.createVocabularyBatch([first, { ...second, topicId: 'missing' }], content),
+  );
+  assert.throws(() => store.createVocabularyBatch([first, { ...second, topicId: '' }], content));
+  assert.throws(() => store.createVocabularyBatch([first], admin));
+  assert.equal(store.getSnapshot(), before);
+  assert.equal(updates, 0);
+
+  const records = store.createVocabularyBatch([first, second], content);
+  assert.equal(updates, 1);
+  assert.notEqual(records[0].id, records[1].id);
+  assert.deepEqual(store.getSnapshot().vocabulary.slice(0, 2), [
+    { ...first, id: records[0].id },
+    { ...second, id: records[1].id },
+  ]);
 });
 test('topic rename joins immediately; linked topic deletion blocks without mutation', () => {
   const store = createWorkspaceStore();
@@ -200,24 +257,97 @@ test('topic rename joins immediately; linked topic deletion blocks without mutat
   assert.throws(() => store.remove('topics', topic.id, content));
   assert.equal(store.getSnapshot(), before);
 });
-test('clearing a demo topic removes only its words and makes the topic deletable', () => {
+test('clearing a demo topic preserves its words and makes the topic deletable', () => {
   const store = createWorkspaceStore();
   const before = store.getSnapshot();
   const topic = before.topics[0];
-  const remaining = before.vocabulary.filter((word) => word.topicId !== topic.id);
-  assert.throws(() => store.removeTopicVocabulary(topic.id, admin));
+  const assigned = before.vocabulary.filter((word) => word.topicId === topic.id);
+  assert.throws(() => store.detachTopicVocabulary(topic.id, admin));
   assert.equal(store.getSnapshot(), before);
 
-  assert.equal(
-    store.removeTopicVocabulary(topic.id, content),
-    before.vocabulary.length - remaining.length,
+  assert.equal(store.detachTopicVocabulary(topic.id, content), assigned.length);
+  const detached = store.getSnapshot().vocabulary;
+  assert.deepEqual(
+    detached,
+    before.vocabulary.map((word) => (word.topicId === topic.id ? { ...word, topicId: '' } : word)),
   );
-  assert.deepEqual(store.getSnapshot().vocabulary, remaining);
-  assert.equal(store.removeTopicVocabulary(topic.id, content), 0);
+  assert.equal(store.detachTopicVocabulary(topic.id, content), 0);
   assert.ok(store.getSnapshot().topics.some((item) => item.id === topic.id));
 
   store.remove('topics', topic.id, content);
   assert.ok(!store.getSnapshot().topics.some((item) => item.id === topic.id));
+  assert.deepEqual(store.getSnapshot().vocabulary, detached);
+});
+test('a detached demo word appears in the bank and can be attached to a new topic', () => {
+  const store = createWorkspaceStore();
+  const { vocabulary } = store.getSnapshot();
+  const word = vocabulary.find((item) => item.topicId)!;
+  const target = store.save('topics', { id: '', name: 'Reassigned' }, content);
+
+  assert.equal(store.detachTopicVocabulary(target, content, word.id), 0);
+  assert.equal(store.detachTopicVocabulary(word.topicId, content, word.id), 1);
+  const detached = store.getSnapshot();
+  assert.deepEqual(
+    detached.vocabulary.find((item) => item.id === word.id),
+    { ...word, topicId: '' },
+  );
+  const assigned = new URLSearchParams('topicStatus=assigned&size=50');
+  const unassigned = new URLSearchParams('topicStatus=unassigned&size=50');
+  assert.ok(
+    workspacePage('vocabulary', detached, unassigned).items.some(({ id }) => id === word.id),
+  );
+  assert.ok(
+    !workspacePage('vocabulary', detached, assigned).items.some(({ id }) => id === word.id),
+  );
+  assert.ok(
+    workspaceHref('vocabulary', detached, unassigned, word.id).includes('topicStatus=unassigned'),
+  );
+
+  assert.throws(() => store.attachTopicVocabulary(target, [word.id, 'missing-word'], content));
+  assert.throws(() => store.attachTopicVocabulary(target, [word.id], admin));
+  assert.equal(store.getSnapshot(), detached);
+  store.attachTopicVocabulary(target, [word.id], content);
+  const attached = store.getSnapshot();
+  assert.deepEqual(
+    attached.vocabulary.find((item) => item.id === word.id),
+    { ...word, topicId: target },
+  );
+  assert.equal(attached.vocabulary.length, vocabulary.length);
+  assert.ok(workspacePage('vocabulary', attached, assigned).items.some(({ id }) => id === word.id));
+  assert.ok(
+    !workspacePage('vocabulary', attached, unassigned).items.some(({ id }) => id === word.id),
+  );
+});
+test('a demo word can be added to another topic and detached independently', () => {
+  const store = createWorkspaceStore();
+  const { vocabulary } = store.getSnapshot();
+  const [assigned, unassigned] = vocabulary.filter((item) => item.topicId);
+  const target = store.save('topics', { id: '', name: 'Another topic' }, content);
+  store.detachTopicVocabulary(unassigned.topicId, content, unassigned.id);
+
+  assert.equal(store.attachTopicVocabulary(target, [assigned.id, unassigned.id], content), 2);
+  assert.equal(store.attachTopicVocabulary(target, [assigned.id, assigned.id], content), 0);
+  const attached = store.getSnapshot();
+  const readWord = () => store.getSnapshot().vocabulary.find((item) => item.id === assigned.id)!;
+  assert.deepEqual(vocabularyTopicIds(readWord()), [assigned.topicId, target]);
+  assert.deepEqual(
+    vocabularyTopicIds(attached.vocabulary.find((item) => item.id === unassigned.id)!),
+    [target],
+  );
+  assert.equal(attached.vocabulary.length, vocabulary.length);
+  assert.throws(() => store.remove('topics', target, content));
+  for (const topicId of [assigned.topicId, target]) {
+    const items = workspacePage('vocabulary', attached, new URLSearchParams({ topicId })).items;
+    assert.ok(items.some((item) => item.id === assigned.id));
+  }
+
+  store.save('vocabulary', { ...assigned, meaning: 'Updated meaning' }, content);
+  assert.deepEqual(vocabularyTopicIds(readWord()), [assigned.topicId, target]);
+  assert.equal(store.detachTopicVocabulary(assigned.topicId, content, assigned.id), 1);
+  assert.deepEqual(vocabularyTopicIds(readWord()), [target]);
+  const unassignedQuery = new URLSearchParams('topicStatus=unassigned&size=50');
+  const remaining = workspacePage('vocabulary', store.getSnapshot(), unassignedQuery).items;
+  assert.ok(!remaining.some((item) => item.id === assigned.id));
 });
 test('all Parts enforce four options and one explicit answer, retaining Part 5 rules', () => {
   const s = withMedia();
@@ -437,6 +567,9 @@ test('RAM lists retain filtering and clamp page after deletion', () => {
   const r = workspacePage('lessons', s, new URLSearchParams('page=999'));
   assert.equal(r.page, r.totalPages);
   assert.ok(r.canonical.includes('page=' + r.totalPages));
+  const lessons = workspacePage('lessons', s, new URLSearchParams('category=old'));
+  assert.equal(lessons.total, s.lessons.length);
+  assert.equal(lessons.canonical, '/lessons?demoRole=CONTENT_ADMIN');
   const v = workspacePage('vocabulary', s, new URLSearchParams('topicId=unknown'));
   assert.equal(v.total, 0);
 });

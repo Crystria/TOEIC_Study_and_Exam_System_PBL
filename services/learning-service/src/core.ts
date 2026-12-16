@@ -38,11 +38,16 @@ export async function event(
     payload,
   });
 }
-export async function activeVocabulary(tx: Tx, id: string) {
-  const locked = await tx.$queryRaw<
-    Array<{ id: string }>
-  >`SELECT v.id FROM vocabularies v JOIN vocabulary_topics t ON t.id=v.topic_id WHERE v.id=${id} AND v.deleted_at IS NULL AND t.deleted_at IS NULL FOR SHARE OF v,t`;
+export async function activeVocabulary(tx: Tx, id: string, topicId?: string) {
+  const locked = await tx.$queryRaw<Array<{ topicId: string }>>`SELECT m.topic_id AS "topicId"
+    FROM vocabularies v
+    JOIN vocabulary_topic_memberships m ON m.vocabulary_id = v.id
+    JOIN vocabulary_topics t ON t.id = m.topic_id
+    WHERE v.id = ${id} AND v.deleted_at IS NULL AND t.deleted_at IS NULL
+    FOR SHARE OF v, m, t`;
   if (!locked.length) fail(404, 'VOCABULARY_NOT_FOUND');
+  if (topicId && !locked.some((membership) => membership.topicId === topicId))
+    fail(404, 'CONTENT_NOT_FOUND');
   return tx.vocabulary.findUniqueOrThrow({ where: { id } });
 }
 export async function idempotent<T>(

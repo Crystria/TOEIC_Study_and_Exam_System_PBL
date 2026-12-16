@@ -40,37 +40,7 @@ export function EntityFields({
   setMembers: (ids: string[]) => void;
 }) {
   const { state } = useWorkspace();
-  if (kind === 'lessons') {
-    const r = draft as EntityMap['lessons'];
-    return (
-      <>
-        <Field
-          name="title"
-          label="Tiêu đề bài học *"
-          value={r.title}
-          onChange={(title) => onChange({ ...r, title })}
-          error={errors.title}
-        />
-        <Field
-          name="category"
-          label="Chuyên mục *"
-          value={r.category}
-          onChange={(category) => onChange({ ...r, category })}
-          error={errors.category}
-          hint="Tên chuyên mục tự nhập; không ánh xạ sang level của backend."
-        />
-        <Field
-          name="contentMarkdown"
-          label="Nội dung Markdown *"
-          value={r.contentMarkdown}
-          onChange={(contentMarkdown) => onChange({ ...r, contentMarkdown })}
-          error={errors.contentMarkdown}
-          multiline
-          hint="Hỗ trợ tiêu đề #, danh sách -, **in đậm**, `code`, khối code và liên kết HTTPS/HTTP. HTML hiển thị dạng chữ, ảnh Markdown không tự tải."
-        />
-      </>
-    );
-  }
+  if (kind === 'lessons') return null;
   if (kind === 'topics') {
     const r = draft as EntityMap['topics'];
     return (
@@ -85,6 +55,10 @@ export function EntityFields({
   }
   if (kind === 'vocabulary') {
     const r = draft as EntityMap['vocabulary'];
+    const unassigned = state.vocabulary.some((word) => word.id === r.id && !word.topicId);
+    const otherTopics = state.topics
+      .filter((topic) => topic.id !== r.topicId && r.additionalTopicIds?.includes(topic.id))
+      .map((topic) => topic.name || topic.id);
     return (
       <>
         <Field
@@ -95,11 +69,30 @@ export function EntityFields({
           error={errors.word}
         />
         <Field
+          name="partOfSpeech"
+          label="Từ loại"
+          value={r.partOfSpeech}
+          onChange={(partOfSpeech) => onChange({ ...r, partOfSpeech })}
+        />
+        <Field
+          name="pronunciation"
+          label="Phiên âm"
+          value={r.pronunciation}
+          onChange={(pronunciation) => onChange({ ...r, pronunciation })}
+        />
+        <Field
           name="meaning"
           label="Nghĩa tiếng Việt *"
           value={r.meaning}
           onChange={(meaning) => onChange({ ...r, meaning })}
           error={errors.meaning}
+          multiline
+        />
+        <Field
+          name="example"
+          label="Ví dụ"
+          value={r.example}
+          onChange={(example) => onChange({ ...r, example })}
           multiline
         />
         <Field
@@ -110,26 +103,16 @@ export function EntityFields({
           multiline
         />
         <Field
-          name="pronunciation"
-          label="Phiên âm IPA"
-          value={r.pronunciation}
-          onChange={(pronunciation) => onChange({ ...r, pronunciation })}
-        />
-        <Field
-          name="example"
-          label="Ví dụ"
-          value={r.example}
-          onChange={(example) => onChange({ ...r, example })}
-          multiline
-        />
-        <Field
           name="topicId"
-          label="Chủ đề *"
+          label={unassigned ? 'Chủ đề' : 'Chủ đề *'}
           value={r.topicId}
           onChange={(topicId) => onChange({ ...r, topicId })}
           error={errors.topicId}
+          hint={otherTopics.length ? `Cũng thuộc ${otherTopics.join(', ')}.` : undefined}
         >
-          <option value="">Chọn chủ đề</option>
+          <option value="" disabled={!unassigned}>
+            {unassigned ? 'Chưa có chủ đề' : 'Chọn chủ đề'}
+          </option>
           {r.topicId && !state.topics.some((t) => t.id === r.topicId) && (
             <option value={r.topicId}>Chủ đề không còn tồn tại</option>
           )}

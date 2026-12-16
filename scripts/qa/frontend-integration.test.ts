@@ -36,6 +36,7 @@ import { examWritesEnabled, isExamMutation } from '../../apps/web/src/lib/integr
 import {
   cmsContentWritesEnabled,
   MAX_VOCABULARY_IMPORT_BYTES,
+  vocabularyDuplicateCheckPath,
   vocabularyWorkbookImportPath,
 } from '../../apps/web/src/lib/integration/cms-access';
 import { query } from '../../apps/web/src/lib/integration/query';
@@ -59,6 +60,8 @@ import {
 import {
   contentApi,
   bankApi,
+  getVocabularyLookupFailure,
+  MAX_TOPIC_VOCABULARY_ASSIGNMENT_SIZE,
   parseContent,
   parseGroup,
   emptyQuestion,
@@ -1103,9 +1106,21 @@ test('CMS content CRUD works with account writes disabled', async () => {
   ])
     assert.equal((await bridge(path, 'POST', {}, config)).status, 200);
   const topicWordsPath = 'learning/admin/vocabulary-topics/content-id/vocabularies';
+  const assignment = { vocabularyIds: ['word-1', 'word-2'] };
+  assert.equal((await bridge(topicWordsPath, 'POST', assignment, config)).status, 200);
+  assert.deepEqual(calls.at(-1), {
+    path: `http://127.0.0.1:3999/api/v1/${topicWordsPath}`,
+    method: 'POST',
+  });
   assert.equal((await bridge(topicWordsPath, 'DELETE', undefined, config)).status, 200);
   assert.deepEqual(calls.at(-1), {
     path: `http://127.0.0.1:3999/api/v1/${topicWordsPath}`,
+    method: 'DELETE',
+  });
+  const topicWordPath = `${topicWordsPath}/word-1`;
+  assert.equal((await bridge(topicWordPath, 'DELETE', undefined, config)).status, 200);
+  assert.deepEqual(calls.at(-1), {
+    path: `http://127.0.0.1:3999/api/v1/${topicWordPath}`,
     method: 'DELETE',
   });
   const before = calls.length;
@@ -1114,20 +1129,38 @@ test('CMS content CRUD works with account writes disabled', async () => {
   assert.equal(calls.length, before);
 });
 
-test('deleting all words in a topic requires the CMS, content writes and CONTENT_ADMIN', async () => {
+test('topic membership changes require the CMS, content writes and CONTENT_ADMIN', async () => {
   const path = 'learning/admin/vocabulary-topics/content-id/vocabularies';
   const fetcher: BridgeConfig['fetcher'] = async (input) => {
     assert.ok(String(input).endsWith('/users/me'));
     return json({ ...user, roles: ['SYSTEM_ADMIN'] });
   };
   const config = cfg(fetcher, { app: 'cms', contentWritesEnabled: true });
-  assert.equal((await bridge(path, 'DELETE', undefined, config)).status, 403);
   assert.equal((await bridge(path, 'GET', undefined, config)).status, 501);
-  assert.equal(
-    (await bridge(path, 'DELETE', undefined, { ...config, contentWritesEnabled: false })).status,
-    503,
-  );
-  assert.equal((await bridge(path, 'DELETE', undefined, { ...config, app: 'web' })).status, 501);
+  assert.equal((await bridge(`${path}/word-1`, 'POST', {}, config)).status, 501);
+  for (const [target, method] of [
+    [path, 'POST'],
+    [path, 'DELETE'],
+    [`${path}/word-1`, 'DELETE'],
+  ]) {
+    const body = method === 'POST' ? { vocabularyIds: ['word-1', 'word-2'] } : undefined;
+    assert.equal((await bridge(target, method, body, config)).status, 403);
+    assert.equal(
+      (await bridge(target, method, body, { ...config, contentWritesEnabled: false })).status,
+      503,
+    );
+    assert.equal((await bridge(target, method, body, { ...config, app: 'web' })).status, 501);
+  }
+});
+
+test('only the CMS vocabulary query forwards the destination-topic exclusion', () => {
+  const params = new URLSearchParams({
+    excludeTopicId: 'topic-1',
+    topicStatus: 'assigned',
+    page: '2',
+  });
+  assert.equal(query('adminWords', params), 'excludeTopicId=topic-1&topicStatus=assigned&page=2');
+  assert.equal(query('words', params), 'page=2');
 });
 
 test('CMS content writes enforce role, session, account status and same-origin checks', async () => {
@@ -1183,7 +1216,7 @@ test('CMS content writes enforce role, session, account status and same-origin c
   assert.equal(mutations, 0);
 });
 
-test('CMS exam content writes require CONTENT_ADMIN while SYSTEM_ADMIN can read each part', async () => {
+test('CMS learning and exam content writes require CONTENT_ADMIN while SYSTEM_ADMIN can read', async () => {
   for (const roles of [['SYSTEM_ADMIN'], ['CONTENT_ADMIN'], ['SYSTEM_ADMIN', 'CONTENT_ADMIN']]) {
     const calls: Array<{ path: string; method: string }> = [];
     const config = cfg(
@@ -1201,6 +1234,12 @@ test('CMS exam content writes require CONTENT_ADMIN while SYSTEM_ADMIN can read 
       'tests/content-id/parts',
       'questions/details',
       'question-groups/details',
+      'learning/admin/lessons',
+      'learning/admin/lessons/content-id',
+      'learning/admin/vocabularies',
+      'learning/admin/vocabularies/content-id',
+      'learning/admin/vocabulary-topics',
+      'learning/admin/vocabulary-topics/content-id',
     ]) {
       assert.equal((await bridge(path, 'GET', undefined, config)).status, 200);
       assert.deepEqual(calls.at(-1), { path, method: 'GET' });
@@ -1217,6 +1256,17 @@ test('CMS exam content writes require CONTENT_ADMIN while SYSTEM_ADMIN can read 
       ['question-groups/content-id', 'PATCH'],
       ['question-groups/content-id', 'DELETE'],
       ['question-groups/content-id/media/presign', 'POST'],
+      ['learning/admin/lessons', 'POST'],
+      ['learning/admin/lessons/content-id', 'PATCH'],
+      ['learning/admin/lessons/content-id', 'DELETE'],
+      ['learning/admin/vocabularies', 'POST'],
+      ['learning/admin/vocabularies/content-id', 'PATCH'],
+      ['learning/admin/vocabularies/content-id', 'DELETE'],
+      ['learning/admin/vocabulary-topics', 'POST'],
+      ['learning/admin/vocabulary-topics/content-id', 'PATCH'],
+      ['learning/admin/vocabulary-topics/content-id', 'DELETE'],
+      ['learning/vocabularies/content-id/media/presign', 'POST'],
+      ['learning/vocabularies/content-id/media/confirm', 'POST'],
     ]) {
       const before = calls.length;
       const response = await bridge(path, method, {}, config);
@@ -1228,6 +1278,22 @@ test('CMS exam content writes require CONTENT_ADMIN while SYSTEM_ADMIN can read 
         assert.equal((await response.json()).code, 'INSUFFICIENT_PERMISSIONS');
         assert.equal(calls.length, before, 'A rejected content write must never reach the Gateway');
       }
+    }
+  }
+});
+
+test('CMS learning lists and details remain restricted to admins', async () => {
+  const config = cfg(
+    async (input) => {
+      assert.ok(String(input).endsWith('/users/me'));
+      return json({ ...user, roles: ['USER'] });
+    },
+    { app: 'cms' },
+  );
+  for (const collection of ['lessons', 'vocabularies', 'vocabulary-topics']) {
+    for (const suffix of ['', '/content-id']) {
+      const path = 'learning/admin/' + collection + suffix;
+      assert.equal((await bridge(path, 'GET', undefined, config)).status, 403);
     }
   }
 });
@@ -1259,6 +1325,33 @@ test('CMS read-only override blocks content even when account writes are enabled
   ])
     assert.equal((await bridge(path, method, {}, config)).status, 503);
 });
+test('Vocabulary duplicate lookup is available to content admins when writes are disabled', async () => {
+  const body = { words: [' Café '] };
+  let roles = ['CONTENT_ADMIN'];
+  let checks = 0;
+  const config = cfg(
+    async (input, init) => {
+      if (String(input).endsWith('/users/me')) return json({ ...user, roles });
+      assert.equal(String(input).split('/api/v1/')[1], vocabularyDuplicateCheckPath);
+      assert.equal(init?.method, 'POST');
+      assert.equal(init?.body, JSON.stringify(body));
+      checks++;
+      return json({ duplicateWords: ['café'] });
+    },
+    { app: 'cms', writesEnabled: false, contentWritesEnabled: false },
+  );
+  const result = await bridge(vocabularyDuplicateCheckPath, 'POST', body, config);
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { duplicateWords: ['café'] });
+  assert.equal(
+    (await bridge(vocabularyDuplicateCheckPath, 'POST', body, { ...config, app: 'web' })).status,
+    501,
+  );
+  roles = ['SYSTEM_ADMIN'];
+  assert.equal((await bridge(vocabularyDuplicateCheckPath, 'POST', body, config)).status, 403);
+  assert.equal(checks, 1);
+});
+
 test('Vocabulary workbook import alone accepts larger CMS JSON bodies and forwards its key', async () => {
   const key = 'workbook-import-test';
   const body = { sample: 'ộ'.repeat(500_000) };
@@ -1392,19 +1485,24 @@ test('question detail uses correctOption and source option codes', () => {
   assert.equal(q.options.length, 3);
   assert.equal(q.options[1].isCorrect, true);
 });
-test('audit uses actorUserId/targetUserId and before/after payloads', () => {
-  assert.equal(
-    parseAudit({
-      auditId: 'a',
-      actorUserId: 'u',
-      targetUserId: 'v',
-      action: 'CHANGE',
-      occurredAt: '2026-11-03T00:00:00Z',
-      beforeData: {},
-      afterData: {},
-    }).resourceId,
-    'v',
-  );
+test('audit parses display names and supports earlier responses without them', () => {
+  const entry = {
+    auditId: 'a',
+    actorUserId: 'u',
+    targetUserId: 'v',
+    action: 'USER_ROLES_CHANGED',
+    occurredAt: '2026-11-03T00:00:00Z',
+    beforeData: {},
+    afterData: {},
+  };
+  const named = parseAudit({ ...entry, actorName: 'Nguyễn An', targetName: 'Trần Bình' });
+  assert.equal(named.actorId, 'u');
+  assert.equal(named.resourceId, 'v');
+  assert.equal(named.actorName, 'Nguyễn An');
+  assert.equal(named.targetName, 'Trần Bình');
+  assert.deepEqual(named.metadata, { before: {}, after: {} });
+  assert.equal(parseAudit(entry).actorName, null);
+  assert.equal(parseAudit(entry).targetName, null);
 });
 test('media must be a supplied full HTTP(S) URL; keys never become URLs', () => {
   for (const s of [
@@ -1527,6 +1625,72 @@ test('ambiguous failures differ from validation failures; validation maps only k
     { password: 'Server từ chối giá trị này. Vui lòng kiểm tra lại.' },
   );
 });
+test('CMS vocabulary lookup distinguishes duplicates, invalid data and unavailable lookup', async (t) => {
+  const input = '  CAFE\u0301  ';
+  let status = 200;
+  let response: unknown = { duplicateWords: ['café'] };
+  t.mock.method(globalThis, 'fetch', async (path: string, options: RequestInit) => {
+    assert.equal(path, `/api/frontend/${vocabularyDuplicateCheckPath}`);
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(String(options.body)), { words: [input] });
+    return json(response, status);
+  });
+
+  assert.deepEqual(await contentApi.findExistingVocabularyWords([input]), ['café']);
+  response = { duplicateWords: [] };
+  assert.deepEqual(await contentApi.findExistingVocabularyWords([input]), []);
+  response = { duplicateWords: ['unrelated'] };
+  await assert.rejects(contentApi.findExistingVocabularyWords([input]), ContractError);
+
+  response = { code: 'GATEWAY_ERROR' };
+  for (const [code, message] of [
+    [400, /Dữ liệu từ vựng không hợp lệ/],
+    [422, /Dữ liệu từ vựng không hợp lệ/],
+    [404, /Máy chủ chưa hỗ trợ kiểm tra từ trùng/],
+    [503, /Chưa thể kiểm tra từ trùng/],
+  ] as const) {
+    status = code;
+    await assert.rejects(contentApi.findExistingVocabularyWords([input]), (error: unknown) =>
+      message.test(getVocabularyLookupFailure(error)),
+    );
+  }
+});
+
+test('CMS requires a topic when creating vocabulary and checks the acknowledgement', async (t) => {
+  const input = {
+    word: 'fixture',
+    definition: 'vật cố định',
+    partOfSpeech: 'noun',
+    phonetic: '/ˈfɪkstʃər/',
+    example: '',
+    englishDefinition: 'An item fixed in place.',
+  };
+  const selectedTopic = wireWord.topicId;
+  let returnedTopic: string | null = null;
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async (path: string, options: RequestInit) => {
+    requests++;
+    assert.equal(path, '/api/frontend/learning/admin/vocabularies/bulk');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(String(options.body)), {
+      topicId: selectedTopic,
+      rejectExistingWords: true,
+      items: [{ ...input, example: null }],
+    });
+    return json({ items: [{ ...input, vocabularyId: 'submitted-word', topicId: returnedTopic }] });
+  });
+
+  await assert.rejects(contentApi.createVocabularyBatch('', [input], 'warehouse-key'), /chủ đề/);
+  assert.equal(requests, 0);
+  await assert.rejects(
+    contentApi.createVocabularyBatch(selectedTopic, [input], 'topic-key'),
+    ContractError,
+  );
+  returnedTopic = selectedTopic;
+  const [assigned] = await contentApi.createVocabularyBatch(selectedTopic, [input], 'topic-key');
+  assert.equal(assigned.fields.topicId, selectedTopic);
+});
+
 test('repositories verify acknowledgement identity, revisions and current request DTOs', async () => {
   const original = globalThis.fetch;
   const seen: { path: string; init?: RequestInit }[] = [];
@@ -1763,6 +1927,133 @@ test('topic CRUD preserves active-word count, trims names and retains the creati
   }
 });
 
+test('CMS filters vocabulary and detaches a word from only the requested topic', async (t) => {
+  const collection = '/api/frontend/learning/admin/vocabularies';
+  const topicWords = '/api/frontend/learning/admin/vocabulary-topics/topic-1/vocabularies';
+  const business = { topicId: 'topic-1', topicName: 'Business' };
+  const meetings = { topicId: 'topic-2', topicName: 'Meetings' };
+  const unassigned = { topicId: null, topicName: null, topicIds: [] };
+  const word = { vocabularyId: 'word-1', word: 'invoice', definition: 'hóa đơn' };
+  const calls: { method: string; path: string; body: unknown }[] = [];
+  let memberships = [business, meetings];
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    const body = init.body ? JSON.parse(String(init.body)) : null;
+    calls.push({ method: init.method ?? 'GET', path, body });
+    if (init.method === 'DELETE' && path === `${topicWords}/word-1`) {
+      memberships = memberships.filter((member) => member !== business);
+      return json({ success: true, deletedCount: 1 });
+    }
+    if (init.method === 'DELETE') return json({ success: true, deletedCount: 2 });
+    const fields = path.includes('topicStatus=unassigned')
+      ? unassigned
+      : {
+          ...memberships[0],
+          topics: memberships,
+          topicIds: memberships.map(({ topicId }) => topicId),
+        };
+    const item = { ...word, ...fields };
+    return json(
+      path === `${collection}/word-1` ? item : { items: [item], page: 1, size: 10, total: 1 },
+    );
+  });
+
+  const assigned = await contentApi.list(
+    'vocabulary',
+    new URLSearchParams('topicStatus=assigned&excludeTopicId=current-topic'),
+  );
+  assert.equal(assigned.items[0].topicName, 'Business');
+  assert.deepEqual(assigned.items[0].topics, [business, meetings]);
+  assert.deepEqual(parseContent('vocabulary', { ...word, ...business }).topics, [business]);
+  assert.equal(await contentApi.removeTopicVocabulary('topic-1', 'word-1'), 1);
+  assert.deepEqual((await contentApi.read('vocabulary', 'word-1')).topics, [meetings]);
+  const unassignedPage = await contentApi.list(
+    'vocabulary',
+    new URLSearchParams('keyword=invoice&topicStatus=unassigned&page=1&size=10'),
+  );
+  assert.equal(unassignedPage.items[0].id, 'word-1');
+  assert.deepEqual(unassignedPage.items[0].topics, []);
+  assert.equal(unassignedPage.items[0].fields.definition, word.definition);
+  assert.equal(await contentApi.removeTopicVocabulary('topic-1'), 2);
+  assert.deepEqual(calls, [
+    {
+      method: 'GET',
+      path: `${collection}?excludeTopicId=current-topic&topicStatus=assigned`,
+      body: null,
+    },
+    {
+      method: 'DELETE',
+      path: `${topicWords}/word-1`,
+      body: null,
+    },
+    { method: 'GET', path: `${collection}/word-1`, body: null },
+    {
+      method: 'GET',
+      path: `${collection}?keyword=invoice&topicStatus=unassigned&page=1&size=10`,
+      body: null,
+    },
+    {
+      method: 'DELETE',
+      path: topicWords,
+      body: null,
+    },
+  ]);
+  assert.equal(query('words', new URLSearchParams('topicStatus=unassigned')), '');
+  assert.throws(() => query('adminWords', new URLSearchParams('topicStatus=all')), ContractError);
+});
+
+test('CMS assigns selected words to a topic in one request and validates the count', async (t) => {
+  const ids = ['word-1', 'word-2'];
+  let assignedCount = ids.length;
+  const submit = t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    assert.equal(path, '/api/frontend/learning/admin/vocabulary-topics/topic-1/vocabularies');
+    assert.equal(init.method, 'POST');
+    assert.deepEqual(JSON.parse(String(init.body)), { vocabularyIds: ids });
+    return json({ success: true, assignedCount });
+  });
+  await contentApi.assignTopicVocabularies('topic-1', [...ids, ids[0]]);
+  assert.equal(submit.mock.callCount(), 1);
+  await assert.rejects(contentApi.assignTopicVocabularies('topic-1', []), ContractError);
+  await assert.rejects(
+    contentApi.assignTopicVocabularies(
+      'topic-1',
+      Array.from({ length: MAX_TOPIC_VOCABULARY_ASSIGNMENT_SIZE + 1 }, (_, i) => `word-${i}`),
+    ),
+    ContractError,
+  );
+  assert.equal(submit.mock.callCount(), 1);
+  assignedCount = 1;
+  await assert.rejects(contentApi.assignTopicVocabularies('topic-1', ids), ContractError);
+});
+
+test('CMS lesson writes supply the creation category and omit it on edits', async (t) => {
+  const lessonTitle = 'Grammar lesson';
+  const contentMarkdown = '# New content';
+  const savedLesson = { lessonId: 'lesson-1', lessonTitle, contentMarkdown, status: 'DRAFT' };
+  const withoutCategory = { lessonTitle, contentMarkdown, status: 'DRAFT' };
+
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (init.method === 'POST') {
+      assert.equal(path, '/api/frontend/learning/admin/lessons');
+      assert.deepEqual(body, { ...withoutCategory, category: 'Ngữ pháp' });
+      return json({ ...savedLesson, category: 'Ngữ pháp' });
+    }
+    assert.equal(init.method, 'PATCH');
+    assert.equal(path, '/api/frontend/learning/admin/lessons/lesson-1');
+    assert.deepEqual(body, withoutCategory);
+    return json({ ...savedLesson, category: 'Existing category' });
+  });
+
+  await contentApi.save('lessons', withoutCategory, 'lesson-create-key');
+  const edited = await contentApi.save(
+    'lessons',
+    { ...withoutCategory, category: 'Stale category' },
+    'unused-patch-key',
+    savedLesson.lessonId,
+  );
+  assert.equal(edited.fields.category, 'Existing category');
+});
+
 test('topic deletion explains a nonempty topic through the real bridge error envelope', () => {
   const message = topicErrorMessage(
     new GatewayError(409, 'Generic conflict', {
@@ -1829,6 +2120,23 @@ test('lesson reload finds the acknowledged revision on a later ready projection 
   } finally {
     globalThis.fetch = old;
   }
+});
+
+test('CMS account lookup combines role, status and keyword with paging', () => {
+  const params = new URLSearchParams({
+    keyword: 'minh',
+    role: 'CONTENT_ADMIN',
+    status: 'ACTIVE',
+    page: '2',
+    size: '9',
+    demoRole: 'SYSTEM_ADMIN',
+  });
+  assert.equal(
+    query('users', params),
+    'keyword=minh&status=ACTIVE&role=CONTENT_ADMIN&page=2&size=9',
+  );
+  params.set('role', '');
+  assert.equal(query('users', params), 'keyword=minh&status=ACTIVE&page=2&size=9');
 });
 
 test('CMS role/status changes require an acknowledgment of the requested state', async () => {

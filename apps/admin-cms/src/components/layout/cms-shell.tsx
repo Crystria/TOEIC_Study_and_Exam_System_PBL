@@ -30,20 +30,28 @@ export function CmsShell({ children, apiAccount }: { children: ReactNode; apiAcc
     : parseDemoRole(search.get('demoRole'));
   const persona = DEMO_PERSONAS[role];
   const destination = resolveCmsDestination(pathname);
-  const apiSection =
-    apiAccount && /^\/(groups|topics)(?:\/|$)/.test(pathname)
-      ? `/${pathname.split('/')[1]}`
-      : undefined;
+  const systemAdmin = apiAccount
+    ? apiAccount.roles.includes('SYSTEM_ADMIN') &&
+      (role === 'SYSTEM_ADMIN' || destination?.role === 'SYSTEM_ADMIN')
+    : role === 'SYSTEM_ADMIN';
+  const apiGroup = !!apiAccount && /^\/groups(?:\/|$)/.test(pathname);
   const questionId = pathname.startsWith('/questions/') ? pathname.split('/')[2] : undefined;
   const questionFromTest = questionId && questionId !== 'new' && search.get('fromTest')?.trim();
-  const activePath = questionFromTest ? '/tests' : (apiSection ?? destination?.href ?? pathname);
+  const activePath = questionFromTest
+    ? '/tests'
+    : apiGroup
+      ? '/groups'
+      : (destination?.href ?? pathname);
   const sectionLabel = questionFromTest
     ? 'Câu hỏi'
-    : apiSection === '/groups'
+    : apiGroup
       ? 'Nhóm câu hỏi'
-      : apiSection === '/topics'
-        ? 'Chủ đề từ vựng'
-        : (destination?.label ?? 'CMS demo');
+      : (destination?.label ?? (pathname === '/account/password' ? 'Đổi mật khẩu' : 'CMS demo'));
+  const accountNames = apiAccount?.fullName.trim().split(/\s+/) ?? [];
+  const accountInitials =
+    accountNames.length > 1
+      ? `${accountNames[0][0]}${accountNames.at(-1)?.[0] ?? ''}`.toLocaleUpperCase('vi')
+      : apiAccount?.fullName.slice(0, 2).toLocaleUpperCase('vi');
   const drawer = useRef<HTMLDialogElement>(null);
   const account = useRef<HTMLDetailsElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -109,12 +117,17 @@ export function CmsShell({ children, apiAccount }: { children: ReactNode; apiAcc
   }
 
   return (
-    <div className="cms-shell">
+    <div className="cms-shell" data-system-admin={systemAdmin || undefined}>
       <Link href="#cms-main" className="cms-skip">
         Đến nội dung chính
       </Link>
       <aside id="cms-desktop-sidebar" className="cms-desktop-sidebar">
-        <Sidebar pathname={activePath} role={role} roles={apiAccount?.roles} />
+        <Sidebar
+          pathname={activePath}
+          role={role}
+          roles={apiAccount?.roles}
+          systemAdmin={systemAdmin}
+        />
       </aside>
       <dialog
         ref={drawer}
@@ -146,12 +159,13 @@ export function CmsShell({ children, apiAccount }: { children: ReactNode; apiAcc
             aria-label="Đóng menu"
             onClick={closeDrawer}
           >
-            ×
+            {systemAdmin ? <Icon name="close" /> : '×'}
           </button>
           <Sidebar
             pathname={activePath}
             role={role}
             roles={apiAccount?.roles}
+            systemAdmin={systemAdmin}
             onNavigate={closeDrawer}
           />
         </div>
@@ -159,8 +173,11 @@ export function CmsShell({ children, apiAccount }: { children: ReactNode; apiAcc
       <div className="cms-workspace">
         <header className="cms-header">
           <div className="cms-header-start">
-            <div>
-              <span className="cms-eyebrow">KHÔNG GIAN QUẢN TRỊ</span>
+            <div className={systemAdmin ? 'sys-header-location' : undefined}>
+              <span className="cms-eyebrow">
+                {systemAdmin ? 'Quản trị hệ thống' : 'KHÔNG GIAN QUẢN TRỊ'}
+              </span>
+              {systemAdmin && <Icon name="chevron" />}
               <p>{sectionLabel}</p>
             </div>
           </div>
@@ -194,13 +211,25 @@ export function CmsShell({ children, apiAccount }: { children: ReactNode; apiAcc
             >
               <summary aria-label={apiAccount ? 'Tài khoản quản trị' : 'Tài khoản demo'}>
                 <span className="cms-avatar" aria-hidden="true">
-                  {apiAccount ? apiAccount.fullName.slice(0, 2).toUpperCase() : persona.initials}
+                  {apiAccount
+                    ? systemAdmin
+                      ? accountInitials || 'QT'
+                      : apiAccount.fullName.slice(0, 2).toUpperCase()
+                    : persona.initials}
                 </span>
                 <span className="cms-account-text">
                   {apiAccount?.fullName ?? 'Nhân vật demo'}
-                  <small>{apiAccount?.roles.join(', ') ?? persona.label}</small>
+                  <small>
+                    {systemAdmin
+                      ? DEMO_PERSONAS.SYSTEM_ADMIN.label
+                      : (apiAccount?.roles.join(', ') ?? persona.label)}
+                  </small>
                 </span>
-                <span aria-hidden="true">⌄</span>
+                {systemAdmin ? (
+                  <Icon name="down" width="14" height="14" />
+                ) : (
+                  <span aria-hidden="true">⌄</span>
+                )}
               </summary>
               <div className="cms-account-panel">
                 <strong>{apiAccount?.email ?? persona.name}</strong>
@@ -223,8 +252,12 @@ export function CmsShell({ children, apiAccount }: { children: ReactNode; apiAcc
         {!apiAccount && (
           <div className="cms-demo-toolbar">
             <div>
-              <span className="cms-badge">CMS DEMO</span>
-              <p>Chưa xác thực tài khoản · Chưa kết nối API</p>
+              <span className="cms-badge">{systemAdmin ? 'Chế độ demo' : 'CMS DEMO'}</span>
+              <p>
+                {systemAdmin
+                  ? 'Dữ liệu mẫu trong phiên này'
+                  : 'Chưa xác thực tài khoản · Chưa kết nối API'}
+              </p>
             </div>
             <div className="cms-role-control">
               <label htmlFor="cms-demo-role">Vai trò xem thử UI</label>
@@ -266,11 +299,13 @@ export function CmsShell({ children, apiAccount }: { children: ReactNode; apiAcc
             </section>
           )}
         </main>
-        <footer className="cms-workspace-footer">
-          {apiAccount
-            ? 'Dữ liệu từ server qua Gateway · Không thay dữ liệu lỗi bằng bản mẫu'
-            : 'Bản xem thử giao diện · Cập nhật chỉ trong RAM, reload khôi phục mẫu · Chưa lưu lên server'}
-        </footer>
+        {!systemAdmin && (
+          <footer className="cms-workspace-footer">
+            {apiAccount
+              ? 'Dữ liệu từ server qua Gateway · Không thay dữ liệu lỗi bằng bản mẫu'
+              : 'Bản xem thử giao diện · Cập nhật chỉ trong RAM, reload khôi phục mẫu · Chưa lưu lên server'}
+          </footer>
+        )}
       </div>
     </div>
   );

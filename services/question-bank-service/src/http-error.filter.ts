@@ -17,7 +17,14 @@ export class HttpErrorFilter implements ExceptionFilter {
     const body = typeof response === 'object' ? (response as Record<string, unknown>) : {};
     res.status(status).json({
       statusCode: status,
-      code: status === 409 ? 'CONFLICT' : status === 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR',
+      code:
+        body.code === 'QUESTION_IN_USE' || body.code === 'QUESTION_USAGE_UNAVAILABLE'
+          ? body.code
+          : status === 409
+            ? 'CONFLICT'
+            : status === 500
+              ? 'INTERNAL_ERROR'
+              : 'REQUEST_ERROR',
       message:
         body.message ??
         (typeof response === 'string'

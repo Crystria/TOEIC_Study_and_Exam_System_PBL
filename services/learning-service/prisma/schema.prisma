@@ -31,6 +31,7 @@ model VocabularyTopic {
   createdAt     DateTime                      @default(now()) @map("created_at")
   updatedAt     DateTime                      @updatedAt @map("updated_at")
   vocabularies  Vocabulary[]
+  memberships   VocabularyTopicMembership[]
   sessions      VocabularySession[]
   studentStates StudentVocabularyTopicState[]
 
@@ -40,7 +41,7 @@ model VocabularyTopic {
 
 model Vocabulary {
   id                String                        @id @default(uuid())
-  topicId           String                        @map("topic_id")
+  topicId           String?                       @map("topic_id")
   word              String
   wordKey           String                        @map("normalized_word")
   definitionKey     String                        @map("normalized_definition")
@@ -56,7 +57,8 @@ model Vocabulary {
   deletedAt         DateTime?                     @map("deleted_at")
   createdAt         DateTime                      @default(now()) @map("created_at")
   updatedAt         DateTime                      @updatedAt @map("updated_at")
-  topic             VocabularyTopic               @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  topic             VocabularyTopic?              @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  memberships       VocabularyTopicMembership[]
   legacyProgress    LegacyUserProgress[]
   progress          UserVocabularyProgress[]
   items             VocabularySessionItem[]
@@ -65,7 +67,20 @@ model Vocabulary {
   studentBookmarks  StudentVocabularyTopicState[]
 
   @@index([topicId])
+  @@index([wordKey, deletedAt])
   @@map("vocabularies")
+}
+
+model VocabularyTopicMembership {
+  vocabularyId String          @map("vocabulary_id")
+  topicId      String          @map("topic_id")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  vocabulary   Vocabulary      @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  topic        VocabularyTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([vocabularyId, topicId])
+  @@index([topicId])
+  @@map("vocabulary_topic_memberships")
 }
 
 model StudentVocabularyTopicState {

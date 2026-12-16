@@ -44,6 +44,7 @@ export function attemptView(
     testId: a.testId,
     testTitle: a.test.title,
     mode: a.mode,
+    fullAudioUrl: !final && a.mode === 'FULL' ? url(a.fullAudioKey) : null,
     status: a.status,
     readOnly: a.snapshotVersion === 0,
     startedAt: a.startedAt,

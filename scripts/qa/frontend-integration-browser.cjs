@@ -36,6 +36,17 @@ const wireUser = () => ({
   ...safeUser,
   roles: safeUser.roles.map((code) => ({ code, name: code })),
 });
+const audit = {
+  auditId: 'qa-audit',
+  actorUserId: safeUser.id,
+  actorName: safeUser.fullName,
+  targetUserId: 'qa-other-user',
+  targetName: 'Tài khoản khác',
+  action: 'USER_LOGIN',
+  beforeData: { note: 'Audit stub before payload' },
+  afterData: { note: 'Audit stub after payload' },
+  occurredAt: '2026-10-29T00:00:00Z',
+};
 const word = {
   id: 'qa-word-01',
   topicId: 'qa-topic-01',
@@ -306,18 +317,7 @@ async function screenshot(page, name) {
         };
       else if (p.endsWith('/status'))
         body = { ...wireUser(), id: 'qa-other-user', status: req.postDataJSON().status };
-      else if (p === 'admin/audit-logs')
-        body = paged([
-          {
-            id: 'qa-audit',
-            userId: safeUser.id,
-            action: 'USER_LOGIN',
-            targetType: 'user',
-            targetId: safeUser.id,
-            createdAt: '2026-10-29T00:00:00Z',
-            metadata: { source: 'UI contract stub' },
-          },
-        ]);
+      else if (p === 'admin/audit-logs') body = paged([audit]);
       else {
         status = 404;
         body = {};
@@ -511,16 +511,30 @@ async function screenshot(page, name) {
     assert.ok(await page.getByRole('button', { name: 'Lưu vai trò', exact: true }).isDisabled());
     check(width, 'current account cannot self-change roles');
     await page.goto(cms + '/audit-logs');
-    await page.getByRole('heading', { name: 'USER_LOGIN', exact: true }).waitFor();
-    await page.getByText('Metadata', { exact: true }).click();
-    await page.getByText('UI contract stub', { exact: false }).waitFor();
+    const auditRow = page.locator('.audit-list > li');
+    await auditRow.getByRole('heading', { name: 'Đăng nhập', exact: true }).waitFor();
+    const auditText = await auditRow.innerText();
+    assert(auditText.includes(audit.actorName));
+    assert(auditText.includes(audit.targetName));
+    assert.equal(await auditRow.locator('time').getAttribute('datetime'), audit.occurredAt);
+    for (const hidden of [
+      audit.auditId,
+      audit.actorUserId,
+      audit.targetUserId,
+      audit.action,
+      audit.beforeData.note,
+      audit.afterData.note,
+      'Metadata',
+    ])
+      assert(!auditText.includes(hidden), `Audit row exposes ${hidden}`);
+    assert.equal(await auditRow.locator('details, pre').count(), 0);
     assert.equal(
       report.requests.filter(
         (r) => r.width === width && r.path === 'admin/audit-logs' && r.method !== 'GET',
       ).length,
       0,
     );
-    check(width, 'audit read-only / source field mapping');
+    check(width, 'audit names and action label, hidden identifiers and metadata, read-only access');
     for (const route of ['/lessons', '/vocabulary', '/topics', '/groups', '/media']) {
       await page.goto(cms + route);
       await page.getByRole('heading', { level: 1 }).waitFor();

@@ -667,7 +667,7 @@ async function cms() {
     u = await login('user');
   await check(
     'CMS-roles-users-audit',
-    'USER denied CMS writes; CONTENT_ADMIN denied users; SYSTEM_ADMIN denied Learning but can read users/audit',
+    'USER cannot write content, CONTENT_ADMIN cannot list users, SYSTEM_ADMIN can read learning content and users/audit',
     async () => {
       expect(
         await api('learning/admin/vocabulary-topics', 'POST', { topicName: state.namespace }, u, {
@@ -677,7 +677,11 @@ async function cms() {
         'user write',
       );
       expect(await api('admin/users', 'GET', undefined, ca), 403, 'content users');
-      expect(await api('learning/admin/lessons', 'GET', undefined, sa), 403, 'system learning');
+      for (const collection of ['lessons', 'vocabularies', 'vocabulary-topics']) {
+        const path = 'learning/admin/' + collection;
+        expect(await api(path, 'GET', undefined, sa), 200, 'system ' + collection);
+        expect(await api(path, 'GET', undefined, u), 403, 'user ' + collection);
+      }
       const users = expect(
         await api('admin/users?size=1&page=1', 'GET', undefined, sa),
         200,
@@ -692,7 +696,7 @@ async function cms() {
       return {
         userWrite: 403,
         contentUsers: 403,
-        systemLearning: 403,
+        systemLearning: 200,
         systemUsers: 200,
         systemAudit: 200,
       };

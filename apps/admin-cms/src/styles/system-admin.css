@@ -1,0 +1,564 @@
+.cms-shell[data-system-admin] {
+  --cms-sidebar-width: 248px;
+  --sys-bg: light-dark(#f3f6fb, #0e1725);
+  --sys-surface: light-dark(#ffffff, #152235);
+  --sys-subtle: light-dark(#f6f8fc, #1b2b40);
+  --sys-ink: light-dark(#14243b, #e8eff8);
+  --sys-muted: light-dark(#52637a, #a9bbd0);
+  --sys-line: light-dark(#dde5ef, #2f4158);
+  --sys-control: light-dark(#a8b7c9, #60748c);
+  --sys-accent: light-dark(#0f766e, #75e5d5);
+  --sys-accent-soft: light-dark(#e4f5f2, #183d40);
+  --sys-accent-on: light-dark(#ffffff, #112d2c);
+  --sys-shadow: 0 2px 4px rgb(18 38 63 / 3%), 0 12px 28px rgb(18 38 63 / 4%);
+  --sys-radius: 16px;
+  --sys-gutter: clamp(20px, 3.3vw, 52px);
+  --sys-content: 1280px;
+  --cms-ink: var(--sys-ink);
+  --cms-muted: var(--sys-muted);
+  --cms-line: var(--sys-line);
+  --cms-control-line: var(--sys-control);
+  --cms-surface: var(--sys-surface);
+  --cms-surface-muted: var(--sys-subtle);
+  --cms-link: var(--sys-accent);
+  --cms-blue-surface: var(--sys-accent-soft);
+  background: var(--sys-bg);
+  color: var(--sys-ink);
+}
+
+.cms-shell[data-system-admin] :is(.cms-desktop-sidebar, .cms-drawer) {
+  border-color: var(--sys-line);
+  background: var(--sys-surface);
+  color: var(--sys-ink);
+}
+
+.cms-shell[data-system-admin] .cms-desktop-sidebar {
+  padding: 25px 15px 20px;
+}
+
+.cms-shell[data-system-admin] .cms-brand {
+  margin: 0 6px 38px;
+  color: var(--sys-ink);
+}
+
+.cms-shell[data-system-admin] .cms-brand strong {
+  color: inherit;
+}
+
+.cms-shell[data-system-admin] .cms-brand small {
+  color: var(--sys-muted);
+  font-size: 0.625rem;
+}
+
+.cms-shell[data-system-admin] .cms-brand-mark {
+  width: 41px;
+  height: 41px;
+  border: 1px solid #75ead8;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #a2f5e2, #54d6c7);
+  color: #11313a;
+  box-shadow: 0 4px 12px rgb(15 118 110 / 14%);
+}
+
+.cms-shell[data-system-admin] .cms-nav-label {
+  color: var(--sys-muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+}
+
+.cms-shell[data-system-admin] .cms-nav-group + .cms-nav-group {
+  margin-top: 23px;
+}
+
+.cms-shell[data-system-admin] .cms-navigation a {
+  position: relative;
+  gap: 11px;
+  min-height: 47px;
+  padding: 8px 12px;
+  margin: 4px 0;
+  border: 1px solid transparent;
+  color: var(--sys-muted);
+  font-size: 0.86rem;
+}
+
+.cms-shell[data-system-admin] .cms-navigation a:hover {
+  background: var(--sys-subtle);
+  color: var(--sys-ink);
+}
+
+.cms-shell[data-system-admin] .cms-navigation a[aria-current='page'] {
+  border-color: color-mix(in srgb, var(--sys-accent) 24%, var(--sys-surface));
+  background: var(--sys-accent-soft);
+  color: var(--sys-accent);
+}
+
+.cms-shell[data-system-admin] .cms-navigation a[aria-current='page']::before {
+  position: absolute;
+  inset: 11px auto 11px -1px;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--sys-accent);
+  content: '';
+}
+
+.cms-shell[data-system-admin] .cms-navigation .cms-nav-icon {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.cms-shell[data-system-admin] .cms-drawer-close {
+  border-color: var(--sys-line);
+  background: var(--sys-subtle);
+  color: var(--sys-ink);
+}
+
+.cms-shell[data-system-admin] .cms-header {
+  min-height: 72px;
+  padding: 9px var(--sys-gutter);
+  background: var(--sys-surface);
+}
+
+.cms-shell[data-system-admin] .sys-header-location {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sys-header-location > svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  color: var(--sys-muted);
+}
+
+.cms-shell[data-system-admin] .sys-header-location .cms-eyebrow {
+  flex: 0 0 auto;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cms-shell[data-system-admin] .sys-header-location p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.cms-shell[data-system-admin] .cms-header-end {
+  gap: 8px;
+}
+
+.cms-shell[data-system-admin] .cms-avatar {
+  flex-shrink: 0;
+  border: 1px solid light-dark(#cdebe4, #356364);
+  border-radius: 11px;
+  background: var(--sys-accent-soft);
+  color: var(--sys-accent);
+  font-size: 0.75rem;
+}
+
+.cms-shell[data-system-admin] .cms-account-text {
+  max-width: 176px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.cms-shell[data-system-admin] .cms-account-text small {
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+.cms-shell[data-system-admin] .cms-account-panel {
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgb(10 26 48 / 18%);
+  overflow-wrap: anywhere;
+}
+
+.cms-shell[data-system-admin] .cms-demo-toolbar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: calc(100% - var(--sys-gutter) * 2);
+  max-width: var(--sys-content);
+  margin: 16px auto 0;
+  padding: 8px 12px 8px 14px;
+  gap: 8px 18px;
+  border-color: var(--sys-line);
+  background: var(--sys-surface);
+}
+
+.cms-shell[data-system-admin] .cms-demo-toolbar > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cms-shell[data-system-admin] .cms-demo-toolbar > div:first-child p,
+.cms-shell[data-system-admin] .cms-role-control label {
+  margin: 0;
+  color: var(--sys-muted);
+}
+
+.cms-shell[data-system-admin] .cms-demo-toolbar .cms-badge {
+  flex-shrink: 0;
+  border: 0;
+  background: var(--sys-accent-soft);
+  color: var(--sys-accent);
+  font-size: 0.6875rem;
+  letter-spacing: 0;
+}
+
+.cms-shell[data-system-admin] .cms-role-control select {
+  width: auto;
+  min-height: 38px;
+  border-color: var(--sys-control);
+  border-radius: 8px;
+  color: var(--sys-ink);
+}
+
+.cms-shell[data-system-admin] #cms-role-note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.cms-shell[data-system-admin] .cms-main {
+  width: 100%;
+  max-width: calc(var(--sys-content) + var(--sys-gutter) * 2);
+  margin-inline: auto;
+  padding: 28px var(--sys-gutter) 44px;
+}
+
+.cms-shell[data-system-admin] .cms-main > .api-root {
+  --api-ink: var(--sys-ink);
+  --api-blue: var(--sys-accent);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cms-shell[data-system-admin] :is(a, button, input, select, summary):focus-visible {
+  outline-color: var(--sys-accent);
+}
+
+.sys-page-heading {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(12px, 3vw, 32px);
+  min-height: 132px;
+  margin: 0 0 22px;
+  padding: clamp(18px, 2.6vw, 32px);
+  overflow: hidden;
+  border: 1px solid var(--sys-line);
+  border-radius: var(--sys-radius);
+  background: linear-gradient(105deg, var(--sys-surface) 54%, var(--sys-accent-soft));
+  box-shadow: var(--sys-shadow);
+}
+
+.sys-page-heading::before,
+.sys-page-heading::after {
+  position: absolute;
+  z-index: -1;
+  inset: 50% -40px auto auto;
+  width: 236px;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--sys-accent) 17%, transparent);
+  border-radius: 50%;
+  transform: translateY(-50%);
+  content: '';
+}
+
+.sys-page-heading::after {
+  width: 286px;
+  right: -65px;
+}
+
+.cms-shell[data-system-admin] .sys-page-heading h1 {
+  margin: 0;
+  color: var(--sys-ink);
+  font-weight: 760;
+  font-size: clamp(1.55rem, 2.65vw, 2.2rem);
+  line-height: 1.2;
+}
+
+.sys-page-heading p {
+  margin: 7px 0 0;
+  color: var(--sys-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.sys-page-heading-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 1px solid color-mix(in srgb, var(--sys-accent) 22%, var(--sys-surface));
+  border-radius: 17px;
+  background: var(--sys-surface);
+  color: var(--sys-accent);
+  box-shadow: 0 4px 16px rgb(15 118 110 / 8%);
+  transform: rotate(-6deg);
+}
+
+.sys-page-heading-icon svg {
+  width: 29px;
+  height: 29px;
+  transform: rotate(6deg);
+}
+
+.sys-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  margin-bottom: 10px;
+  color: var(--sys-accent);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.sys-back-link:hover {
+  color: var(--sys-ink);
+}
+
+.sys-back-link svg {
+  width: 17px;
+  height: 17px;
+  transform: rotate(180deg);
+}
+
+.cms-shell[data-system-admin] :is(.sys-accounts-page, .sys-account-detail) > .api-blocked {
+  margin: 0 0 16px;
+  border-radius: 12px;
+  font-size: 0.8125rem;
+}
+
+.sys-account-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.cms-shell[data-system-admin] :is(.sys-account-detail-grid, .sys-demo-account-detail) .ws-panel,
+.cms-shell[data-system-admin] .sys-password-panel {
+  margin: 0;
+  padding: clamp(16px, 2.4vw, 26px);
+  border: 1px solid var(--sys-line);
+  border-radius: var(--sys-radius);
+  background: var(--sys-surface);
+  box-shadow: var(--sys-shadow);
+}
+
+.cms-shell[data-system-admin] .sys-password-panel {
+  width: min(100%, 560px);
+}
+
+.cms-shell[data-system-admin] .sys-password-panel h2 {
+  margin: 0 0 22px;
+}
+
+.sys-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.sys-account-identity > :is(img, span) {
+  display: grid;
+  flex: 0 0 52px;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  background: var(--sys-accent-soft);
+  color: var(--sys-accent);
+  object-fit: cover;
+}
+
+.sys-account-detail-grid :is(.sys-account-identity, .sys-account-permissions) h2 {
+  margin: 0;
+  color: var(--sys-ink);
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+.sys-account-profile .sys-account-identity p {
+  margin: 3px 0 0;
+  color: var(--sys-muted);
+  font-size: 0.8125rem;
+}
+
+.sys-account-meta {
+  display: grid;
+  margin-top: 18px;
+  font-size: 0.875rem;
+}
+
+.sys-account-meta > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--sys-line);
+}
+
+.sys-account-meta dt,
+.sys-account-permissions > p:not([role]) {
+  color: var(--sys-muted);
+  font-size: 0.8125rem;
+}
+
+.sys-account-meta dd {
+  font-weight: 600;
+}
+
+.sys-account-detail-grid .sys-account-edit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--sys-line);
+  border-radius: 8px;
+  color: var(--sys-accent);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.sys-account-detail-grid .sys-account-edit-link:hover {
+  background: var(--sys-accent-soft);
+}
+
+.sys-account-edit-link > svg {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+}
+
+.sys-account-permissions .account-editor-field {
+  margin: 16px 0;
+}
+
+.sys-account-permissions .account-editor-field legend {
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+}
+
+.cms-shell[data-system-admin]
+  :is(
+    .sys-primary-button,
+    .sys-password-panel button.api-primary,
+    .sys-demo-account-detail button.bg-brand
+  ) {
+  border-color: var(--sys-accent);
+  border-radius: 9px;
+  background: var(--sys-accent);
+  color: var(--sys-accent-on);
+  font-weight: 650;
+}
+
+.cms-shell[data-system-admin]
+  :is(
+    .sys-primary-button,
+    .sys-password-panel button.api-primary,
+    .sys-demo-account-detail button.bg-brand
+  ):enabled:hover {
+  background: color-mix(in srgb, var(--sys-accent) 87%, var(--sys-ink));
+}
+
+.sys-demo-account-detail .ws-panel .cms-link-button {
+  margin-top: 0;
+  background: var(--sys-accent);
+  color: var(--sys-accent-on);
+}
+
+.cms-shell[data-system-admin] .sys-demo-account-detail > .ws-panel {
+  max-width: 740px;
+}
+
+.sys-demo-account-detail > .ws-panel > .ws-actions {
+  margin: 0 0 12px;
+}
+
+.sys-demo-account-profile > p {
+  color: var(--sys-muted);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 760px) {
+  .cms-shell[data-system-admin] .cms-demo-toolbar > div:first-child p,
+  .cms-shell[data-system-admin] .cms-role-control label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sys-account-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .cms-shell[data-system-admin] {
+    --sys-gutter: 14px;
+  }
+
+  .cms-shell[data-system-admin] .cms-header {
+    min-height: 62px;
+  }
+
+  .cms-shell[data-system-admin] .cms-header-end {
+    gap: 3px;
+  }
+
+  .cms-shell[data-system-admin] .sys-header-location p {
+    font-size: 0.78rem;
+  }
+
+  .sys-header-location > svg {
+    display: none;
+  }
+
+  .cms-shell[data-system-admin] .cms-main {
+    padding-top: 18px;
+  }
+
+  .sys-page-heading {
+    min-height: 110px;
+    margin-bottom: 16px;
+  }
+
+  .sys-page-heading::before,
+  .sys-page-heading::after {
+    opacity: 0.48;
+  }
+
+  .sys-page-heading-icon {
+    width: 43px;
+    height: 43px;
+    border-radius: 12px;
+  }
+
+  .sys-page-heading-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+}
