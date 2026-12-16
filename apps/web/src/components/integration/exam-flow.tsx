@@ -226,39 +226,80 @@ export function ServerHistory() {
     router.push(`/history?${p}`);
   };
   return (
-    <>
-      <h1>Lịch sử làm bài</h1>
-      <label className="api-field">
-        Chế độ
-        <select value={search.get('mode') ?? ''} onChange={(e) => changeMode(e.target.value)}>
-          <option value="">Tất cả</option>
-          <option value="FULL">Full Test</option>
-          <option value="PART">Luyện Part</option>
-        </select>
-      </label>
+    <section className="member-history">
+      <header>
+        <h1>Lịch sử làm bài</h1>
+        <label className="api-field">
+          Chế độ
+          <select value={search.get('mode') ?? ''} onChange={(e) => changeMode(e.target.value)}>
+            <option value="">Tất cả</option>
+            <option value="FULL">Full Test</option>
+            <option value="PART">Luyện Part</option>
+          </select>
+        </label>
+      </header>
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      {state.data?.items.map((a) => (
-        <Link
-          className="api-card api-exam-card"
-          key={a.attemptId}
-          href={attemptUrl(a)}
-          aria-label={`${a.status === 'IN_PROGRESS' && !a.readOnly ? 'Tiếp tục làm bài' : 'Xem chi tiết bài làm'}: ${a.title}, Part ${a.parts.join(', ')}, ${new Date(a.startedAt).toLocaleString('vi-VN')}`}
-        >
-          <h2>{a.title}</h2>
-          <p>
-            {modeLabel(a.mode)} · Part {a.parts.join(', ')} · {statusLabel[a.status]} ·{' '}
-            {new Date(a.startedAt).toLocaleString('vi-VN')}
-          </p>
-          {a.score !== null && <p>Điểm TOEIC tham khảo: {a.score}</p>}
-          <span className="history-entry-cta">
-            {a.status === 'IN_PROGRESS' && !a.readOnly
-              ? 'Tiếp tục làm bài →'
-              : 'Xem chi tiết bài làm →'}
-          </span>
-        </Link>
-      ))}
+      {!!state.data?.items.length && (
+        <table aria-label="Lịch sử làm bài">
+          <thead>
+            <tr>
+              <th scope="col">Tên đề thi</th>
+              <th scope="col">Chế độ</th>
+              <th scope="col">Bắt đầu</th>
+              <th scope="col">Số câu</th>
+              <th scope="col">Kết quả</th>
+              <th scope="col">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.data.items.map((a) => {
+              const resume = a.status === 'IN_PROGRESS' && !a.readOnly;
+              const action = resume ? 'Tiếp tục làm bài' : 'Xem chi tiết bài làm';
+              const started = new Date(a.startedAt).toLocaleString('vi-VN');
+              return (
+                <tr key={a.attemptId}>
+                  <th scope="row">
+                    <div className="attempt-name">
+                      <strong>{a.title}</strong>
+                      <span data-status={a.status}>{statusLabel[a.status]}</span>
+                    </div>
+                  </th>
+                  <td>
+                    {modeLabel(a.mode)}
+                    <small>Part {a.parts.join(', ')}</small>
+                  </td>
+                  <td>
+                    <time dateTime={a.startedAt}>{started}</time>
+                  </td>
+                  <td>{a.totalQuestions} câu</td>
+                  <td className="history-result">
+                    <strong>
+                      {a.mode === 'FULL'
+                        ? a.score === null
+                          ? '—'
+                          : `${a.score} điểm`
+                        : a.accuracy === null
+                          ? '—'
+                          : `${(a.accuracy * 100).toFixed(1)}%`}
+                    </strong>
+                  </td>
+                  <td>
+                    <Link
+                      href={attemptUrl(a)}
+                      title={action}
+                      aria-label={`${action}: ${a.title}, Part ${a.parts.join(', ')}, ${started}`}
+                    >
+                      <Icon name={resume ? 'pencil' : 'eye'} />
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
       {state.data && <ServerPagination result={state.data} />}
-    </>
+    </section>
   );
 }
 export function ServerAttemptScreen({
