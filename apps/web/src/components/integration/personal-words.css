@@ -1,0 +1,322 @@
+.api-root .created-topic,
+.word-destination,
+.composer-actions,
+.word-heading,
+.word-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.api-root .created-topic,
+.word-destination {
+  padding: 14px 18px;
+  background: var(--theme-accent-surface, #edf4ff);
+  color: var(--theme-link, #254ebc);
+  border-radius: 14px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.created-topic button {
+  margin-left: auto;
+}
+.personal-learning-dialog:has(.topic-editor) {
+  width: min(480px, 100% - 24px);
+}
+.api-root .personal-learning-dialog:has(.word-composer) {
+  width: min(1180px, 100% - 24px);
+  border-radius: 20px;
+  padding: clamp(14px, 2vw, 26px);
+  padding-bottom: 0;
+  scroll-padding-bottom: 100px;
+}
+.word-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 35%) minmax(0, 1fr);
+  gap: 18px;
+}
+.api-root .word-layout fieldset,
+.word-queue,
+.excel-panel {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  padding: 16px;
+  border-radius: 16px;
+  margin: 0;
+}
+.api-root .word-layout fieldset,
+.excel-panel {
+  display: grid;
+  gap: 12px;
+}
+.word-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.word-heading span {
+  font-size: 14px;
+  border-radius: 12px;
+  background: var(--theme-accent-surface, #edf4ff);
+  color: var(--theme-link, #254ebc);
+  padding: 3px 9px;
+}
+.word-composer h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+.word-layout textarea {
+  resize: vertical;
+}
+.word-composer :is(small, p) {
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.composer-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.word-empty {
+  padding: 30px 16px;
+  text-align: center;
+  margin-top: 18px;
+  border: 1px dashed var(--color-border);
+  border-radius: 14px;
+}
+.word-empty p {
+  max-width: 360px;
+  margin: 8px auto 0;
+}
+.word-composer :is(footer, .word-save) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--color-surface);
+  padding: 14px 0;
+  border-top: 1px solid var(--color-border);
+  margin-top: 16px;
+}
+.word-composer .api-error,
+.word-composer .word-warning,
+.word-issues,
+.word-issues p,
+.word-table [data-status='failed'],
+.word-table [data-status='unknown'] {
+  color: var(--theme-danger, #b62d3e);
+}
+.word-table [data-status='saved'] {
+  color: var(--color-success);
+}
+.word-issues {
+  max-height: 120px;
+  overflow: auto;
+}
+.word-table {
+  margin: 14px 0;
+  overflow: auto;
+  max-height: 46dvh;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+.word-table table {
+  width: 100%;
+  min-width: 470px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+.word-table :is(th, td) {
+  padding: 10px;
+  border-bottom: 1px solid var(--color-border);
+  max-width: 280px;
+  vertical-align: middle;
+}
+.word-table th {
+  background: var(--theme-raised, #f2f6fc);
+  position: sticky;
+  top: 0;
+}
+.word-table small {
+  display: block;
+  white-space: pre-wrap;
+}
+.word-table :is(th, td):nth-last-child(-n + 2) {
+  min-width: 90px;
+}
+.word-table strong {
+  color: var(--theme-link, #254ebc);
+}
+.api-root .word-tools button {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  min-width: 36px;
+}
+.word-tools {
+  gap: 4px;
+}
+.excel-panel {
+  margin-bottom: 20px;
+}
+.word-composer input[hidden] {
+  display: none;
+}
+@media (max-width: 900px) {
+  .word-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .api-root .word-layout fieldset,
+  .word-queue,
+  .excel-panel {
+    padding: 12px;
+  }
+  .word-heading h3 {
+    font-size: 16px;
+  }
+  .word-composer footer .composer-actions button {
+    flex: 1;
+  }
+  .word-destination {
+    padding: 10px;
+  }
+}
+
+.api-root .word-composer .api-field {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 4px;
+}
+.api-root .word-composer .api-field :is(input, textarea) {
+  font-weight: 400;
+  font-size: 16px;
+  padding: 8px 10px;
+  line-height: 1.4;
+}
+.api-root .word-composer .api-field textarea {
+  min-height: 64px;
+}
+.word-composer .composer-actions button.api-primary,
+.word-composer footer button {
+  min-width: 98px;
+}
+.word-table th {
+  white-space: nowrap;
+}
+.word-table td {
+  overflow-wrap: anywhere;
+}
+.word-table .word-tools {
+  justify-content: flex-end;
+}
+.api-root .word-composer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.word-composer .composer-actions button:not(.api-primary):hover:not(:disabled),
+.api-root .word-composer .word-heading button,
+.api-root .word-layout fieldset .composer-actions button:last-child {
+  background: var(--theme-accent-surface, #eff4ff);
+  border-color: var(--theme-accent-border, #c4d6ff);
+  color: var(--theme-link, #254ebc);
+}
+.word-composer .word-heading button {
+  white-space: nowrap;
+}
+.word-pages {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+}
+@media (max-width: 480px) {
+  .api-root .word-layout fieldset {
+    padding: 10px;
+  }
+  .word-heading {
+    gap: 4px;
+  }
+  .api-root .word-composer .word-heading button {
+    padding-inline: 8px;
+  }
+  .word-composer .composer-actions {
+    gap: 6px;
+  }
+  .api-root .word-composer .composer-actions button {
+    padding-inline: 9px;
+  }
+}
+
+.word-composer .word-save .personal-learning-dialog-actions {
+  padding: 0;
+}
+.word-composer .word-table tbody th {
+  position: static;
+  white-space: normal;
+  text-align: left;
+}
+.word-composer .word-queue td {
+  white-space: pre-wrap;
+}
+.word-composer .word-table input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--api-blue);
+}
+
+.word-composer .word-queue .word-comparison {
+  min-width: 0;
+  table-layout: fixed;
+}
+.word-composer .word-queue .word-comparison :is(th, td) {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .word-composer .word-queue .word-comparison :is(th, td) {
+    padding: 6px;
+    font-size: 13px;
+  }
+}
+
+.word-list[data-personal] thead th:last-child {
+  width: 176px;
+}
+.word-list[data-personal] .word-actions {
+  gap: 2px;
+}
+.word-list[data-personal] .word-actions button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--api-blue);
+}
+.word-list[data-personal] .word-actions button:is(:hover, :focus-visible) {
+  background: var(--vocab-soft);
+}
+.word-list[data-personal] .word-actions .personal-learning-delete {
+  color: var(--theme-danger, #be3041);
+}
+.word-list[data-personal] .word-actions .personal-learning-delete:is(:hover, :focus-visible) {
+  background: var(--theme-danger-surface, #ffeded);
+}
+@container words (max-width:48rem) {
+  .word-list[data-personal] .word-summary td:last-child {
+    grid-area: 1/2/2/3;
+  }
+  .word-list[data-personal] .word-summary td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .word-list[data-personal] .word-actions button {
+    width: 36px;
+    height: 40px;
+  }
+}

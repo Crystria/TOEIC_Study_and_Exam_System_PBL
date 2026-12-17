@@ -16,8 +16,14 @@ const RELATIONSHIPS_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/
 export const vocabularyWorkbookMimeType =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-export function createVocabularyWorkbookTemplate(): Uint8Array<ArrayBuffer> {
-  const headerCells = vocabularyFields.map(
+export function createVocabularyWorkbookTemplate(
+  scope: 'admin' | 'personal' = 'admin',
+): Uint8Array<ArrayBuffer> {
+  const fields =
+    scope === 'personal'
+      ? vocabularyFields.filter(([name]) => name !== 'partOfSpeech' && name !== 'englishDefinition')
+      : vocabularyFields;
+  const headerCells = fields.map(
     ([, label], index) =>
       `<c r="${String.fromCharCode(65 + index)}1" t="inlineStr"><is><t>${label}</t></is></c>`,
   );
