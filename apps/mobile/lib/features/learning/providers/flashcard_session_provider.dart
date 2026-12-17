@@ -7,6 +7,7 @@ import '../models/flashcard_session_dtos.dart';
 import '../models/learning_dtos.dart';
 import '../requests/flashcard_session_requests.dart';
 import '../repositories/flashcard_session_repository.dart';
+import '../repositories/learning_local_state_repository.dart';
 
 /// UI state machine for the Web-aligned, variable-length Flashcard Session.
 enum FlashcardSessionUiStatus {
@@ -22,16 +23,24 @@ enum FlashcardSessionUiStatus {
 }
 
 class FlashcardSessionProvider extends ChangeNotifier {
-  FlashcardSessionProvider({required FlashcardSessionRepository repository})
-    : _repository = repository;
+  FlashcardSessionProvider({
+    required FlashcardSessionRepository repository,
+    LearningLocalStateRepository? localStateRepository,
+    Future<void> Function()? onLocalProgressPersisted,
+  }) : _repository = repository,
+       _localStateRepository = localStateRepository,
+       _onLocalProgressPersisted = onLocalProgressPersisted;
 
   final FlashcardSessionRepository _repository;
+  final LearningLocalStateRepository? _localStateRepository;
+  final Future<void> Function()? _onLocalProgressPersisted;
   int _scopeRevision = 0;
   Future<void> _reviewQueue = Future<void>.value();
 
   FlashcardSessionUiStatus status = FlashcardSessionUiStatus.idle;
   String? sessionId;
   String? topicId;
+  String topicName = '';
   FlashcardSessionMode? mode;
   String scope = 'SHARED';
   int limit = 10;
@@ -48,13 +57,10 @@ class FlashcardSessionProvider extends ChangeNotifier {
   int get ratedCount => _reviews.length;
   int get answeredCount => _answers.length;
   bool get canEnterQuiz => cards.isNotEmpty && ratedCount == cards.length;
-  bool get canSubmit =>
-      questions.isNotEmpty &&
-      answeredCount == questions.length &&
-      ratedCount == cards.length;
+  bool get canSubmit => questions.isNotEmpty &&
+      answeredCount == questions.length && ratedCount == cards.length;
   bool get isLastCard => cards.isNotEmpty && cardIndex == cards.length - 1;
-  bool get isLastQuestion =>
-      questions.isNotEmpty && questionIndex == questions.length - 1;
+  bool get isLastQuestion => questions.isNotEmpty && questionIndex == questions.length - 1;
   LearningVocabularyDto? get currentCard =>
       cards.isEmpty ? null : cards[cardIndex];
   FlashcardSessionQuestionDto? get currentQuestion =>
@@ -68,10 +74,12 @@ class FlashcardSessionProvider extends ChangeNotifier {
     required FlashcardSessionMode mode,
     int limit = 10,
     String scope = 'SHARED',
+    String topicName = '',
   }) async {
     if (limit < 1 || limit > 50) throw ArgumentError.value(limit, 'limit');
     final revision = ++_scopeRevision;
     this.topicId = topicId;
+    this.topicName = topicName;
     this.mode = mode;
     this.scope = scope;
     this.limit = limit;
@@ -102,7 +110,9 @@ class FlashcardSessionProvider extends ChangeNotifier {
         if (!_isCurrent(revision)) return;
       } else if (session.topicId != topicId) {
         // The user already has a different active session. Resume it rather
-        // than creating a second transaction under the same account.
+        // than creating a second transaction under the same account. Do not
+        // attach the requested topic's label to the resumed session's words.
+        this.topicName = '';
         message = 'Đang khôi phục Flashcard Session chưa hoàn tất của bạn.';
       }
       await _applySession(session, revision);
@@ -125,6 +135,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
         if (session.status == FlashcardSessionStatus.canceled ||
             session.status == FlashcardSessionStatus.expired) {
           final retryTopicId = topicId;
+          final retryTopicName = topicName;
           final retryMode = mode;
           final retryScope = scope;
           final retryLimit = limit;
@@ -137,6 +148,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
             mode: retryMode,
             limit: retryLimit,
             scope: retryScope,
+            topicName: retryTopicName,
           );
           return;
         }
@@ -158,6 +170,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
       mode: currentMode,
       limit: limit,
       scope: scope,
+      topicName: topicName,
     );
   }
 
@@ -169,10 +182,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
     scope = session.scope;
     if (session.status == FlashcardSessionStatus.completed) {
       final completed = session.result;
-      if (completed == null)
-        throw const FormatException(
-          'Completed Flashcard Session is missing its result.',
-        );
+      if (completed == null) throw const FormatException('Completed Flashcard Session is missing its result.');
       cards = List.unmodifiable(session.vocabularies);
       questions = List.unmodifiable(session.quiz);
       result = completed;
@@ -184,41 +194,26 @@ class FlashcardSessionProvider extends ChangeNotifier {
     if (session.status != FlashcardSessionStatus.inProgress) {
       throw StateError('Flashcard Session is no longer active.');
     }
-    if (session.vocabularies.isEmpty ||
-        session.quiz.length != session.vocabularies.length) {
-      throw const FormatException(
-        'Flashcard Session is missing card or quiz snapshots.',
-      );
+    if (session.vocabularies.isEmpty || session.quiz.length != session.vocabularies.length) {
+      throw const FormatException('Flashcard Session is missing card or quiz snapshots.');
     }
-    final vocabularyIds = session.vocabularies
-        .map((item) => item.vocabularyId)
-        .toSet();
-    if (session.quiz.any(
-      (question) => !vocabularyIds.contains(question.vocabularyId),
-    )) {
-      throw const FormatException(
-        'Flashcard quiz does not match vocabulary snapshots.',
-      );
+    final vocabularyIds = session.vocabularies.map((item) => item.vocabularyId).toSet();
+    if (session.quiz.any((question) => !vocabularyIds.contains(question.vocabularyId))) {
+      throw const FormatException('Flashcard quiz does not match vocabulary snapshots.');
     }
 
     cards = List.unmodifiable(session.vocabularies);
     questions = List.unmodifiable(session.quiz);
     _reviews
       ..clear()
-      ..addEntries(
-        session.reviews.map(
-          (item) => MapEntry(item.vocabularyId, item.quality),
-        ),
-      );
+      ..addEntries(session.reviews.map((item) => MapEntry(item.vocabularyId, item.quality)));
     _answers.clear(); // Quiz answers have no draft API and are not persisted by Backend.
     result = null;
     cardIndex = _firstUnratedIndex();
     questionIndex = 0;
     message = null;
 
-    final pending = await _repository.getPendingSubmitRequest(
-      session.sessionId,
-    );
+    final pending = await _repository.getPendingSubmitRequest(session.sessionId);
     if (!_isCurrent(revision)) return;
     if (pending != null) {
       status = FlashcardSessionUiStatus.submitting;
@@ -246,17 +241,38 @@ class FlashcardSessionProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _recordLocalDailyGoal(
+    LearningVocabularyDto card,
+    int quality,
+  ) async {
+    final local = _localStateRepository;
+    if (local == null) return;
+    try {
+      await local.recordStudiedVocabulary(
+        wordId: card.vocabularyId,
+        word: card.word,
+        phonetic: card.phonetic,
+        definition: card.definition,
+        example: card.example,
+        audioUrl: card.audioUrl,
+        topicId: card.topicId,
+        topicName: topicName,
+        grade: quality,
+      );
+      await _onLocalProgressPersisted?.call();
+    } catch (_) {
+      // Backend has committed the review; local goal tracking is best-effort.
+    }
+  }
+
   Future<void> rateCurrentCard(int quality) {
-    if (status != FlashcardSessionUiStatus.flashcards ||
-        isSavingReview ||
+    if (status != FlashcardSessionUiStatus.flashcards || isSavingReview ||
         !const {1, 3, 5}.contains(quality)) {
       return Future<void>.value();
     }
     final card = currentCard;
     final activeSessionId = sessionId;
-    if (card == null ||
-        activeSessionId == null ||
-        _reviews.containsKey(card.vocabularyId)) {
+    if (card == null || activeSessionId == null || _reviews.containsKey(card.vocabularyId)) {
       return Future<void>.value();
     }
     final revision = _scopeRevision;
@@ -277,6 +293,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
         if (_isCurrent(revision)) {
           _reviews[card.vocabularyId] = quality;
           message = null;
+          await _recordLocalDailyGoal(card, quality);
         }
         completer.complete();
       } catch (error, stackTrace) {
@@ -311,9 +328,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
   void selectAnswer(String optionCode) {
     if (status != FlashcardSessionUiStatus.quiz) return;
     final question = currentQuestion;
-    if (question == null ||
-        !question.options.any((item) => item.code == optionCode))
-      return;
+    if (question == null || !question.options.any((item) => item.code == optionCode)) return;
     _answers[question.questionId] = optionCode;
     notifyListeners();
   }
@@ -333,32 +348,18 @@ class FlashcardSessionProvider extends ChangeNotifier {
   }
 
   Future<void> submitQuiz() async {
-    if (!canSubmit ||
-        status != FlashcardSessionUiStatus.quiz ||
-        sessionId == null)
-      return;
+    if (!canSubmit || status != FlashcardSessionUiStatus.quiz || sessionId == null) return;
     final revision = _scopeRevision;
-    final reviews = cards
-        .map((card) {
-          final quality = _reviews[card.vocabularyId];
-          if (quality == null)
-            throw StateError('A Flashcard review is missing.');
-          return FlashcardSessionReviewRequestDto(
-            vocabularyId: card.vocabularyId,
-            quality: quality,
-          );
-        })
-        .toList(growable: false);
-    final answers = questions
-        .map((question) {
-          final selected = _answers[question.questionId];
-          if (selected == null) throw StateError('A quiz answer is missing.');
-          return FlashcardSessionAnswerRequestDto(
-            questionId: question.questionId,
-            selectedOption: selected,
-          );
-        })
-        .toList(growable: false);
+    final reviews = cards.map((card) {
+      final quality = _reviews[card.vocabularyId];
+      if (quality == null) throw StateError('A Flashcard review is missing.');
+      return FlashcardSessionReviewRequestDto(vocabularyId: card.vocabularyId, quality: quality);
+    }).toList(growable: false);
+    final answers = questions.map((question) {
+      final selected = _answers[question.questionId];
+      if (selected == null) throw StateError('A quiz answer is missing.');
+      return FlashcardSessionAnswerRequestDto(questionId: question.questionId, selectedOption: selected);
+    }).toList(growable: false);
     status = FlashcardSessionUiStatus.submitting;
     message = null;
     notifyListeners();
@@ -380,8 +381,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
 
   Future<void> acknowledgeCompletedSession() async {
     final activeSessionId = sessionId;
-    if (activeSessionId == null || status != FlashcardSessionUiStatus.completed)
-      return;
+    if (activeSessionId == null || status != FlashcardSessionUiStatus.completed) return;
     await _repository.acknowledgeCompletedSession(activeSessionId);
     resetForUserScopeChange();
   }
@@ -391,6 +391,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
     _clearState();
     status = FlashcardSessionUiStatus.idle;
     topicId = null;
+    topicName = '';
     mode = null;
     scope = 'SHARED';
     limit = 10;
@@ -398,9 +399,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
   }
 
   int _firstUnratedIndex() {
-    final index = cards.indexWhere(
-      (card) => !_reviews.containsKey(card.vocabularyId),
-    );
+    final index = cards.indexWhere((card) => !_reviews.containsKey(card.vocabularyId));
     return index < 0 ? 0 : index;
   }
 

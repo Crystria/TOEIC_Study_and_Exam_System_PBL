@@ -11,8 +11,16 @@ class ApiAnalyticsDataSource implements AnalyticsDataSource {
   final AnalyticsApiService _service;
 
   @override
-  Future<AnalyticsProgress> getProgress(AnalyticsTimeRange range) async =>
-      (await _service.getProgress(timeRange: range.apiValue)).value;
+  Future<AnalyticsProgress> getProgress(
+    AnalyticsTimeRange range, {
+    int limit = 50,
+    String? cursor,
+  }) async =>
+      (await _service.getProgress(
+        timeRange: range.apiValue,
+        limit: limit,
+        cursor: cursor,
+      )).value;
 
   @override
   Future<AnalyticsHistoryPage> getScores({int page = 1, int size = 20}) async =>

@@ -73,12 +73,25 @@ void main() {
         );
 
         await expectLater(repository.getScores(page: 0), throwsArgumentError);
+
         await expectLater(
           repository.getPractices(size: 51),
           throwsArgumentError,
         );
       },
     );
+
+    test('API repository rejects invalid progress limit before calling data source', () async {
+      final repository = ApiAnalyticsRepository(
+        remoteDataSource: _UnusedAnalyticsDataSource(),
+        currentUserId: () => 'user-a',
+      );
+
+      await expectLater(
+        repository.getProgress(AnalyticsTimeRange.last30Days),
+        throwsArgumentError,
+      );
+    });
 
     test(
       'Test Data repository discards a response after account changes',
@@ -118,7 +131,11 @@ class _FailingAnalyticsDataSource extends _UnusedAnalyticsDataSource {
   final Object failure;
 
   @override
-  Future<AnalyticsProgress> getProgress(AnalyticsTimeRange range) async {
+  Future<AnalyticsProgress> getProgress(
+    AnalyticsTimeRange range, {
+    int limit = 50,
+    String? cursor,
+  }) async {
     throw failure;
   }
 }
@@ -128,8 +145,11 @@ class _DelayedAnalyticsDataSource extends _UnusedAnalyticsDataSource {
       Completer<AnalyticsProgress>();
 
   @override
-  Future<AnalyticsProgress> getProgress(AnalyticsTimeRange range) =>
-      progressCompleter.future;
+  Future<AnalyticsProgress> getProgress(
+    AnalyticsTimeRange range, {
+    int limit = 50,
+    String? cursor,
+  }) => progressCompleter.future;
 }
 
 class _UnusedAnalyticsDataSource implements AnalyticsDataSource {
@@ -137,8 +157,11 @@ class _UnusedAnalyticsDataSource implements AnalyticsDataSource {
       throw UnimplementedError('This method is not used here.');
 
   @override
-  Future<AnalyticsProgress> getProgress(AnalyticsTimeRange range) async =>
-      _notCalled();
+  Future<AnalyticsProgress> getProgress(
+    AnalyticsTimeRange range, {
+    int limit = 50,
+    String? cursor,
+  }) async => _notCalled();
 
   @override
   Future<AnalyticsHistoryPage> getScores({int page = 1, int size = 20}) async =>

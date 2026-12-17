@@ -180,6 +180,23 @@ class VocabularyTopicsProvider extends ChangeNotifier {
     estimateMinutes = (dailyGoal * 0.6).ceil();
   }
 
+  /// Refreshes only the device-local daily-goal snapshot.
+  /// Use this after a Flashcard Session review; Backend topic/due refreshes are
+  /// intentionally kept out of the per-card path.
+  Future<void> refreshLocalProgress() async {
+    final revision = _scopeRevision;
+    try {
+      final snapshot = await _localStateRepository.getVocabularyProgress();
+      if (revision != _scopeRevision) return;
+      _applyProgress(snapshot);
+      persistenceError = null;
+    } catch (_) {
+      if (revision != _scopeRevision) return;
+      persistenceError = 'Không thể đọc tiến trình học đã lưu.';
+    }
+    if (revision == _scopeRevision) notifyListeners();
+  }
+
   Future<void> refreshProgress() async {
     final revision = _scopeRevision;
     final requestRevision = ++_topicRequestRevision;

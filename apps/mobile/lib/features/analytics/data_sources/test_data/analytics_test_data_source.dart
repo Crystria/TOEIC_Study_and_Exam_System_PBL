@@ -22,7 +22,38 @@ class AnalyticsTestDataSource implements AnalyticsDataSource {
   );
 
   @override
-  Future<AnalyticsProgress> getProgress(AnalyticsTimeRange range) async {
+  Future<AnalyticsProgress> getProgress(
+    AnalyticsTimeRange range, {
+    int limit = 50,
+    String? cursor,
+  }) async {
+    if (limit < 1 || limit > 50) {
+      throw ArgumentError.value(limit, 'limit');
+    }
+    if (cursor != null && cursor.isNotEmpty) {
+      final first = await getProgress(range, limit: 50);
+      return AnalyticsProgress(
+        timeRange: first.timeRange,
+        timezone: first.timezone,
+        asOf: first.asOf,
+        from: first.from,
+        lifetime: first.lifetime,
+        inRange: first.inRange,
+        learningStreakDays: first.learningStreakDays,
+        longestStreak: first.longestStreak,
+        scoreTrend: const [],
+        scoreTrendNextCursor: null,
+        predictedToeicScore: first.predictedToeicScore,
+        weakAreas: first.weakAreas,
+        dailyActivity: first.dailyActivity,
+        updatedAt: first.updatedAt,
+        dailyActivityTruncated: first.dailyActivityTruncated,
+        isIllustrative: true,
+        libraries: first.libraries,
+        fullScores: first.fullScores,
+        historyLiveFrom: first.historyLiveFrom,
+      );
+    }
     final now = _now;
     final today = DateTime(now.year, now.month, now.day);
     final lifetime = _counters(
@@ -175,6 +206,16 @@ class AnalyticsTestDataSource implements AnalyticsDataSource {
       dailyActivity: activity,
       updatedAt: now.toUtc(),
       isIllustrative: true,
+      libraries: const AnalyticsLibraryBreakdown(
+        shared: AnalyticsLibraryCounters(
+          learned: 180, reviews: 310, sessions: 24, correct: 82, total: 100,
+        ),
+        personal: AnalyticsLibraryCounters(
+          learned: 68, reviews: 110, sessions: 9, correct: 31, total: 40,
+        ),
+      ),
+      fullScores: const AnalyticsFullScores(latest: 685, best: 685),
+      historyLiveFrom: now.toUtc().subtract(const Duration(days: 90)),
     );
   }
 

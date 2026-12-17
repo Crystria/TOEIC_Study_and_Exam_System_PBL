@@ -19,6 +19,8 @@ void main() {
           dueVocabularies: 7,
           grammarLessonsCompleted: 5,
           sessionsCompleted: 3,
+          personalVocabulariesLearned: 6,
+          personalDueVocabularies: 3,
         ),
       );
       final repository = AnalyticsHomeRepository(
@@ -34,10 +36,11 @@ void main() {
       expect(dashboard.userName, 'Learner');
       expect(dashboard.predictedScore, 720);
       expect(dashboard.streakDays, 6);
-      expect(dashboard.vocabLearned, 40);
+      expect(dashboard.vocabLearned, 46);
       expect(dashboard.lessonsDone, 8);
       expect(dashboard.mockTestCount, 2);
       expect(dashboard.dueFlashcards, 7);
+      expect(dashboard.duePersonalFlashcards, 3);
       expect(dashboard.weakAreas, hasLength(1));
       expect(dashboard.weakAreas.single.part, 5);
       expect(dashboard.weakAreas.single.accuracy, 68);
@@ -65,6 +68,7 @@ void main() {
       expect(dashboard.userName, 'bạn');
       expect(dashboard.predictedScore, 720);
       expect(dashboard.dueFlashcards, isNull);
+      expect(dashboard.duePersonalFlashcards, isNull);
       expect(dashboard.isIllustrative, isFalse);
     },
   );
@@ -120,7 +124,11 @@ class _AnalyticsRepository implements AnalyticsRepository {
   AnalyticsTimeRange? requestedRange;
 
   @override
-  Future<AnalyticsProgress> getProgress(AnalyticsTimeRange range) async {
+  Future<AnalyticsProgress> getProgress(
+    AnalyticsTimeRange range, {
+    int limit = 50,
+    String? cursor,
+  }) async {
     requestedRange = range;
     return progress;
   }

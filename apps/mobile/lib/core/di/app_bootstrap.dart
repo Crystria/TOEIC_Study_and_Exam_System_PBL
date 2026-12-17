@@ -73,8 +73,7 @@ Future<void> startToeicApp({
       featureGraph.learningLocalStateRepository;
   final learningSessionRepository = featureGraph.learningSessionRepository;
   final flashcardSessionRepository = featureGraph.flashcardSessionRepository;
-  final personalVocabularyRepository =
-      featureGraph.personalVocabularyRepository;
+  final personalVocabularyRepository = featureGraph.personalVocabularyRepository;
   final analyticsRepository = featureGraph.analyticsRepository;
   final mockTestRepository = featureGraph.mockTestRepository;
   final mockTestAttemptRepository = featureGraph.mockTestAttemptRepository;
@@ -136,6 +135,8 @@ Future<void> startToeicApp({
   );
   final flashcardSessionProvider = FlashcardSessionProvider(
     repository: flashcardSessionRepository,
+    localStateRepository: learningLocalStateRepository,
+    onLocalProgressPersisted: vocabularyTopicsProvider.refreshLocalProgress,
   );
   final personalVocabularyProvider = PersonalVocabularyProvider(
     repository: personalVocabularyRepository,

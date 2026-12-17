@@ -129,22 +129,31 @@ class _ReviewGoalSettingsScreenState extends State<ReviewGoalSettingsScreen> {
               ),
               const SizedBox(height: 12),
               AppCard(
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'Nhắc ôn từ vựng lúc 20:00',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.slate900,
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Bật tùy chọn nhắc ôn từ vựng',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.slate900,
+                            ),
+                          ),
                         ),
-                      ),
+                        Switch(
+                          value: _remindEnabled,
+                          activeThumbColor: AppColors.brand,
+                          onChanged: (v) => setState(() => _remindEnabled = v),
+                        ),
+                      ],
                     ),
-                    Switch(
-                      value: _remindEnabled,
-                      activeThumbColor: AppColors.brand,
-                      onChanged: (v) => setState(() => _remindEnabled = v),
+                    const Text(
+                      'Tùy chọn được lưu trên thiết bị. Ứng dụng hiện chưa lập lịch thông báo hệ thống.',
+                      style: TextStyle(fontSize: 11, color: AppColors.slate500),
                     ),
                   ],
                 ),

@@ -501,6 +501,8 @@ class LearningProgressSummaryDto {
     required this.dueVocabularies,
     required this.grammarLessonsCompleted,
     required this.sessionsCompleted,
+    this.personalDueVocabularies = 0,
+    this.personalVocabulariesLearned = 0,
     this.updatedAt,
   });
 
@@ -509,10 +511,41 @@ class LearningProgressSummaryDto {
   final int dueVocabularies;
   final int grammarLessonsCompleted;
   final int sessionsCompleted;
+  final int personalDueVocabularies;
+  final int personalVocabulariesLearned;
   final DateTime? updatedAt;
 
   factory LearningProgressSummaryDto.fromObject(Object? value) {
     final json = learningJsonMap(value, context: 'Learning progress summary');
+    final librariesRaw = json['libraries'];
+    var personalDue = 0;
+    var personalLearned = 0;
+    if (librariesRaw != null) {
+      final libraries = learningJsonMap(
+        librariesRaw,
+        context: 'Learning progress libraries',
+      );
+      final personalRaw = libraries['PERSONAL'];
+      if (personalRaw != null) {
+        final personal = learningJsonMap(
+          personalRaw,
+          context: 'Learning progress personal library',
+        );
+        personalDue = learningRequiredInt(
+          personal['due'],
+          'libraries.PERSONAL.due',
+        );
+        personalLearned = learningRequiredInt(
+          personal['learned'],
+          'libraries.PERSONAL.learned',
+        );
+        if (personalDue < 0 || personalLearned < 0) {
+          throw const FormatException(
+            'Personal due vocabulary count cannot be negative.',
+          );
+        }
+      }
+    }
     return LearningProgressSummaryDto(
       reviewedVocabularies: learningRequiredInt(
         json['reviewedVocabularies'],
@@ -534,6 +567,8 @@ class LearningProgressSummaryDto {
         json['sessionsCompleted'],
         'sessionsCompleted',
       ),
+      personalDueVocabularies: personalDue,
+      personalVocabulariesLearned: personalLearned,
       updatedAt: learningDate(json['updatedAt'], 'updatedAt'),
     );
   }
@@ -544,6 +579,8 @@ class LearningProgressSummaryDto {
     dueVocabularies: dueVocabularies,
     grammarLessonsCompleted: grammarLessonsCompleted,
     sessionsCompleted: sessionsCompleted,
+    personalDueVocabularies: personalDueVocabularies,
+    personalVocabulariesLearned: personalVocabulariesLearned,
     updatedAt: updatedAt,
   );
 }

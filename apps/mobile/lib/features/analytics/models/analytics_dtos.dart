@@ -79,6 +79,52 @@ AnalyticsCounters _counters(Object? value, String label) {
   );
 }
 
+AnalyticsLibraryCounters _libraryCounters(Object? value, String label) {
+  final json = analyticsJsonMap(value, context: label);
+  final learned = _requiredInt(json['learned'], '$label.learned');
+  final reviews = _requiredInt(json['reviews'], '$label.reviews');
+  final sessions = _requiredInt(json['sessions'], '$label.sessions');
+  final correct = _requiredInt(json['correct'], '$label.correct');
+  final total = _requiredInt(json['total'], '$label.total');
+  if ([learned, reviews, sessions, correct, total].any((item) => item < 0) ||
+      correct > total) {
+    throw FormatException('$label chứa số liệu không hợp lệ.');
+  }
+  return AnalyticsLibraryCounters(
+    learned: learned,
+    reviews: reviews,
+    sessions: sessions,
+    correct: correct,
+    total: total,
+  );
+}
+
+AnalyticsLibraryBreakdown? _optionalLibraries(Object? value) {
+  if (value == null) return null;
+  final json = analyticsJsonMap(value, context: 'Analytics libraries');
+  return AnalyticsLibraryBreakdown(
+    shared: _libraryCounters(json['SHARED'], 'libraries.SHARED'),
+    personal: _libraryCounters(json['PERSONAL'], 'libraries.PERSONAL'),
+  );
+}
+
+int? _optionalToeicScore(Object? value, String field) {
+  final score = _optionalInt(value, field);
+  if (score != null && (score < 10 || score > 990 || score % 5 != 0)) {
+    throw FormatException('$field phải nằm trong thang điểm TOEIC 10–990, bước 5.');
+  }
+  return score;
+}
+
+AnalyticsFullScores? _optionalFullScores(Object? value) {
+  if (value == null) return null;
+  final json = analyticsJsonMap(value, context: 'Analytics fullScores');
+  return AnalyticsFullScores(
+    latest: _optionalToeicScore(json['latest'], 'fullScores.latest'),
+    best: _optionalToeicScore(json['best'], 'fullScores.best'),
+  );
+}
+
 AnalyticsScoreTrendPoint _scoreTrendPoint(Object? value) {
   final json = analyticsJsonMap(value, context: 'Analytics score trend item');
   final scoring = json['scoring'];
@@ -178,6 +224,12 @@ class AnalyticsProgressDto {
         dailyActivityTruncated: _optionalBool(
           json['dailyActivityTruncated'],
           'dailyActivityTruncated',
+        ),
+        libraries: _optionalLibraries(json['libraries']),
+        fullScores: _optionalFullScores(json['fullScores']),
+        historyLiveFrom: _optionalDate(
+          json['historyLiveFrom'],
+          'historyLiveFrom',
         ),
       ),
     );

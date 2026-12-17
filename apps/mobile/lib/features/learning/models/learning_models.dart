@@ -73,6 +73,8 @@ class LearningProgressSummary {
     required this.dueVocabularies,
     required this.grammarLessonsCompleted,
     required this.sessionsCompleted,
+    this.personalDueVocabularies = 0,
+    this.personalVocabulariesLearned = 0,
     this.updatedAt,
   });
 
@@ -81,6 +83,8 @@ class LearningProgressSummary {
   final int dueVocabularies;
   final int grammarLessonsCompleted;
   final int sessionsCompleted;
+  final int personalDueVocabularies;
+  final int personalVocabulariesLearned;
   final DateTime? updatedAt;
 }
 

@@ -28,9 +28,15 @@ class AnalyticsHomeRepository implements HomeRepository {
     );
 
     int? dueFlashcards;
+    int? duePersonalFlashcards;
+    var totalLearnedWords = progress.lifetime.vocabulariesLearned;
     try {
       final learningSummary = await _learningRepository.getProgressSummary();
       dueFlashcards = learningSummary.dueVocabularies;
+      duePersonalFlashcards = learningSummary.personalDueVocabularies;
+      totalLearnedWords =
+          learningSummary.vocabulariesLearned +
+          learningSummary.personalVocabulariesLearned;
     } catch (_) {
       // Dashboard analytics remain useful when Learning is temporarily
       // unavailable. This is an optional dashboard aggregate, not a data
@@ -57,11 +63,12 @@ class AnalyticsHomeRepository implements HomeRepository {
       userName: currentName?.isNotEmpty == true ? currentName! : 'bạn',
       predictedScore: progress.predictedToeicScore,
       streakDays: progress.learningStreakDays,
-      vocabLearned: progress.lifetime.vocabulariesLearned,
+      vocabLearned: totalLearnedWords,
       lessonsDone: progress.lifetime.grammarLessonsCompleted,
       mockTestCount: progress.lifetime.mockTestCount,
       todayActivityCount: todayActivityCount,
       dueFlashcards: dueFlashcards,
+      duePersonalFlashcards: duePersonalFlashcards,
       isIllustrative: progress.isIllustrative,
       weakAreas: progress.weakAreas
           .where((item) => item.isAvailable && item.accuracyPercent != null)

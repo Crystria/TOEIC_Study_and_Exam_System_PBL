@@ -4,43 +4,102 @@ import 'package:toeic_mobile/features/learning/models/learning_dtos.dart';
 import 'package:toeic_mobile/features/learning/providers/flashcard_session_provider.dart';
 import 'package:toeic_mobile/features/learning/requests/flashcard_session_requests.dart';
 import 'package:toeic_mobile/features/learning/repositories/flashcard_session_repository.dart';
+import 'package:toeic_mobile/features/learning/repositories/learning_local_state_repository.dart';
+import 'package:toeic_mobile/features/learning/models/learning_progress.dart';
 
 void main() {
-  test(
-    'persists each card rating before advancing and submits Backend result',
-    () async {
-      final repository = _FakeFlashcardSessionRepository();
-      final provider = FlashcardSessionProvider(repository: repository);
+  test('persists each card rating before advancing and submits Backend result', () async {
+    final repository = _FakeFlashcardSessionRepository();
+    final provider = FlashcardSessionProvider(repository: repository);
 
-      await provider.startSession(
-        topicId: _uuid(100),
-        mode: FlashcardSessionMode.newWords,
-        limit: 2,
-      );
-      expect(provider.status, FlashcardSessionUiStatus.flashcards);
-      expect(provider.cards, hasLength(2));
+    await provider.startSession(
+      topicId: _uuid(100),
+      mode: FlashcardSessionMode.newWords,
+      limit: 2,
+    );
+    expect(provider.status, FlashcardSessionUiStatus.flashcards);
+    expect(provider.cards, hasLength(2));
 
-      await provider.rateCurrentCard(1);
-      expect(repository.savedReviews, hasLength(1));
-      expect(provider.qualityFor(_uuid(1)), 1);
-      provider.goToNextCard();
-      expect(provider.currentCard?.vocabularyId, _uuid(2));
+    await provider.rateCurrentCard(1);
+    expect(repository.savedReviews, hasLength(1));
+    expect(provider.qualityFor(_uuid(1)), 1);
+    provider.goToNextCard();
+    expect(provider.currentCard?.vocabularyId, _uuid(2));
 
-      await provider.rateCurrentCard(5);
-      provider.goToNextCard();
-      expect(provider.status, FlashcardSessionUiStatus.quiz);
+    await provider.rateCurrentCard(5);
+    provider.goToNextCard();
+    expect(provider.status, FlashcardSessionUiStatus.quiz);
 
-      provider.selectAnswer('A');
-      provider.goToNextQuestion();
-      provider.selectAnswer('B');
-      expect(provider.canSubmit, isTrue);
-      await provider.submitQuiz();
+    provider.selectAnswer('A');
+    final firstQuestionId = provider.currentQuestion!.questionId;
+    provider.goToNextQuestion();
+    expect(provider.questionIndex, 1);
+    expect(provider.currentQuestion!.questionId, isNot(firstQuestionId));
+    provider.selectAnswer('B');
+    expect(provider.canSubmit, isTrue);
+    await provider.submitQuiz();
 
-      expect(provider.status, FlashcardSessionUiStatus.completed);
-      expect(provider.result?.quizScore, 1);
-      expect(repository.submitCalls, 1);
-    },
-  );
+    expect(provider.status, FlashcardSessionUiStatus.completed);
+    expect(provider.result?.quizScore, 1);
+    expect(repository.submitCalls, 1);
+  });
+
+  test('records a successful Session review in the local daily-goal cache', () async {
+    final repository = _FakeFlashcardSessionRepository();
+    final localState = _RecordingLearningLocalStateRepository();
+    var refreshCount = 0;
+    final provider = FlashcardSessionProvider(
+      repository: repository,
+      localStateRepository: localState,
+      onLocalProgressPersisted: () async { refreshCount++; },
+    );
+
+    await provider.startSession(
+      topicId: _uuid(100),
+      topicName: 'Topic A',
+      mode: FlashcardSessionMode.newWords,
+      limit: 2,
+    );
+    await provider.rateCurrentCard(5);
+
+    expect(localState.records, hasLength(1));
+    expect(localState.records.single['wordId'], _uuid(1));
+    expect(localState.records.single['topicName'], 'Topic A');
+    expect(localState.records.single['grade'], 5);
+    expect(refreshCount, 1);
+  });
+}
+
+class _RecordingLearningLocalStateRepository implements LearningLocalStateRepository {
+  final List<Map<String, Object?>> records = [];
+
+  @override
+  Future<LearningVocabularyProgress> recordStudiedVocabulary({
+    required String wordId,
+    required String word,
+    required String phonetic,
+    required String definition,
+    required String example,
+    required String audioUrl,
+    required String topicId,
+    required String topicName,
+    required int grade,
+    String? serverRevision,
+  }) async {
+    records.add({
+      'wordId': wordId,
+      'word': word,
+      'topicName': topicName,
+      'grade': grade,
+    });
+    return LearningVocabularyProgress.empty();
+  }
+
+  @override
+  void resetForUserScopeChange() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeFlashcardSessionRepository implements FlashcardSessionRepository {
@@ -60,12 +119,7 @@ class _FakeFlashcardSessionRepository implements FlashcardSessionRepository {
   void resetForUserScopeChange() {}
 
   @override
-  Future<FlashcardSessionDto> createSession({
-    required String topicId,
-    required FlashcardSessionMode mode,
-    int limit = 10,
-    String scope = 'SHARED',
-  }) async => session;
+  Future<FlashcardSessionDto> createSession({required String topicId, required FlashcardSessionMode mode, int limit = 10, String scope = 'SHARED'}) async => session;
 
   @override
   Future<FlashcardSessionDto?> resumeActiveSession() async => _completed
@@ -73,39 +127,26 @@ class _FakeFlashcardSessionRepository implements FlashcardSessionRepository {
       : session;
 
   @override
-  Future<FlashcardSessionDto> getSession(String sessionId) async => _completed
-      ? _fixture(status: FlashcardSessionStatus.completed, result: _result())
-      : session;
+  Future<FlashcardSessionDto> getSession(String sessionId) async =>
+      _completed ? _fixture(status: FlashcardSessionStatus.completed, result: _result()) : session;
 
   @override
-  Future<void> saveReview({
-    required String sessionId,
-    required FlashcardSessionReviewRequestDto review,
-  }) async {
+  Future<void> saveReview({required String sessionId, required FlashcardSessionReviewRequestDto review}) async {
     savedReviews.add(review);
   }
 
   @override
-  Future<SubmitFlashcardSessionRequestDto?> getPendingSubmitRequest(
-    String sessionId,
-  ) async => null;
+  Future<SubmitFlashcardSessionRequestDto?> getPendingSubmitRequest(String sessionId) async => null;
 
   @override
-  Future<FlashcardSessionResultDto> submitSession({
-    required String sessionId,
-    required List<FlashcardSessionReviewRequestDto> reviews,
-    required List<FlashcardSessionAnswerRequestDto> answers,
-  }) async {
+  Future<FlashcardSessionResultDto> submitSession({required String sessionId, required List<FlashcardSessionReviewRequestDto> reviews, required List<FlashcardSessionAnswerRequestDto> answers}) async {
     submitCalls++;
     _completed = true;
     return _result();
   }
 
   @override
-  Future<FlashcardSessionResultDto> retryPendingSubmit({
-    required String sessionId,
-    required SubmitFlashcardSessionRequestDto request,
-  }) async => _result(operationId: request.operationId);
+  Future<FlashcardSessionResultDto> retryPendingSubmit({required String sessionId, required SubmitFlashcardSessionRequestDto request}) async => _result(operationId: request.operationId);
 
   @override
   Future<void> cancelSession(String sessionId) async {}
@@ -119,32 +160,26 @@ FlashcardSessionDto _fixture({
   FlashcardSessionResultDto? result,
 }) {
   const topicId = '00000000-0000-4000-8000-000000000100';
-  final words = List.generate(
-    2,
-    (index) => LearningVocabularyDto(
-      vocabularyId: _uuid(index + 1),
-      topicId: topicId,
-      word: 'word-$index',
-      phonetic: '/word/',
-      definition: 'meaning-$index',
-      example: '',
-      audioUrl: '',
-      imageUrl: '',
-    ),
-  );
-  final questions = List.generate(
-    2,
-    (index) => FlashcardSessionQuestionDto(
-      questionId: _uuid(index + 201),
-      vocabularyId: _uuid(index + 1),
-      prompt: 'Question $index',
-      direction: FlashcardQuizDirection.meaningConfirmation,
-      options: const [
-        FlashcardSessionOptionDto(code: 'A', text: 'Yes'),
-        FlashcardSessionOptionDto(code: 'B', text: 'No'),
-      ],
-    ),
-  );
+  final words = List.generate(2, (index) => LearningVocabularyDto(
+    vocabularyId: _uuid(index + 1),
+    topicId: topicId,
+    word: 'word-$index',
+    phonetic: '/word/',
+    definition: 'meaning-$index',
+    example: '',
+    audioUrl: '',
+    imageUrl: '',
+  ));
+  final questions = List.generate(2, (index) => FlashcardSessionQuestionDto(
+    questionId: _uuid(index + 201),
+    vocabularyId: _uuid(index + 1),
+    prompt: 'Question $index',
+    direction: FlashcardQuizDirection.meaningConfirmation,
+    options: const [
+      FlashcardSessionOptionDto(code: 'A', text: 'Yes'),
+      FlashcardSessionOptionDto(code: 'B', text: 'No'),
+    ],
+  ));
   return FlashcardSessionDto(
     sessionId: _uuid(500),
     topicId: topicId,
@@ -160,29 +195,18 @@ FlashcardSessionDto _fixture({
   );
 }
 
-FlashcardSessionResultDto _result({
-  String operationId = '00000000-0000-4000-8000-000000000999',
-}) => FlashcardSessionResultDto(
-  sessionId: _uuid(500),
-  operationId: operationId,
-  quizScore: 1,
-  quizTotal: 2,
-  completedAt: DateTime.utc(2026, 12, 17),
-  answers: const [
-    FlashcardSessionAnswerResultDto(
-      questionId: '00000000-0000-4000-8000-000000000201',
-      selectedOption: 'A',
-      correctOption: 'A',
-      isCorrect: true,
-    ),
-    FlashcardSessionAnswerResultDto(
-      questionId: '00000000-0000-4000-8000-000000000202',
-      selectedOption: 'B',
-      correctOption: 'A',
-      isCorrect: false,
-    ),
-  ],
-);
+FlashcardSessionResultDto _result({String operationId = '00000000-0000-4000-8000-000000000999'}) =>
+    FlashcardSessionResultDto(
+      sessionId: _uuid(500),
+      operationId: operationId,
+      quizScore: 1,
+      quizTotal: 2,
+      completedAt: DateTime.utc(2026, 12, 17),
+      answers: const [
+        FlashcardSessionAnswerResultDto(questionId: '00000000-0000-4000-8000-000000000201', selectedOption: 'A', correctOption: 'A', isCorrect: true),
+        FlashcardSessionAnswerResultDto(questionId: '00000000-0000-4000-8000-000000000202', selectedOption: 'B', correctOption: 'A', isCorrect: false),
+      ],
+    );
 
 String _uuid(int value) =>
     '00000000-0000-4000-8000-${value.toString().padLeft(12, '0')}';
