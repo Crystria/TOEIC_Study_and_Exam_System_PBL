@@ -274,7 +274,7 @@ class FlashcardSessionDto {
   factory FlashcardSessionDto.fromObject(Object? value) {
     final json = learningJsonMap(value, context: 'Flashcard Session');
     final scope = learningRequiredString(json, 'scope');
-    if (scope != 'SHARED') {
+    if (!const {'SHARED', 'PERSONAL'}.contains(scope)) {
       throw FormatException('Unsupported Flashcard Session scope: $scope.');
     }
     final vocabularies = _optionalObjectList(

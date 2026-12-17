@@ -28,6 +28,7 @@ class TestDataLearningRepository implements LearningRepository {
   final Map<String, List<LearningVocabulary>> _vocabularyCache = {};
   List<LearningVocabulary>? _allVocabularyCache;
   List<GrammarLesson>? _grammarCache;
+  final Map<String, Map<String, GrammarLesson>> _personalGrammarByUser = {};
 
   @override
   void resetForUserScopeChange() {
@@ -343,30 +344,77 @@ class TestDataLearningRepository implements LearningRepository {
     required String lessonTitle,
     required String category,
     required String contentMarkdown,
-  }) {
-    // TODO: implement createPersonalGrammarLesson
-    throw UnimplementedError();
+  }) async {
+    final scope = _captureScope();
+    final userId = _requirePersonalGrammarUser(scope);
+    _validatePersonalGrammarInput(lessonTitle, category, contentMarkdown);
+    final id = _newOperationId(userId, 'personal-grammar', 'lesson');
+    final lesson = _personalGrammarModel(
+      id: id,
+      lessonTitle: lessonTitle,
+      category: category,
+      contentMarkdown: contentMarkdown,
+    );
+    _ensureScope(scope);
+    (_personalGrammarByUser[userId] ??= <String, GrammarLesson>{})[id] = lesson;
+    return lesson;
   }
 
   @override
-  Future<void> deletePersonalGrammarLesson(String lessonId) {
-    // TODO: implement deletePersonalGrammarLesson
-    throw UnimplementedError();
+  Future<void> deletePersonalGrammarLesson(String lessonId) async {
+    final scope = _captureScope();
+    final userId = _requirePersonalGrammarUser(scope);
+    final removed = _personalGrammarByUser[userId]?.remove(lessonId);
+    _ensureScope(scope);
+    if (removed == null) {
+      throw const AppException.unknown(
+        message: 'Không tìm thấy bài ngữ pháp cá nhân.',
+      );
+    }
   }
 
   @override
-  Future<GrammarLesson> getPersonalGrammarLesson(String lessonId) {
-    // TODO: implement getPersonalGrammarLesson
-    throw UnimplementedError();
+  Future<GrammarLesson> getPersonalGrammarLesson(String lessonId) async {
+    final scope = _captureScope();
+    final userId = _requirePersonalGrammarUser(scope);
+    final lesson = _personalGrammarByUser[userId]?[lessonId];
+    _ensureScope(scope);
+    if (lesson == null) {
+      throw const AppException.unknown(
+        message: 'Không tìm thấy bài ngữ pháp cá nhân.',
+      );
+    }
+    return lesson;
   }
 
   @override
   Future<List<GrammarLesson>> getPersonalGrammarLessons({
     String? keyword,
     String? category,
-  }) {
-    // TODO: implement getPersonalGrammarLessons
-    throw UnimplementedError();
+  }) async {
+    final scope = _captureScope();
+    final userId = _requirePersonalGrammarUser(scope);
+    final normalizedKeyword = keyword?.trim().toLowerCase() ?? '';
+    final normalizedCategory = category?.trim().toLowerCase() ?? '';
+    final lessons =
+        (_personalGrammarByUser[userId]?.values ?? const <GrammarLesson>[])
+            .where(
+              (lesson) =>
+                  normalizedCategory.isEmpty ||
+                  lesson.category.toLowerCase() == normalizedCategory,
+            )
+            .where(
+              (lesson) =>
+                  normalizedKeyword.isEmpty ||
+                  lesson.title.toLowerCase().contains(normalizedKeyword) ||
+                  (lesson.contentMarkdown ?? '').toLowerCase().contains(
+                    normalizedKeyword,
+                  ),
+            )
+            .toList(growable: false)
+          ..sort((a, b) => b.id.compareTo(a.id));
+    _ensureScope(scope);
+    return List.unmodifiable(lessons);
   }
 
   @override
@@ -375,9 +423,71 @@ class TestDataLearningRepository implements LearningRepository {
     required String lessonTitle,
     required String category,
     required String contentMarkdown,
+  }) async {
+    final scope = _captureScope();
+    final userId = _requirePersonalGrammarUser(scope);
+    _validatePersonalGrammarInput(lessonTitle, category, contentMarkdown);
+    final existing = _personalGrammarByUser[userId]?[lessonId];
+    if (existing == null) {
+      throw const AppException.unknown(
+        message: 'Không tìm thấy bài ngữ pháp cá nhân.',
+      );
+    }
+    final updated = _personalGrammarModel(
+      id: lessonId,
+      lessonTitle: lessonTitle,
+      category: category,
+      contentMarkdown: contentMarkdown,
+    );
+    _ensureScope(scope);
+    _personalGrammarByUser[userId]![lessonId] = updated;
+    return updated;
+  }
+
+  String _requirePersonalGrammarUser(_TestDataScope scope) {
+    final userId = scope.userId;
+    if (userId == null || userId.isEmpty) {
+      throw const AppException.unauthorized(
+        message: 'Bạn cần đăng nhập để quản lý bài ngữ pháp cá nhân.',
+      );
+    }
+    return userId;
+  }
+
+  void _validatePersonalGrammarInput(
+    String title,
+    String category,
+    String markdown,
+  ) {
+    if (title.trim().isEmpty ||
+        title.trim().length > 255 ||
+        category.trim().isEmpty ||
+        category.trim().length > 255 ||
+        markdown.trim().isEmpty ||
+        markdown.trim().length > 100000) {
+      throw const AppException.validation(
+        message: 'Tiêu đề, danh mục và nội dung bài học phải hợp lệ.',
+      );
+    }
+  }
+
+  GrammarLesson _personalGrammarModel({
+    required String id,
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
   }) {
-    // TODO: implement updatePersonalGrammarLesson
-    throw UnimplementedError();
+    final markdown = contentMarkdown.trim();
+    final summary = markdown.replaceAll(RegExp(r'[#*_`>\-]'), '').trim();
+    return GrammarLesson(
+      id: id,
+      title: lessonTitle.trim(),
+      category: category.trim(),
+      summary: summary.length > 180 ? '${summary.substring(0, 177)}…' : summary,
+      sections: const <GrammarLessonSection>[],
+      contentMarkdown: markdown,
+      serverStatus: 'PRIVATE',
+    );
   }
 }
 

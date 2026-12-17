@@ -33,6 +33,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
   String? sessionId;
   String? topicId;
   FlashcardSessionMode? mode;
+  String scope = 'SHARED';
   int limit = 10;
   String? message;
   List<LearningVocabularyDto> cards = const [];
@@ -66,11 +67,13 @@ class FlashcardSessionProvider extends ChangeNotifier {
     required String topicId,
     required FlashcardSessionMode mode,
     int limit = 10,
+    String scope = 'SHARED',
   }) async {
     if (limit < 1 || limit > 50) throw ArgumentError.value(limit, 'limit');
     final revision = ++_scopeRevision;
     this.topicId = topicId;
     this.mode = mode;
+    this.scope = scope;
     this.limit = limit;
     _clearState();
 
@@ -94,6 +97,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
           topicId: topicId,
           mode: mode,
           limit: limit,
+          scope: scope,
         );
         if (!_isCurrent(revision)) return;
       } else if (session.topicId != topicId) {
@@ -122,6 +126,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
             session.status == FlashcardSessionStatus.expired) {
           final retryTopicId = topicId;
           final retryMode = mode;
+          final retryScope = scope;
           final retryLimit = limit;
           if (retryTopicId == null || retryMode == null) {
             _setMessage('Không thể tạo lại Session vì thiếu thông tin chủ đề.');
@@ -131,6 +136,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
             topicId: retryTopicId,
             mode: retryMode,
             limit: retryLimit,
+            scope: retryScope,
           );
           return;
         }
@@ -151,6 +157,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
       topicId: currentTopicId,
       mode: currentMode,
       limit: limit,
+      scope: scope,
     );
   }
 
@@ -159,6 +166,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
     sessionId = session.sessionId;
     topicId = session.topicId;
     mode = session.mode;
+    scope = session.scope;
     if (session.status == FlashcardSessionStatus.completed) {
       final completed = session.result;
       if (completed == null)
@@ -384,6 +392,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
     status = FlashcardSessionUiStatus.idle;
     topicId = null;
     mode = null;
+    scope = 'SHARED';
     limit = 10;
     notifyListeners();
   }

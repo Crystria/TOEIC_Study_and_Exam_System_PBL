@@ -12,6 +12,7 @@ import '../quiz/quick_quiz_launch_dialog.dart';
 import '../quiz/quick_quiz_screen.dart';
 import '../review/review_goal_settings_screen.dart';
 import '../review/review_select_words_screen.dart';
+import 'personal_vocabulary_screen.dart';
 import 'vocabulary_saved_screen.dart';
 import 'vocabulary_screen.dart';
 import 'vocabulary_topic_detail_screen.dart';
@@ -109,6 +110,12 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
   void _onOpenSaved() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const VocabularySavedScreen()),
+    );
+  }
+
+  void _onOpenPersonalVocabulary() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PersonalVocabularyScreen()),
     );
   }
 
@@ -219,6 +226,11 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                         tooltip: 'Lịch sử và yêu thích',
                         onPressed: _onOpenSaved,
                         icon: const Icon(Icons.bookmark_outline),
+                      ),
+                      IconButton(
+                        tooltip: 'Từ vựng cá nhân',
+                        onPressed: _onOpenPersonalVocabulary,
+                        icon: const Icon(Icons.person_outline),
                       ),
                     ],
                   ),
@@ -525,6 +537,52 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                       ),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              AppCard(
+                child: InkWell(
+                  onTap: _onOpenPersonalVocabulary,
+                  borderRadius: BorderRadius.circular(16),
+                  child: const Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: AppColors.blueChipBg,
+                        child: Icon(
+                          Icons.person_outline_rounded,
+                          color: AppColors.brand,
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Từ vựng cá nhân',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.slate900,
+                              ),
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              'Tạo bộ từ riêng và ôn tập bằng Flashcard cá nhân',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.slate500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.slate400,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 20),

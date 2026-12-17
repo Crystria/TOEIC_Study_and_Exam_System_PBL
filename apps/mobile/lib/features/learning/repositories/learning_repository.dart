@@ -7,6 +7,7 @@ import '../models/learning_dtos.dart';
 import '../models/learning_models.dart';
 import '../requests/learning_request_dtos.dart';
 import 'learning_sync_journal.dart';
+import 'personal_content_journal.dart';
 
 abstract interface class LearningRepository {
   Future<List<LearningTopic>> getTopics();
@@ -73,10 +74,13 @@ class ApiLearningRepository implements LearningRepository {
     required String? Function() currentUserId,
     LearningSyncJournal? syncJournal,
     LearningApiService? personalContentService,
+    PersonalContentJournal? personalContentJournal,
   }) : _remote = remoteDataSource,
        _currentUserId = currentUserId,
        _syncJournal = syncJournal ?? LearningSyncJournal(),
-       _personalContentService = personalContentService;
+       _personalContentService = personalContentService,
+       _personalContentJournal =
+           personalContentJournal ?? PersonalContentJournal();
 
   static const int _pageSize = 50;
   static const int _maximumPages = 500;
@@ -92,6 +96,7 @@ class ApiLearningRepository implements LearningRepository {
   List<LearningVocabulary>? _allVocabularyCache;
   List<GrammarLesson>? _grammarCache;
   final LearningApiService? _personalContentService;
+  final PersonalContentJournal _personalContentJournal;
 
   LearningApiService get _personalService {
     final service = _personalContentService;
@@ -524,6 +529,39 @@ class ApiLearningRepository implements LearningRepository {
     String? category,
   }) async {
     final scope = _captureScope();
+    final pending = (await _personalContentJournal.readPending(
+      scope.userId,
+    ))['grammarLesson'];
+    _ensureScope(scope);
+    if (pending != null) {
+      final title = _personalJournalString(pending.payload, 'lessonTitle');
+      final pendingCategory = _personalJournalString(
+        pending.payload,
+        'category',
+      );
+      final markdown = _personalJournalString(
+        pending.payload,
+        'contentMarkdown',
+      );
+      final recovered = await _personalService.createPersonalGrammarLesson(
+        lessonTitle: title,
+        category: pendingCategory,
+        contentMarkdown: markdown,
+        idempotencyKey: pending.key,
+      );
+      _ensureScope(scope);
+      if (recovered.status != 'PRIVATE') {
+        throw const FormatException(
+          'Recovered personal grammar lesson is not PRIVATE.',
+        );
+      }
+      await _personalContentJournal.acknowledge(
+        userId: scope.userId,
+        operation: 'grammarLesson',
+        key: pending.key,
+      );
+      _ensureScope(scope);
+    }
 
     final dtos = await _collectPages<LearningGrammarLessonDto>(
       scope: scope,
@@ -566,23 +604,35 @@ class ApiLearningRepository implements LearningRepository {
     required String contentMarkdown,
   }) async {
     final scope = _captureScope();
-
-    final key =
-        'mobile-${Uri.encodeComponent(scope.userId)}-'
-        '${DateTime.now().microsecondsSinceEpoch}';
+    final payload = <String, dynamic>{
+      'lessonTitle': lessonTitle.trim(),
+      'category': category.trim(),
+      'contentMarkdown': contentMarkdown.trim(),
+    };
+    final pending = await _personalContentJournal.getOrCreate(
+      userId: scope.userId,
+      operation: 'grammarLesson',
+      payload: payload,
+    );
+    _ensureScope(scope);
 
     final dto = await _personalService.createPersonalGrammarLesson(
       lessonTitle: lessonTitle,
       category: category,
       contentMarkdown: contentMarkdown,
-      idempotencyKey: key,
+      idempotencyKey: pending.key,
     );
 
     _ensureScope(scope);
-
     if (dto.status != 'PRIVATE') {
       throw const FormatException('Created personal lesson is not PRIVATE.');
     }
+    await _personalContentJournal.acknowledge(
+      userId: scope.userId,
+      operation: 'grammarLesson',
+      key: pending.key,
+    );
+    _ensureScope(scope);
 
     return LearningDtoMapper.grammarLesson(dto);
   }
@@ -619,6 +669,16 @@ class ApiLearningRepository implements LearningRepository {
     await _personalService.deletePersonalGrammarLesson(lessonId);
 
     _ensureScope(scope);
+  }
+
+  String _personalJournalString(Map<String, dynamic> payload, String field) {
+    final value = payload[field];
+    if (value is! String || value.trim().isEmpty) {
+      throw FormatException(
+        'Pending personal grammar field $field is invalid.',
+      );
+    }
+    return value;
   }
 
   Future<LearningPendingOperation?> _preserveAfterFailure({

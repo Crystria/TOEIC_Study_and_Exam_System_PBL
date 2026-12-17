@@ -38,6 +38,26 @@ void main() {
     expect(state.activeSession?.limit, 3);
   });
 
+  test('creates and resumes a PERSONAL-scoped session without changing the key', () async {
+    final remote = _FakeFlashcardDataSource();
+    final repository = ApiFlashcardSessionRepository(
+      remoteDataSource: remote,
+      currentUserId: () => 'user-a',
+      journal: remote.journal,
+    );
+    final session = await repository.createSession(
+      topicId: _uuid(100),
+      mode: FlashcardSessionMode.review,
+      limit: 8,
+      scope: 'PERSONAL',
+    );
+    expect(session.scope, 'PERSONAL');
+    expect(remote.lastCreateRequest?.scope, 'PERSONAL');
+    final state = await remote.journal.read('user-a');
+    expect(state.activeSession?.scope, 'PERSONAL');
+    expect((await repository.resumeActiveSession())?.scope, 'PERSONAL');
+  });
+
   test('reuses the same idempotency key after an ambiguous create failure', () async {
     final remote = _FakeFlashcardDataSource()..failFirstCreate = true;
     final repository = ApiFlashcardSessionRepository(
@@ -159,9 +179,10 @@ class _FakeFlashcardDataSource implements FlashcardSessionDataSource {
   }
 
   final FlashcardSessionJournal journal;
-  late final FlashcardSessionDto session;
+  late FlashcardSessionDto session;
   late final FlashcardSessionDto completed;
   String lastIdempotencyKey = '';
+  CreateFlashcardSessionRequestDto? lastCreateRequest;
   final List<String> createIdempotencyKeys = [];
   bool failFirstCreate = false;
   bool noEligibleCards = false;
@@ -173,6 +194,7 @@ class _FakeFlashcardDataSource implements FlashcardSessionDataSource {
   @override
   Future<FlashcardSessionDto> createSession({required CreateFlashcardSessionRequestDto request, required String idempotencyKey}) async {
     lastIdempotencyKey = idempotencyKey;
+    lastCreateRequest = request;
     createIdempotencyKeys.add(idempotencyKey);
     if (noEligibleCards) {
       throw const AppException(
@@ -185,6 +207,11 @@ class _FakeFlashcardDataSource implements FlashcardSessionDataSource {
       failFirstCreate = false;
       throw StateError('simulated ambiguous create failure');
     }
+    session = _buildSession(
+      FlashcardSessionStatus.inProgress,
+      scope: request.scope,
+      mode: request.mode,
+    );
     return session;
   }
 
@@ -213,6 +240,8 @@ class _FakeFlashcardDataSource implements FlashcardSessionDataSource {
 FlashcardSessionDto _buildSession(
   FlashcardSessionStatus status, {
   FlashcardSessionResultDto? result,
+  String scope = 'SHARED',
+  FlashcardSessionMode mode = FlashcardSessionMode.newWords,
 }) {
   const topicId = '00000000-0000-4000-8000-000000000100';
   final words = List.generate(2, (index) => LearningVocabularyDto(
@@ -238,8 +267,8 @@ FlashcardSessionDto _buildSession(
   return FlashcardSessionDto(
     sessionId: _uuid(500),
     topicId: topicId,
-    scope: 'SHARED',
-    mode: FlashcardSessionMode.newWords,
+    scope: scope,
+    mode: mode,
     status: status,
     startedAt: DateTime.utc(2026, 12, 17),
     expiresAt: DateTime.utc(2026, 12, 18),

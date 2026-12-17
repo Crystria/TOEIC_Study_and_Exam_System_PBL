@@ -18,11 +18,11 @@ class CreateFlashcardSessionRequestDto {
     this.scope = 'SHARED',
   }) {
     _requireFlashcardUuid(topicId, 'topicId');
-    if (scope != 'SHARED') {
+    if (!const {'SHARED', 'PERSONAL'}.contains(scope)) {
       throw ArgumentError.value(
         scope,
         'scope',
-        'Stage 3 supports SHARED only.',
+        'Scope must be SHARED or PERSONAL.',
       );
     }
     if (limit < 1 || limit > 50) {

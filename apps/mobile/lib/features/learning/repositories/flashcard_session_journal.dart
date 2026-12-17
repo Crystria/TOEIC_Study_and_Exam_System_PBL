@@ -13,18 +13,21 @@ class FlashcardSessionCreateIntent {
     required this.topicId,
     required this.mode,
     required this.limit,
+    this.scope = 'SHARED',
   });
 
   final String idempotencyKey;
   final String topicId;
   final FlashcardSessionMode mode;
   final int limit;
+  final String scope;
 
   Map<String, dynamic> toJson() => {
     'idempotencyKey': idempotencyKey,
     'topicId': topicId,
     'mode': mode.apiValue,
     'limit': limit,
+    'scope': scope,
   };
 
   factory FlashcardSessionCreateIntent.fromJson(Map<String, dynamic> json) {
@@ -34,11 +37,15 @@ class FlashcardSessionCreateIntent {
         'Flashcard Session journal limit is invalid.',
       );
     }
+    final scope = json['scope'] == null ? 'SHARED' : _readString(json, 'scope');
+    if (!const {'SHARED', 'PERSONAL'}.contains(scope))
+      throw const FormatException('Invalid Flashcard create scope.');
     return FlashcardSessionCreateIntent(
       idempotencyKey: _readString(json, 'idempotencyKey'),
       topicId: _readString(json, 'topicId'),
       mode: FlashcardSessionMode.fromApiValue(_readString(json, 'mode')),
       limit: limit,
+      scope: scope,
     );
   }
 }
@@ -49,18 +56,21 @@ class FlashcardSessionPointer {
     required this.topicId,
     required this.mode,
     required this.limit,
+    this.scope = 'SHARED',
   });
 
   final String sessionId;
   final String topicId;
   final FlashcardSessionMode mode;
   final int limit;
+  final String scope;
 
   Map<String, dynamic> toJson() => {
     'sessionId': sessionId,
     'topicId': topicId,
     'mode': mode.apiValue,
     'limit': limit,
+    'scope': scope,
   };
 
   factory FlashcardSessionPointer.fromJson(Map<String, dynamic> json) {
@@ -70,11 +80,15 @@ class FlashcardSessionPointer {
         'Flashcard Session pointer limit is invalid.',
       );
     }
+    final scope = json['scope'] == null ? 'SHARED' : _readString(json, 'scope');
+    if (!const {'SHARED', 'PERSONAL'}.contains(scope))
+      throw const FormatException('Invalid Flashcard pointer scope.');
     return FlashcardSessionPointer(
       sessionId: _readString(json, 'sessionId'),
       topicId: _readString(json, 'topicId'),
       mode: FlashcardSessionMode.fromApiValue(_readString(json, 'mode')),
       limit: limit,
+      scope: scope,
     );
   }
 }
@@ -197,8 +211,11 @@ class FlashcardSessionJournal {
     required String topicId,
     required FlashcardSessionMode mode,
     required int limit,
+    String scope = 'SHARED',
   }) {
     _validateUserId(userId);
+    if (!const {'SHARED', 'PERSONAL'}.contains(scope))
+      throw ArgumentError.value(scope, 'scope');
     if (topicId.trim().isEmpty) throw ArgumentError.value(topicId, 'topicId');
     if (limit < 1 || limit > 50) throw ArgumentError.value(limit, 'limit');
     return _serialize(() async {
@@ -212,7 +229,8 @@ class FlashcardSessionJournal {
       if (pending != null) {
         if (pending.topicId == topicId &&
             pending.mode == mode &&
-            pending.limit == limit) {
+            pending.limit == limit &&
+            pending.scope == scope) {
           return pending;
         }
         throw StateError(
@@ -224,6 +242,7 @@ class FlashcardSessionJournal {
         topicId: topicId,
         mode: mode,
         limit: limit,
+        scope: scope,
       );
       await _write(
         userId,
@@ -249,6 +268,7 @@ class FlashcardSessionJournal {
           pending.idempotencyKey != idempotencyKey ||
           pending.topicId != session.topicId ||
           pending.mode != session.mode ||
+          pending.scope != session.scope ||
           session.vocabularies.length > pending.limit) {
         throw StateError(
           'Created Flashcard Session does not match pending request.',
@@ -262,6 +282,7 @@ class FlashcardSessionJournal {
             topicId: session.topicId,
             mode: session.mode,
             limit: pending.limit,
+            scope: session.scope,
           ),
         ),
       );

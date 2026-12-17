@@ -18,12 +18,14 @@ class FlashcardSessionScreen extends StatefulWidget {
     required this.topicName,
     required this.mode,
     required this.limit,
+    this.scope = 'SHARED',
   });
 
   final String topicId;
   final String topicName;
   final FlashcardSessionMode mode;
   final int limit;
+  final String scope;
 
   @override
   State<FlashcardSessionScreen> createState() => _FlashcardSessionScreenState();
@@ -39,6 +41,7 @@ class _FlashcardSessionScreenState extends State<FlashcardSessionScreen> {
         topicId: widget.topicId,
         mode: widget.mode,
         limit: widget.limit,
+        scope: widget.scope,
       );
     });
   }
@@ -66,6 +69,7 @@ class _FlashcardSessionScreenState extends State<FlashcardSessionScreen> {
         topicId: widget.topicId,
         mode: widget.mode,
         limit: widget.limit,
+        scope: widget.scope,
       );
     } catch (error) {
       if (!mounted) return;

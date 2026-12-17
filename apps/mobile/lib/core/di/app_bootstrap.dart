@@ -19,6 +19,7 @@ import '../../features/learning/providers/grammar_lesson_provider.dart';
 import '../../features/learning/providers/grammar_list_provider.dart';
 import '../../features/learning/providers/personal_grammar_provider.dart';
 import '../../features/learning/providers/flashcard_session_provider.dart';
+import '../../features/learning/providers/personal_vocabulary_provider.dart';
 import '../../features/learning/providers/quick_quiz_provider.dart';
 import '../../features/learning/providers/review_flashcard_provider.dart';
 import '../../features/learning/providers/review_select_words_provider.dart';
@@ -72,6 +73,8 @@ Future<void> startToeicApp({
       featureGraph.learningLocalStateRepository;
   final learningSessionRepository = featureGraph.learningSessionRepository;
   final flashcardSessionRepository = featureGraph.flashcardSessionRepository;
+  final personalVocabularyRepository =
+      featureGraph.personalVocabularyRepository;
   final analyticsRepository = featureGraph.analyticsRepository;
   final mockTestRepository = featureGraph.mockTestRepository;
   final mockTestAttemptRepository = featureGraph.mockTestAttemptRepository;
@@ -134,6 +137,10 @@ Future<void> startToeicApp({
   final flashcardSessionProvider = FlashcardSessionProvider(
     repository: flashcardSessionRepository,
   );
+  final personalVocabularyProvider = PersonalVocabularyProvider(
+    repository: personalVocabularyRepository,
+    currentUserId: () => userDataCoordinator.currentUserId,
+  );
   final reviewSelectWordsProvider = ReviewSelectWordsProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
@@ -178,6 +185,7 @@ Future<void> startToeicApp({
       learningSessionRepository.resetForUserScopeChange,
       flashcardSessionRepository.resetForUserScopeChange,
       flashcardSessionProvider.resetForUserScopeChange,
+      personalVocabularyProvider.resetForUserScopeChange,
       learningRepository.resetForUserScopeChange,
       studentVocabularyRepository.resetForUserScopeChange,
       analyticsRepository.resetForUserScopeChange,
@@ -286,6 +294,9 @@ Future<void> startToeicApp({
         ),
         ChangeNotifierProvider<FlashcardSessionProvider>.value(
           value: flashcardSessionProvider,
+        ),
+        ChangeNotifierProvider<PersonalVocabularyProvider>.value(
+          value: personalVocabularyProvider,
         ),
         ChangeNotifierProvider<ReviewSelectWordsProvider>.value(
           value: reviewSelectWordsProvider,

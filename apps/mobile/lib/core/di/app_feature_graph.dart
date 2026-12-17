@@ -5,6 +5,7 @@ import '../../features/learning/repositories/flashcard_session_repository.dart';
 import '../../features/learning/repositories/learning_local_state_repository.dart';
 import '../../features/learning/repositories/learning_repository.dart';
 import '../../features/learning/repositories/learning_session_repository.dart';
+import '../../features/learning/repositories/personal_vocabulary_repository.dart';
 import '../../features/learning/repositories/student_vocabulary_repository.dart';
 import '../../features/mock_test/repositories/mock_test_attempt_repository.dart';
 import '../../features/mock_test/repositories/mock_test_repository.dart';
@@ -25,6 +26,8 @@ abstract interface class AppFeatureGraph {
   LearningSessionRepository get learningSessionRepository;
 
   FlashcardSessionRepository get flashcardSessionRepository;
+
+  PersonalVocabularyRepository get personalVocabularyRepository;
 
   AnalyticsRepository get analyticsRepository;
 

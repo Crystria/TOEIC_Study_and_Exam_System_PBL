@@ -49,16 +49,18 @@ class ApiFlashcardSessionRepository implements FlashcardSessionRepository {
     required String topicId,
     required FlashcardSessionMode mode,
     int limit = 10,
+    String scope = 'SHARED',
   }) async {
-    final scope = _captureScope();
+    final userScope = _captureScope();
     final intent = await _journal.getOrCreatePendingCreate(
-      userId: scope.userId,
+      userId: userScope.userId,
       topicId: topicId,
       mode: mode,
       limit: limit,
+      scope: scope,
     );
-    _ensureScope(scope);
-    return _createFromIntent(scope, intent);
+    _ensureScope(userScope);
+    return _createFromIntent(userScope, intent);
   }
 
   Future<FlashcardSessionDto> _createFromIntent(
@@ -72,13 +74,14 @@ class ApiFlashcardSessionRepository implements FlashcardSessionRepository {
           topicId: intent.topicId,
           mode: intent.mode,
           limit: intent.limit,
+          scope: intent.scope,
         ),
         idempotencyKey: intent.idempotencyKey,
       );
       _ensureScope(scope);
       if (session.topicId != intent.topicId ||
           session.mode != intent.mode ||
-          session.scope != 'SHARED') {
+          session.scope != intent.scope) {
         throw const FormatException(
           'Backend returned a Flashcard Session inconsistent with its create intent.',
         );

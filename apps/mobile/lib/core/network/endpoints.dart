@@ -186,6 +186,22 @@ final class LearningEndpoints {
   String hideStudentVocabularyRecent(String topicId) =>
       '$studentVocabulary/recent/${_pathSegment(topicId, 'topicId')}';
 
+  /// Personal Vocabulary API. Ownership is always derived from JWT subject.
+  /// GET/POST /api/v1/learning/personal/vocabulary-topics
+  final String listPersonalVocabularyTopics =
+      'learning/personal/vocabulary-topics';
+
+  /// GET/PATCH/DELETE /api/v1/learning/personal/vocabulary-topics/:id
+  String personalVocabularyTopic(String topicId) =>
+      '$listPersonalVocabularyTopics/${_pathSegment(topicId, 'topicId')}';
+
+  /// GET/POST /api/v1/learning/personal/vocabularies
+  final String listPersonalVocabularies = 'learning/personal/vocabularies';
+
+  /// GET/PATCH/DELETE /api/v1/learning/personal/vocabularies/:id
+  String personalVocabulary(String vocabularyId) =>
+      '$listPersonalVocabularies/${_pathSegment(vocabularyId, 'vocabularyId')}';
+
   /// GET /api/v1/learning/personal/lessons
   final String listPersonalLessons = 'learning/personal/lessons';
 

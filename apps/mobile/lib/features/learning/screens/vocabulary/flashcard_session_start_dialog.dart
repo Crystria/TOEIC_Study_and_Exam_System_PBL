@@ -4,22 +4,29 @@ import '../../../../theme/app_colors.dart';
 import '../../models/flashcard_session_dtos.dart';
 
 class FlashcardSessionStartConfig {
-  const FlashcardSessionStartConfig({required this.mode, required this.limit});
+  const FlashcardSessionStartConfig({
+    required this.mode,
+    required this.limit,
+    this.scope = 'SHARED',
+  });
   final FlashcardSessionMode mode;
   final int limit;
+  final String scope;
 }
 
 Future<FlashcardSessionStartConfig?> showFlashcardSessionStartDialog({
   required BuildContext context,
+  String scope = 'SHARED',
 }) {
   return showDialog<FlashcardSessionStartConfig>(
     context: context,
-    builder: (_) => const FlashcardSessionStartDialog(),
+    builder: (_) => FlashcardSessionStartDialog(scope: scope),
   );
 }
 
 class FlashcardSessionStartDialog extends StatefulWidget {
-  const FlashcardSessionStartDialog({super.key});
+  const FlashcardSessionStartDialog({super.key, this.scope = 'SHARED'});
+  final String scope;
 
   @override
   State<FlashcardSessionStartDialog> createState() =>
@@ -35,12 +42,20 @@ class _FlashcardSessionStartDialogState
   Widget build(BuildContext context) {
     final limit = _limit.round();
     return AlertDialog(
-      title: const Text('Bắt đầu Flashcard Session'),
+      title: Text(
+        widget.scope == 'PERSONAL'
+            ? 'Học từ vựng cá nhân'
+            : 'Bắt đầu Flashcard Session',
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Chọn nhóm từ vựng'),
+          Text(
+            widget.scope == 'PERSONAL'
+                ? 'Ôn tập bộ từ vựng riêng của bạn'
+                : 'Chọn nhóm từ vựng',
+          ),
           const SizedBox(height: 8),
           RadioListTile<FlashcardSessionMode>(
             contentPadding: EdgeInsets.zero,
@@ -88,9 +103,13 @@ class _FlashcardSessionStartDialogState
           child: const Text('Hủy'),
         ),
         FilledButton(
-          onPressed: () =>
-              Navigator.of(context)
-                  .pop(FlashcardSessionStartConfig(mode: _mode, limit: limit)),
+          onPressed: () => Navigator.of(context).pop(
+            FlashcardSessionStartConfig(
+              mode: _mode,
+              limit: limit,
+              scope: widget.scope,
+            ),
+          ),
           child: const Text('Bắt đầu'),
         ),
       ],

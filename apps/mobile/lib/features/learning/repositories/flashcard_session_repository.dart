@@ -8,6 +8,7 @@ abstract interface class FlashcardSessionRepository {
     required String topicId,
     required FlashcardSessionMode mode,
     int limit = 10,
+    String scope = 'SHARED',
   });
 
   /// Restores an active session, or safely retries a pending create intent.

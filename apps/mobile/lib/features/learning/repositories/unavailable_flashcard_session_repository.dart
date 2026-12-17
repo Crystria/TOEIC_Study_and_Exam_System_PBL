@@ -21,6 +21,7 @@ class UnavailableFlashcardSessionRepository
     required String topicId,
     required FlashcardSessionMode mode,
     int limit = 10,
+    String scope = 'SHARED',
   }) async => throw _unsupported();
   @override
   Future<FlashcardSessionDto?> resumeActiveSession() async => null;

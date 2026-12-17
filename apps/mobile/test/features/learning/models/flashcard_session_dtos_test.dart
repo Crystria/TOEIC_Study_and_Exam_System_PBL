@@ -10,7 +10,10 @@ void main() {
     expect(session.quiz, hasLength(3));
     expect(session.quiz[0].options, hasLength(2));
     expect(session.quiz[1].options, hasLength(4));
-    expect(session.quiz[0].direction, FlashcardQuizDirection.meaningConfirmation);
+    expect(
+      session.quiz[0].direction,
+      FlashcardQuizDirection.meaningConfirmation,
+    );
     expect(session.quiz[1].direction, FlashcardQuizDirection.wordToMeaning);
     expect(session.reviews.single.quality, 3);
   });
@@ -61,42 +64,48 @@ void main() {
     expect(() => FlashcardSessionDto.fromObject(json), throwsFormatException);
   });
 
-  test('rejects PERSONAL scope during Stage 3', () {
+  test('accepts PERSONAL scope for private vocabulary sessions', () {
     final json = _sessionJson(cardCount: 1)..['scope'] = 'PERSONAL';
-    expect(() => FlashcardSessionDto.fromObject(json), throwsFormatException);
+    expect(FlashcardSessionDto.fromObject(json).scope, 'PERSONAL');
   });
 }
 
 Map<String, dynamic> _sessionJson({required int cardCount}) {
-  final vocabularies = List.generate(cardCount, (index) => {
-    'vocabularyId': _uuid(index + 1),
-    'topicId': _uuid(100),
-    'word': 'word-$index',
-    'phonetic': '/wɜːd/',
-    'definition': 'meaning-$index',
-    'example': 'Example $index',
-    'audioUrl': '',
-    'imageUrl': '',
-    'partOfSpeech': 'noun',
-    'englishDefinition': 'Definition $index',
-  });
-  final quiz = List.generate(cardCount, (index) => {
-    'questionId': _uuid(index + 200),
-    'vocabularyId': _uuid(index + 1),
-    'prompt': 'Question $index',
-    'direction': index.isEven ? 'MEANING_CONFIRMATION' : 'WORD_TO_MEANING',
-    'options': index.isEven
-        ? [
-            {'code': 'A', 'text': 'Có'},
-            {'code': 'B', 'text': 'Không'},
-          ]
-        : [
-            {'code': 'A', 'text': 'A'},
-            {'code': 'B', 'text': 'B'},
-            {'code': 'C', 'text': 'C'},
-            {'code': 'D', 'text': 'D'},
-          ],
-  });
+  final vocabularies = List.generate(
+    cardCount,
+    (index) => {
+      'vocabularyId': _uuid(index + 1),
+      'topicId': _uuid(100),
+      'word': 'word-$index',
+      'phonetic': '/wɜːd/',
+      'definition': 'meaning-$index',
+      'example': 'Example $index',
+      'audioUrl': '',
+      'imageUrl': '',
+      'partOfSpeech': 'noun',
+      'englishDefinition': 'Definition $index',
+    },
+  );
+  final quiz = List.generate(
+    cardCount,
+    (index) => {
+      'questionId': _uuid(index + 200),
+      'vocabularyId': _uuid(index + 1),
+      'prompt': 'Question $index',
+      'direction': index.isEven ? 'MEANING_CONFIRMATION' : 'WORD_TO_MEANING',
+      'options': index.isEven
+          ? [
+              {'code': 'A', 'text': 'Có'},
+              {'code': 'B', 'text': 'Không'},
+            ]
+          : [
+              {'code': 'A', 'text': 'A'},
+              {'code': 'B', 'text': 'B'},
+              {'code': 'C', 'text': 'C'},
+              {'code': 'D', 'text': 'D'},
+            ],
+    },
+  );
   return {
     'sessionId': _uuid(500),
     'topicId': _uuid(100),

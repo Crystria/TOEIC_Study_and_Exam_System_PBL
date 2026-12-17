@@ -14,6 +14,7 @@ import '../../features/learning/data_sources/remote/api_flashcard_session_data_s
 import '../../features/learning/data_sources/remote/api_learning_data_source.dart';
 import '../../features/learning/data_sources/remote/api_student_vocabulary_data_source.dart';
 import '../../features/learning/repositories/api_flashcard_session_repository.dart';
+import '../../features/learning/repositories/api_personal_vocabulary_repository.dart';
 import '../../features/learning/repositories/api_learning_session_repository.dart';
 import '../../features/learning/repositories/flashcard_session_journal.dart';
 import '../../features/learning/repositories/flashcard_session_repository.dart';
@@ -21,8 +22,11 @@ import '../../features/learning/repositories/learning_local_state_repository.dar
 import '../../features/learning/repositories/learning_repository.dart';
 import '../../features/learning/repositories/learning_session_journal.dart';
 import '../../features/learning/repositories/learning_session_repository.dart';
+import '../../features/learning/repositories/personal_vocabulary_repository.dart';
+import '../../features/learning/repositories/personal_content_journal.dart';
 import '../../features/learning/repositories/student_vocabulary_repository.dart';
 import '../../features/learning/services/flashcard_session_api_service.dart';
+import '../../features/learning/services/personal_vocabulary_api_service.dart';
 import '../../features/learning/services/learning_api_service.dart';
 import '../../features/learning/services/student_vocabulary_api_service.dart';
 import '../../features/mock_test/data_sources/local/exam_attempt_local_data_source.dart';
@@ -47,6 +51,7 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
     required this.learningLocalStateRepository,
     required this.learningSessionRepository,
     required this.flashcardSessionRepository,
+    required this.personalVocabularyRepository,
     required this.analyticsRepository,
     required this.mockTestRepository,
     required this.mockTestAttemptRepository,
@@ -81,13 +86,17 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       currentUserId: currentUserId,
     );
 
+    final learningApiService = LearningApiService(client: app.apiClient);
+    final personalContentJournal = PersonalContentJournal();
     final learningRemoteDataSource = ApiLearningDataSource(
-      service: LearningApiService(client: app.apiClient),
+      service: learningApiService,
     );
 
     final learningRepository = ApiLearningRepository(
       remoteDataSource: learningRemoteDataSource,
       currentUserId: currentUserId,
+      personalContentService: learningApiService,
+      personalContentJournal: personalContentJournal,
     );
 
     final studentVocabularyRepository = ApiStudentVocabularyRepository(
@@ -108,6 +117,11 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       ),
       currentUserId: currentUserId,
       journal: FlashcardSessionJournal(),
+    );
+    final personalVocabularyRepository = ApiPersonalVocabularyRepository(
+      service: PersonalVocabularyApiService(client: app.apiClient),
+      currentUserId: currentUserId,
+      journal: personalContentJournal,
     );
 
     final analyticsRepository = ApiAnalyticsRepository(
@@ -146,6 +160,7 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       learningLocalStateRepository: learningLocalStateRepository,
       learningSessionRepository: learningSessionRepository,
       flashcardSessionRepository: flashcardSessionRepository,
+      personalVocabularyRepository: personalVocabularyRepository,
       analyticsRepository: analyticsRepository,
       mockTestRepository: mockTestRepository,
       mockTestAttemptRepository: mockTestAttemptRepository,
@@ -172,6 +187,9 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
 
   @override
   final FlashcardSessionRepository flashcardSessionRepository;
+
+  @override
+  final PersonalVocabularyRepository personalVocabularyRepository;
 
   @override
   final AnalyticsRepository analyticsRepository;
