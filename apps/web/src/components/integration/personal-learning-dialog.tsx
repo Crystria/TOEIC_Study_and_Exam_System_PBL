@@ -8,8 +8,8 @@ import {
   type PersonalLesson,
 } from '../../lib/integration/personal-learning';
 import { failureMessage, mutationOutcomeUnknown } from '../../lib/integration/client';
-import { LessonMarkdown } from '../learning/lesson-markdown';
 import { useDialogBackdropDismiss } from '../ui/use-dialog-backdrop-dismiss';
+import { PersonalLessonComposer } from './personal-lesson-composer';
 
 export type PersonalEditing =
   | { kind: 'topics'; item?: PersonalTopic }
@@ -114,10 +114,12 @@ export function PersonalContentEditor({
   const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(unresolvedEdits.has(requestId));
   const [invalid, setInvalid] = useState<string[]>([]);
-  const [preview, setPreview] = useState(false);
   const lock = useRef(false);
   const pending = useRef<PendingEdit | undefined>(unresolvedEdits.get(requestId));
   const label = { topics: 'chủ đề', words: 'từ vựng', lessons: 'bài ngữ pháp' }[editing.kind];
+  const isLesson = editing.kind === 'lessons';
+  const limit = editorFields.lessons[1].max;
+  const tooLong = isLesson && values.contentMarkdown.length > limit;
   return (
     <PersonalDialog
       title={`${editing.item ? 'Sửa' : 'Thêm'} ${label}`}
@@ -125,9 +127,10 @@ export function PersonalContentEditor({
       onClose={() => onClose(uncertain)}
     >
       <form
+        className={isLesson ? 'lesson-composer' : undefined}
         onSubmit={async (event) => {
           event.preventDefault();
-          if (lock.current) return;
+          if (lock.current || tooLong) return;
           const missing = editorFields[editing.kind]
             .filter((field) => field.required && !values[field.name]?.trim())
             .map((field) => field.name);
@@ -182,65 +185,73 @@ export function PersonalContentEditor({
           }
         }}
       >
-        <fieldset disabled={busy || uncertain}>
-          {editorFields[editing.kind].map((field) => (
-            <label className="api-field" key={field.name}>
-              <span>
-                {field.label}
-                {field.required && <span aria-hidden="true"> *</span>}
-              </span>
-              {['definition', 'example', 'contentMarkdown'].includes(field.name) ? (
-                <textarea
-                  name={field.name}
-                  required={field.required}
-                  maxLength={field.max}
-                  rows={field.name === 'contentMarkdown' ? 10 : 3}
-                  value={values[field.name]}
-                  aria-invalid={invalid.includes(field.name)}
-                  onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}
-                />
-              ) : (
-                <input
-                  name={field.name}
-                  required={field.required}
-                  maxLength={field.max}
-                  value={values[field.name]}
-                  aria-invalid={invalid.includes(field.name)}
-                  onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}
-                />
-              )}
-            </label>
-          ))}
-        </fieldset>
-        {editing.kind === 'lessons' && (
-          <>
-            <button type="button" onClick={() => setPreview((v) => !v)} aria-expanded={preview}>
-              Xem trước nội dung
+        {isLesson ? (
+          <PersonalLessonComposer
+            title={values.lessonTitle}
+            text={values.contentMarkdown}
+            titleLimit={editorFields.lessons[0].max}
+            limit={limit}
+            invalid={invalid}
+            disabled={busy || uncertain}
+            change={(lessonTitle, contentMarkdown) => {
+              setValues((v) => ({ ...v, lessonTitle, contentMarkdown }));
+              if (invalid.length && lessonTitle.trim() && contentMarkdown.trim()) {
+                setInvalid([]);
+                setError('');
+              }
+            }}
+          />
+        ) : (
+          <fieldset disabled={busy || uncertain}>
+            {editorFields[editing.kind].map((field) => (
+              <label className="api-field" key={field.name}>
+                <span>
+                  {field.label}
+                  {field.required && <span aria-hidden="true"> *</span>}
+                </span>
+                {['definition', 'example'].includes(field.name) ? (
+                  <textarea
+                    name={field.name}
+                    required={field.required}
+                    maxLength={field.max}
+                    rows={3}
+                    value={values[field.name]}
+                    aria-invalid={invalid.includes(field.name)}
+                    onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}
+                  />
+                ) : (
+                  <input
+                    name={field.name}
+                    required={field.required}
+                    maxLength={field.max}
+                    value={values[field.name]}
+                    aria-invalid={invalid.includes(field.name)}
+                    onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}
+                  />
+                )}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <div className={isLesson ? 'lesson-save' : undefined}>
+          {error && (
+            <p role="alert" className="api-error">
+              {error}
+            </p>
+          )}
+          {uncertain && (
+            <p className="personal-learning-hint">
+              Chưa xác nhận đã lưu. Thử lại sẽ gửi cùng nội dung để tránh tạo trùng.
+            </p>
+          )}
+          <div className="personal-learning-dialog-actions">
+            <button type="button" disabled={busy} onClick={() => onClose(uncertain)}>
+              Hủy
             </button>
-            {preview && (
-              <div className="personal-learning-preview">
-                <LessonMarkdown content={values.contentMarkdown} />
-              </div>
-            )}
-          </>
-        )}
-        {error && (
-          <p role="alert" className="api-error">
-            {error}
-          </p>
-        )}
-        {uncertain && (
-          <p className="personal-learning-hint">
-            Chưa xác nhận đã lưu. Thử lại sẽ gửi cùng nội dung để tránh tạo trùng.
-          </p>
-        )}
-        <div className="personal-learning-dialog-actions">
-          <button type="button" disabled={busy} onClick={() => onClose(uncertain)}>
-            Hủy
-          </button>
-          <button className="api-primary" type="submit" disabled={busy}>
-            {busy ? 'Đang lưu…' : uncertain ? 'Thử lưu lại' : 'Lưu'}
-          </button>
+            <button className="api-primary" type="submit" disabled={busy || tooLong}>
+              {busy ? 'Đang lưu…' : uncertain ? 'Thử lưu lại' : 'Lưu'}
+            </button>
+          </div>
         </div>
       </form>
     </PersonalDialog>

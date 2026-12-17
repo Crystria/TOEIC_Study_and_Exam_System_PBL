@@ -11,7 +11,7 @@ import {
 } from '../../lib/integration/personal-learning';
 import { failureMessage, GatewayError } from '../../lib/integration/client';
 import { FlashcardPracticeSettings } from '../learning/flashcard-practice-settings';
-import { GrammarContent } from './grammar-content';
+import { GrammarPaper } from './grammar-content';
 import { useFlashcardPracticeLimit } from '../learning/use-flashcard-practice-limit';
 import { VocabularyEnglishDefinition } from '../learning/vocabulary-english-definition';
 import { VocabularyFlashcard } from '../learning/vocabulary-flashcard';
@@ -58,6 +58,19 @@ export function LearningLibraryNav({
 
 export function PersonalLearningLibrary({ kind, ownerId }: { kind: LibraryKind; ownerId: string }) {
   const search = useSearchParams();
+  const lessonId = kind === 'grammar' && search.get('lesson');
+  if (lessonId) {
+    const list = new URLSearchParams(search.toString());
+    list.delete('lesson');
+    return (
+      <PersonalGrammarReader
+        key={lessonId}
+        id={lessonId}
+        ownerId={ownerId}
+        backHref={`/study/grammar?${list}`}
+      />
+    );
+  }
   if (kind === 'vocabulary' && search.get('view') === 'favorites' && !search.get('topic')) {
     return (
       <section className="personal-learning-library">
@@ -70,6 +83,52 @@ export function PersonalLearningLibrary({ kind, ownerId }: { kind: LibraryKind; 
   }
 
   return <PersonalLearningContent kind={kind} ownerId={ownerId} />;
+}
+
+function PersonalGrammarReader({
+  id,
+  ownerId,
+  backHref,
+}: {
+  id: string;
+  ownerId: string;
+  backHref: string;
+}) {
+  const state = useResource(`personal-lesson:${ownerId}:${id}`, (signal) =>
+    personalLearningApi.lessons.get(id, signal),
+  );
+  const [editing, setEditing] = useState(false);
+  const lesson = state.data;
+  function close(reload: boolean) {
+    setEditing(false);
+    if (reload) state.reload();
+  }
+  return (
+    <section className="grammar-reader">
+      <Link href={backHref}>← Bài học của tôi</Link>
+      <ResourceState {...state} retry={state.reload} />
+      {lesson && (
+        <GrammarPaper title={lesson.title} content={lesson.content}>
+          <button
+            type="button"
+            className="api-primary"
+            aria-haspopup="dialog"
+            onClick={() => setEditing(true)}
+          >
+            Sửa bài học
+          </button>
+        </GrammarPaper>
+      )}
+      {lesson && editing && (
+        <PersonalContentEditor
+          editing={{ kind: 'lessons', item: lesson }}
+          ownerId={ownerId}
+          onClose={close}
+          onSaved={() => close(true)}
+        />
+      )}
+    </section>
+  );
 }
 
 function PersonalVocabularyNav({ favorites = false }: { favorites?: boolean }) {
@@ -120,7 +179,6 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
   );
   const [editing, setEditing] = useState<PersonalEditing | null>(null);
   const [removing, setRemoving] = useState<Removing | null>(null);
-  const [viewing, setViewing] = useState<PersonalLesson | null>(null);
   const [mode, setMode] = useState<'list' | 'cards'>('cards');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -324,7 +382,7 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
             <GrammarRow
               key={item.id}
               title={item.title}
-              onView={() => setViewing(item)}
+              href={`${path}?${search}&lesson=${encodeURIComponent(item.id)}`}
               onEdit={() => setEditing({ kind: 'lessons', item })}
               onDelete={() => {
                 setError('');
@@ -386,28 +444,6 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
               onClick={() => void remove()}
             >
               {busy ? 'Đang xóa…' : 'Xóa'}
-            </button>
-          </div>
-        </PersonalDialog>
-      )}
-      {viewing && (
-        <PersonalDialog title={viewing.title} onClose={() => setViewing(null)}>
-          <div className="personal-learning-preview">
-            <GrammarContent content={viewing.content} />
-          </div>
-          <div className="personal-learning-dialog-actions">
-            <button type="button" onClick={() => setViewing(null)}>
-              Đóng
-            </button>
-            <button
-              type="button"
-              className="api-primary"
-              onClick={() => {
-                setViewing(null);
-                setEditing({ kind: 'lessons', item: viewing });
-              }}
-            >
-              Sửa bài học
             </button>
           </div>
         </PersonalDialog>
