@@ -159,33 +159,39 @@ export function UserAccountsTable<User extends Account, Status extends string>({
               }}
             >
               <p aria-live="polite">
-                <strong>{selected.length}</strong> tài khoản được chọn
+                <strong>{selected.length}</strong> tài khoản đã chọn
               </p>
               <div className="account-toolbar-actions">
-                <AccountRoleSelect
-                  name="Vai trò áp dụng hàng loạt"
-                  emptyLabel="Giữ nguyên vai trò"
-                  value={bulk.role ?? ''}
-                  disabled={!!busy || !roleEditableUsers.length}
-                  onChange={(role) => {
-                    setBulk((current) => ({ ...current, role: role || undefined }));
-                    if (role) {
-                      const roleEditableIds = new Set(roleEditableUsers.map((user) => user.id));
-                      setSelection((current) => current.filter((id) => roleEditableIds.has(id)));
+                <label>
+                  Vai trò
+                  <AccountRoleSelect
+                    name="Vai trò áp dụng hàng loạt"
+                    emptyLabel="Giữ nguyên vai trò"
+                    value={bulk.role ?? ''}
+                    disabled={!!busy || !roleEditableUsers.length}
+                    onChange={(role) => {
+                      setBulk((current) => ({ ...current, role: role || undefined }));
+                      if (role) {
+                        const roleEditableIds = new Set(roleEditableUsers.map((user) => user.id));
+                        setSelection((current) => current.filter((id) => roleEditableIds.has(id)));
+                      }
+                    }}
+                  />
+                </label>
+                <label>
+                  Trạng thái
+                  <AccountStatusSelect
+                    name="Trạng thái áp dụng hàng loạt"
+                    emptyLabel="Giữ nguyên trạng thái"
+                    value={bulk.status ?? ''}
+                    statuses={statuses}
+                    statusLabels={statusLabels}
+                    disabled={!!busy || !eligible.length}
+                    onChange={(status) =>
+                      setBulk((current) => ({ ...current, status: status || undefined }))
                     }
-                  }}
-                />
-                <AccountStatusSelect
-                  name="Trạng thái áp dụng hàng loạt"
-                  emptyLabel="Giữ nguyên trạng thái"
-                  value={bulk.status ?? ''}
-                  statuses={statuses}
-                  statusLabels={statusLabels}
-                  disabled={!!busy || !eligible.length}
-                  onChange={(status) =>
-                    setBulk((current) => ({ ...current, status: status || undefined }))
-                  }
-                />
+                  />
+                </label>
                 <Button
                   type="submit"
                   className="account-primary"

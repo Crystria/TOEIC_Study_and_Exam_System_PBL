@@ -17,8 +17,8 @@
   min-width: 0;
   max-width: 100%;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
 
 .api-root .api-search-form.vw-search {
@@ -67,6 +67,63 @@
 
 .api-root :is(.api-search-form.vw-search input, .vw-warehouse-filter select) {
   font-weight: 400;
+}
+
+.api-root .vw-section-heading :is(.vw-search, .vw-search .api-field, .vw-warehouse-filter) {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+}
+
+.vw-api-warehouse .vw-warehouse-filter {
+  flex: 1 1 160px;
+}
+
+.api-root .vw-section-heading .vw-list-search-actions .api-search-form.vw-search {
+  flex: 2 1 365px;
+}
+
+.api-root .vw-section-heading :is(.vw-search input, .vw-warehouse-filter select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.vw-section-heading .vw-search .api-field svg {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  width: 18px;
+  transform: translateY(-50%);
+  color: var(--vw-muted);
+  pointer-events: none;
+}
+
+.api-root .vw-section-heading .vw-search input[type='search'] {
+  padding-left: 39px;
+}
+
+.api-root .vw-section-heading .api-search-form.vw-search button {
+  padding-inline: 18px;
+  border-color: transparent;
+  background: #245fe5;
+  color: white;
+  white-space: nowrap;
+}
+
+.api-root .vw-section-heading .api-search-form.vw-search button:hover {
+  background: #194bc1;
+}
+
+@container topic-workspace (max-width: 680px) {
+  .api-root .vw-topic-list .vw-section-heading > :is(.vw-list-search-actions, .vw-search) {
+    width: 100%;
+  }
+}
+
+@container vocabulary-management (max-width: 860px) {
+  .vw-api-warehouse .vw-list-search-actions {
+    width: 100%;
+  }
 }
 
 .vw-api-heading-title {

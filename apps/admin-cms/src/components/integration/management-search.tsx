@@ -7,11 +7,13 @@ export function ManagementSearch({
   change,
   className,
   placeholder,
+  compact = false,
 }: {
   value: string;
   change: (value: string, data: FormData) => void;
   className?: string;
   placeholder?: string;
+  compact?: boolean;
 }) {
   return (
     <form
@@ -23,8 +25,22 @@ export function ManagementSearch({
       }}
     >
       <label className="api-field">
-        Từ khóa
+        {compact ? (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <circle cx="10.5" cy="10.5" r="7.5" />
+            <path d="m16 16 5 5" />
+          </svg>
+        ) : (
+          'Từ khóa'
+        )}
         <input
+          aria-label={compact ? 'Từ khóa' : undefined}
           key={value}
           name="keyword"
           type="search"

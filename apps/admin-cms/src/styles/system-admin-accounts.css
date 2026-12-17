@@ -130,6 +130,7 @@
 }
 
 .account-bulk-toggle {
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -162,8 +163,109 @@
 }
 
 .account-bulk-body .account-toolbar {
+  padding: 16px;
+  border: 1px solid var(--sys-line);
+  border-radius: 12px;
+  background: var(--sys-subtle);
   color: var(--sys-muted);
   font-size: 0.8125rem;
+}
+
+.account-bulk-body .account-toolbar strong {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 30px;
+  margin-right: 5px;
+  border-radius: 20px;
+  background: var(--sys-accent-soft);
+  color: var(--sys-accent);
+}
+
+.account-bulk-body .account-toolbar-actions {
+  align-items: end;
+  min-width: 0;
+}
+
+.account-toolbar-actions > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--sys-ink);
+  font-weight: 600;
+}
+
+.account-management .account-toolbar-actions :is(button, select) {
+  min-height: 40px;
+}
+
+.account-management select:not(:disabled) {
+  cursor: pointer;
+}
+
+.account-management :is(select, .account-bulk-toggle):focus-visible {
+  outline: 2px solid var(--sys-accent);
+  outline-offset: 2px;
+}
+
+@supports (appearance: base-select) {
+  .account-management select,
+  .account-management select::picker(select) {
+    appearance: base-select;
+  }
+
+  .account-management select {
+    align-items: center;
+    gap: 12px;
+  }
+
+  .account-management select::picker-icon {
+    color: currentColor;
+    opacity: 0.75;
+  }
+
+  .account-management select:open::picker-icon {
+    transform: rotate(180deg);
+  }
+
+  .account-management select::picker(select) {
+    margin-block: 5px;
+    padding: 5px;
+    border: 1px solid var(--sys-line);
+    border-radius: 12px;
+    background: var(--sys-surface);
+    color: var(--sys-ink);
+    box-shadow: 0 8px 24px rgb(15 34 60 / 14%);
+  }
+
+  .account-management select option {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+  }
+
+  .account-management select option:checked {
+    background: var(--sys-accent-soft);
+    color: var(--sys-accent);
+    font-weight: 650;
+  }
+
+  .account-management select option:is(:hover, :focus-visible) {
+    background: var(--sys-accent);
+    color: var(--sys-accent-on);
+  }
+}
+
+@media (max-width: 640px) {
+  .account-bulk-body .account-toolbar-actions,
+  .account-toolbar-actions > label,
+  .account-management .account-toolbar-actions select {
+    width: 100%;
+  }
+
+  .account-toolbar-actions > button {
+    flex: 1;
+  }
 }
 
 .account-management .account-table-scroll {

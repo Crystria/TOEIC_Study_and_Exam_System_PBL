@@ -259,6 +259,7 @@ function ContentLibrary({
     const warehouseSearch = (
       <ManagementSearch
         className="vw-search"
+        compact
         placeholder="Tìm từ hoặc nghĩa…"
         value={params.get('keyword') ?? ''}
         change={(value) => update('keyword', value)}
@@ -280,8 +281,8 @@ function ContentLibrary({
             <div className="vw-list-search-actions">
               {addAction}
               <label className="api-field vw-warehouse-filter">
-                Chủ đề
                 <select
+                  aria-label="Chủ đề"
                   value={topicStatus}
                   onChange={(event) => {
                     const next = new URLSearchParams(params);
@@ -292,7 +293,7 @@ function ContentLibrary({
                     router.push(`/vocabulary?${next}`);
                   }}
                 >
-                  <option value="">Tất cả</option>
+                  <option value="">Tất cả chủ đề</option>
                   <option value="assigned">Đã có chủ đề</option>
                   <option value="unassigned">Chưa có chủ đề</option>
                   {topicStatus === 'topic' && <option value="topic">Chủ đề đã chọn</option>}
