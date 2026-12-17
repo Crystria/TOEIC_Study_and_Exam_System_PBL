@@ -37,7 +37,7 @@ class ApiAuthRepository extends AuthRepository {
   bool get supportsAvatarUpload => true;
 
   @override
-  bool get supportsPasswordChange => false;
+  bool get supportsPasswordChange => true;
 
   @override
   bool get supportsUsernameLogin => false;
@@ -456,21 +456,75 @@ class ApiAuthRepository extends AuthRepository {
     required String currentPassword,
     required String newPassword,
   }) async {
-    throw const AuthRepositoryException(
-      'Backend hiện chưa cung cấp API đổi mật khẩu.',
+    final initialTokens = await _localDataSource.readTokens();
+
+    if (initialTokens == null || _activeUserId != userId) {
+      throw const AuthRepositoryException(
+        'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.',
+      );
+    }
+
+    try {
+      await _remoteDataSource.changePassword(
+        ChangePasswordRequestDto(
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+          confirmPassword: newPassword,
+        ),
+      );
+    } catch (error) {
+      throw _toRepositoryException(error);
+    }
+
+    await _invalidateSessionAfterPasswordChange(
+      userId: userId,
+      initialTokens: initialTokens,
     );
   }
 
-  /// Shared ApiClient callback for authenticated requests rejected with 401.
-  /// Returns the exact rotated access token when one retry is safe, or null
-  /// when no usable session exists. Network/server refresh failures propagate
-  /// instead of being disguised as the original 401.
+  Future<void> _invalidateSessionAfterPasswordChange({
+    required String userId,
+    required AuthStoredTokens initialTokens,
+  }) async {
+    if (_activeUserId != userId) return;
+
+    AuthStoredTokens? latestTokens;
+
+    try {
+      latestTokens = await _localDataSource.readTokens();
+    } catch (_) {
+      return;
+    }
+
+    if (_activeUserId != userId) return;
+
+    if (latestTokens == null) {
+      _activeUserId = null;
+      await _sessionInvalidationHandler?.call(userId);
+      return;
+    }
+
+    if (!_belongsToLogoutSession(initialTokens, latestTokens)) return;
+
+    bool cleared;
+    try {
+      cleared = await _clearTokensIfAccessTokenMatches(
+        latestTokens.accessToken,
+      );
+    } catch (_) {
+      return;
+    }
+
+    if (cleared && _activeUserId == userId) {
+      _activeUserId = null;
+      await _sessionInvalidationHandler?.call(userId);
+    }
+  }
+
   Future<String?> refreshAfterUnauthorized(String failedAccessToken) async {
     final current = await _localDataSource.readTokens();
     if (current == null) return null;
 
-    // Retry only when this exact access token was rotated by this repository.
-    // A login/account switch must not replay an old user's request as a new user.
     if (current.accessToken != failedAccessToken) {
       return _lastRefreshFromAccessToken == failedAccessToken &&
               _lastRefreshToAccessToken == current.accessToken

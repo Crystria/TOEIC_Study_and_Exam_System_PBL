@@ -78,6 +78,13 @@ class AuthApiService {
     );
   }
 
+  Future<void> changePassword(ChangePasswordRequestDto request) async {
+    await _client.post<Object?>(
+      Endpoints.auth.changePassword,
+      data: request.toJson(),
+    );
+  }
+
   Future<AuthUserDto> getCurrentUser() async {
     final response = await _client.get<Object?>(Endpoints.auth.getCurrentUser);
     return AuthUserDto.fromObject(response.data);

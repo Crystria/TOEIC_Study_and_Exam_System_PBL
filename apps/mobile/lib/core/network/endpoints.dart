@@ -50,6 +50,9 @@ final class AuthEndpoints {
   /// POST /api/v1/auth/logout
   final String logout = 'auth/logout';
 
+  /// POST /api/v1/auth/change-password
+  final String changePassword = 'auth/change-password';
+
   /// GET /api/v1/users/me
   final String getCurrentUser = 'users/me';
 
@@ -188,7 +191,7 @@ final class LearningEndpoints {
 
   /// GET/PATCH/DELETE /api/v1/learning/personal/lessons/:id
   String personalLesson(String lessonId) =>
-      'learning/personal/lessons/${_pathSegment(lessonId, 'lessonId')}';
+      '$listPersonalLessons/${_pathSegment(lessonId, 'lessonId')}';
 }
 
 /// TOEIC tests and attempt lifecycle endpoints.

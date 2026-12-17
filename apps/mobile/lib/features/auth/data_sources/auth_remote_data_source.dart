@@ -19,6 +19,8 @@ abstract interface class AuthRemoteDataSource {
 
   Future<void> logout(RefreshRequestDto request);
 
+  Future<void> changePassword(ChangePasswordRequestDto request);
+
   Future<AuthUserDto> getCurrentUser();
 
   Future<AuthUserDto> updateCurrentUser(UpdateProfileRequestDto request);
