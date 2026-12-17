@@ -1,5 +1,6 @@
 'use client';
 
+import { ChoiceButtons } from '../ui/choice-buttons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +14,7 @@ import {
 import type { MemoryQuality } from '../../lib/learning/types';
 import { Button } from '../ui/button';
 import { Progress } from '../ui/feedback';
+import { Icon } from '../ui/icon';
 import { VocabularyQuizQuestions } from '../ui/vocabulary-quiz-questions';
 import { FlashcardFavorite } from './flashcard-favorite';
 import { ResourceState, useResource } from './shared';
@@ -101,23 +103,19 @@ export function VocabularySessionStart({
   }
 
   return (
-    <section className="api-card">
+    <section className="api-card vocabulary-session-start">
       <h2>Luyện tập bằng flashcard</h2>
       <p>Lịch ôn được cập nhật sau mỗi lần đánh giá thẻ.</p>
-      <label className="api-field">
-        Loại phiên
-        <select
-          disabled={busy || uncertain}
-          value={mode}
-          onChange={(event) => {
-            setMode(event.target.value as FlashcardMode);
-            setError('');
-          }}
-        >
-          <option value="NEW">Học từ mới</option>
-          <option value="REVIEW">Ôn từ đến hạn</option>
-        </select>
-      </label>
+      <ChoiceButtons
+        label="Loại phiên"
+        disabled={busy || uncertain}
+        value={mode}
+        options={{ NEW: 'Học từ mới', REVIEW: 'Ôn từ đến hạn' }}
+        onChange={(next) => {
+          setMode(next as FlashcardMode);
+          setError('');
+        }}
+      />
       <button type="button" className="api-primary" disabled={busy} onClick={() => void start()}>
         {busy ? 'Đang tạo phiên…' : uncertain ? 'Thử bắt đầu lại' : 'Bắt đầu flashcard → quiz'}
       </button>
@@ -144,7 +142,7 @@ export function VocabularySession({
   const api = legacy ? vocabularySessions : flashcardSessions;
   const state = useResource(`vocabulary-session:${legacy}:${id}`, (signal) => api.read(id, signal));
   return (
-    <>
+    <div className="vocabulary-session">
       <Link href={backHref}>← Quay lại danh sách từ vựng</Link>
       <ResourceState {...state} retry={state.reload} />
       {state.data && (
@@ -156,7 +154,7 @@ export function VocabularySession({
           reload={state.reload}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -302,22 +300,30 @@ function Session({
     <article className={`flashcard-practice-round${active && !card ? '' : ' api-card'}`}>
       {result ? (
         <>
-          <h2 ref={heading} tabIndex={-1}>
-            Kết quả quiz
-          </h2>
-          <p>
-            {result.correct} / {result.total} câu đúng
-          </p>
-          <ul>
+          <header className="vocabulary-result">
+            <Icon name="trophy" width="32" height="32" />
+            <h2 ref={heading} tabIndex={-1}>
+              Kết quả quiz
+            </h2>
+            <p>
+              <strong>
+                {result.correct} / {result.total}
+              </strong>{' '}
+              câu đúng
+            </p>
+          </header>
+          <ul className="vocabulary-answers">
             {result.answers.map((answer) => {
               const question = quiz.find((item) => item.id === answer.id);
               const correct = question?.options.find((option) => option.code === answer.correct);
               return (
-                <li key={answer.id}>
-                  {question?.prompt} ·{' '}
-                  {answer.isCorrect
-                    ? 'Đúng'
-                    : `Sai. Đáp án đúng là ${correct?.text ?? answer.correct}.`}
+                <li key={answer.id} data-correct={answer.isCorrect}>
+                  <strong>{question?.prompt}</strong>
+                  <span>
+                    {answer.isCorrect
+                      ? 'Đúng'
+                      : `Sai. Đáp án đúng là ${correct?.text ?? answer.correct}.`}
+                  </span>
                 </li>
               );
             })}
@@ -327,28 +333,46 @@ function Session({
         <p>{status === 'CANCELED' ? 'Phiên học đã hủy.' : 'Phiên học đã hết hạn.'}</p>
       ) : card ? (
         <>
-          <h2 ref={heading} tabIndex={-1}>
-            Thẻ {position + 1} / {words.length}
+          <h2 className="vocabulary-round-heading" ref={heading} tabIndex={-1}>
+            Flashcard
+            <span>
+              Thẻ {position + 1} / {words.length}
+            </span>
           </h2>
           <Progress
             value={Object.keys(reviews).length}
             max={words.length}
             label="Tiến độ luyện tập flashcard"
           />
-          <VocabularyWordCard key={card.id} word={card} flipped={revealed} onFlip={setRevealed} />
+          <VocabularyWordCard
+            key={card.id}
+            word={card}
+            flipped={revealed}
+            onFlip={setRevealed}
+            backHeader={
+              <span lang="en" className="vocabulary-round-word">
+                {card.word}
+              </span>
+            }
+          />
           {initial.scope === 'SHARED' && (
             <FlashcardFavorite topicId={initial.topicId} wordId={card.id} name={card.word} />
           )}
           <div className="flashcard-rating">
             <h3>Bạn nhớ từ này đến mức nào?</h3>
-            {!revealed && <p>Bấm vào thẻ để xem nghĩa.</p>}
+            {!revealed && (
+              <p>
+                <Icon name="flip" width="16" height="16" />
+                Đánh giá ngay hoặc lật thẻ để xem nghĩa.
+              </p>
+            )}
             <div className="rating-grid">
               {ratings.map(({ quality, label }) => (
                 <Button
                   key={quality}
                   className={`rating-button rating-button--${quality}`}
                   variant="secondary"
-                  disabled={!writes || !revealed || busy || reviewUncertain}
+                  disabled={!writes || busy || reviewUncertain}
                   onClick={() => void rate(quality)}
                 >
                   <strong>{label}</strong>

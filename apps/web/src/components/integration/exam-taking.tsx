@@ -1,14 +1,21 @@
 'use client';
-/* eslint-disable @next/next/no-img-element -- Snapshot media URLs are validated by the API adapter. */
+import { ChoiceButtons } from '../ui/choice-buttons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AttemptChoices, ServerAttempt } from '../../lib/integration/attempt-contract';
 import { formatPassageBlanks } from '../../lib/exams/passage';
 import { buildListeningAudioTracks } from '../../lib/exams/listening-audio';
 import { LessonMarkdown } from '../learning/lesson-markdown';
+import { ExamImage, ExamPassage } from '../exams/exam-passage';
 import { ExamToolbar, useExamHighlights } from '../exams/exam-toolbar';
 import { ExamMobileBar } from '../exams/exam-mobile-bar';
+import { Icon } from '../ui/icon';
 
 type Question = ServerAttempt['questions'][number];
+
+function hasPrompt(q: Question) {
+  const text = q.text.trim();
+  return q.part > 2 && !!text && !(q.part === 6 && /^\[\d+\]$/.test(text));
+}
 
 export function ServerExamTaking({
   attempt: a,
@@ -96,13 +103,11 @@ export function ServerExamTaking({
     <article
       key={q.id}
       id={`exam-question-${q.id}`}
-      className={`reference-exam-question ${q.id === currentId ? 'is-current' : ''} ${q.part <= 2 || q.part === 6 ? 'is-options-only' : ''}`}
+      className={`reference-exam-question ${q.id === currentId ? 'is-current' : ''} ${hasPrompt(q) ? '' : 'is-options-only'}`}
       tabIndex={-1}
       onFocus={() => setCurrentId(q.id)}
     >
-      {q.imageUrl && (
-        <img className="reference-exam-image" src={q.imageUrl} alt={`Hình câu ${q.orderNo}`} />
-      )}
+      {q.imageUrl && <ExamImage key={q.imageUrl} src={q.imageUrl} alt={`Hình câu ${q.orderNo}`} />}
       <div className="reference-exam-question-heading">
         <button
           type="button"
@@ -113,7 +118,7 @@ export function ServerExamTaking({
         >
           {q.orderNo}
         </button>
-        {q.part > 2 && q.part !== 6 && (
+        {hasPrompt(q) && (
           <div className="reference-exam-prompt" data-highlightable>
             <LessonMarkdown content={q.text} idPrefix={`question-${q.id}-`} />
           </div>
@@ -157,6 +162,8 @@ export function ServerExamTaking({
     <div className="reference-exam">
       <header className="reference-exam-header">
         <h1 className="reference-exam-title">{a.title}</h1>
+        <span>{a.mode === 'FULL' ? 'Full Test' : 'Luyện theo Part'}</span>
+        <progress aria-label="Số câu đã trả lời" value={answered} max={a.totalQuestions} />
       </header>
       {navigationBlocked && (
         <p className="reference-exam-status" role="status">
@@ -166,6 +173,11 @@ export function ServerExamTaking({
       <div className="reference-exam-layout">
         <section className="reference-exam-main" aria-label={`Nội dung Part ${part}`}>
           <ExamToolbar
+            fullListening={
+              a.mode === 'FULL' && a.fullAudioUrl
+                ? { attemptId: a.attemptId, source: a.fullAudioUrl }
+                : undefined
+            }
             audioTracks={audioTracks}
             audioLabel="Audio toàn bộ phần nghe"
             showAudio={part <= 4}
@@ -196,7 +208,6 @@ export function ServerExamTaking({
                 group?.assets.some((asset) => asset.content || asset.kind === 'IMAGE'),
               );
               const reading = part >= 6 && hasPassage;
-              const assets = group?.assets.filter((asset) => asset.kind !== 'AUDIO') ?? [];
               return (
                 <section
                   className={`reference-exam-group ${reading ? 'reference-exam-reading' : ''}`}
@@ -204,35 +215,17 @@ export function ServerExamTaking({
                   key={key}
                   aria-label={`Nhóm câu ${questions[0].orderNo}${questions.length > 1 ? `–${questions[questions.length - 1].orderNo}` : ''}`}
                 >
-                  {hasPassage && (
+                  {group && hasPassage && (
                     <div className="reference-exam-passage" data-highlightable>
-                      {group?.passage && (
-                        <LessonMarkdown
-                          content={
-                            part === 6
-                              ? formatPassageBlanks(group.passage, group.instruction)
-                              : group.passage
-                          }
-                          idPrefix={`passage-${key}-`}
-                        />
-                      )}
-                      {assets.map((asset) => (
-                        <div key={asset.id}>
-                          {asset.content && (
-                            <LessonMarkdown
-                              content={asset.content}
-                              idPrefix={`asset-${asset.id}-`}
-                            />
-                          )}
-                          {asset.kind === 'IMAGE' && asset.url && (
-                            <img
-                              className="reference-exam-image"
-                              src={asset.url}
-                              alt="Tài liệu nhóm câu hỏi"
-                            />
-                          )}
-                        </div>
-                      ))}
+                      <ExamPassage
+                        groupId={key}
+                        passage={
+                          part === 6 && group.passage
+                            ? formatPassageBlanks(group.passage, group.instruction)
+                            : group.passage
+                        }
+                        assets={group.assets}
+                      />
                     </div>
                   )}
                   <div className="reference-exam-questions">{questions.map(renderQuestion)}</div>
@@ -259,7 +252,8 @@ export function ServerExamTaking({
           aria-label="Thời gian và bảng câu hỏi"
         >
           <div className={`reference-exam-timer ${seconds <= 60 ? 'is-urgent' : ''}`}>
-            <span>Thời gian còn lại:</span>
+            <Icon name="clock" />
+            <span>Thời gian còn lại</span>
             <strong role="timer" aria-label="Thời gian còn lại" aria-live="off">
               {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
             </strong>
@@ -279,7 +273,7 @@ export function ServerExamTaking({
             {dirty && <p>Lưu thay đổi trước khi khôi phục để giữ lựa chọn.</p>}
           </details>
           <p className="reference-exam-review-note">
-            Chú ý: bạn có thể click vào số thứ tự câu hỏi trong bài để đánh dấu review
+            Nhấn vào số câu trong đề để đánh dấu xem lại.
           </p>
           <p className="reference-exam-progress">
             Đã trả lời {answered}/{a.totalQuestions} câu
@@ -295,14 +289,12 @@ export function ServerExamTaking({
           {uncertain && (
             <p>Đang giữ lựa chọn. Thử nộp lại để kiểm tra kết quả trước khi chỉnh sửa.</p>
           )}
-          <label className="reference-exam-filter">
-            Hiển thị câu hỏi
-            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-              <option value="ALL">Tất cả</option>
-              <option value="BLANK">Chưa trả lời</option>
-              <option value="FLAGGED">Đánh dấu xem lại</option>
-            </select>
-          </label>
+          <ChoiceButtons
+            label="Hiển thị câu hỏi"
+            value={filter}
+            onChange={setFilter}
+            options={{ ALL: 'Tất cả', BLANK: 'Chưa trả lời', FLAGGED: 'Đánh dấu xem lại' }}
+          />
           <nav aria-label="Điều hướng câu hỏi">
             {parts.map((value) => (
               <section className="reference-exam-map-part" key={value}>

@@ -18,6 +18,7 @@ class DashboardData {
     required this.todayActivityCount,
     required this.dueFlashcards,
     required this.weakAreas,
+    this.duePersonalFlashcards,
     this.isIllustrative = false,
   });
 
@@ -29,6 +30,7 @@ class DashboardData {
   final int mockTestCount;
   final int todayActivityCount;
   final int? dueFlashcards;
+  final int? duePersonalFlashcards;
   final List<WeakArea> weakAreas;
 
   /// Domain metadata propagated from Analytics, not an environment switch.

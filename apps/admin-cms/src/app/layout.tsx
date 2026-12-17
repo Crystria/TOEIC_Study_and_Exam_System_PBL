@@ -10,10 +10,16 @@ import '@/styles/cms-workspace.css';
 import '../../../web/src/styles/integration.css';
 import '@/styles/theme.css';
 import '@/styles/content-management.css';
+import '@/styles/vocabulary-workspace.css';
+import '@/styles/vocabulary-topic-workspace.css';
+import '@/styles/vocabulary-management.css';
 import '@/styles/user-management.css';
 import '@/styles/admin-login.css';
 import '../../../web/src/styles/theme-toggle.css';
 import '../../../web/src/styles/sidebar-toggle.css';
+import '@/styles/system-admin.css';
+import '@/styles/system-admin-accounts.css';
+import '@/styles/audit-logs.css';
 
 export const metadata: Metadata = {
   title: {

@@ -2,6 +2,7 @@ import { parseDemoRole } from '../demo/cms-fixtures';
 import {
   AUDIT_DEMO_PAGE_SIZES,
   DEFAULT_AUDIT_QUERY,
+  auditActionLabel,
   type AuditQuery,
   type AuditPreview,
   type AuditPage,
@@ -68,15 +69,22 @@ export function auditHref(
   return `/audit-logs?${params}`;
 }
 // All filtering/paging is local. Stable fixture order is not database query order.
-// Search over literal IDs/action/targetType only; exact action with AND keyword.
+// Search display labels and names while retaining support for existing ID and code queries.
 export function selectAuditPage(catalog: readonly AuditLogSummary[], query: AuditQuery): AuditPage {
   const keyword = query.keyword.toLocaleLowerCase('vi-VN');
   const filtered = catalog.filter(
     (item) =>
       (!keyword ||
-        [item.id, item.action, item.userId, item.targetType, item.targetId].some((text) =>
-          (text ?? '').toLocaleLowerCase('vi-VN').includes(keyword),
-        )) &&
+        [
+          item.id,
+          item.action,
+          item.action && auditActionLabel(item.action),
+          item.userId,
+          item.actorName,
+          item.targetType,
+          item.targetId,
+          item.targetName,
+        ].some((text) => (text ?? '').toLocaleLowerCase('vi-VN').includes(keyword))) &&
       (!query.action || item.action === query.action),
   );
   const totalPages = Math.max(1, Math.ceil(filtered.length / query.size));

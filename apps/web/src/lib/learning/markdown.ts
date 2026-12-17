@@ -18,11 +18,13 @@ const tableCells = (line: string) =>
     .trim()
     .replace(/^\|/, '')
     .replace(/\|$/, '')
-    .split('|')
-    .map((cell) => cell.trim());
-const divider = (line: string) => /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(line.trim());
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replaceAll('\\|', '|'));
+const divider = (line: string) =>
+  /^\|\s*:?-{3,}:?\s*\|$/.test(line.trim()) ||
+  /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(line.trim());
 
-export function parseLessonMarkdown(source: string): MarkdownBlock[] {
+export function parseLessonMarkdown(source: string, blockStarts?: number[]): MarkdownBlock[] {
   const lines = source.replace(/\r\n/g, '\n').split('\n');
   const blocks: MarkdownBlock[] = [];
   let index = 0;
@@ -32,6 +34,7 @@ export function parseLessonMarkdown(source: string): MarkdownBlock[] {
       index++;
       continue;
     }
+    blockStarts?.push(index);
     if (/^\s*```/.test(line)) {
       const content: string[] = [];
       index++;

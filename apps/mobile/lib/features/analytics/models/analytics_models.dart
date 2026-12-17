@@ -87,6 +87,41 @@ class AnalyticsWeakArea {
 }
 
 @immutable
+class AnalyticsLibraryCounters {
+  const AnalyticsLibraryCounters({
+    required this.learned,
+    required this.reviews,
+    required this.sessions,
+    required this.correct,
+    required this.total,
+  });
+
+  final int learned;
+  final int reviews;
+  final int sessions;
+  final int correct;
+  final int total;
+
+  double? get quizAccuracy => total == 0 ? null : correct / total;
+}
+
+@immutable
+class AnalyticsLibraryBreakdown {
+  const AnalyticsLibraryBreakdown({required this.shared, required this.personal});
+
+  final AnalyticsLibraryCounters shared;
+  final AnalyticsLibraryCounters personal;
+}
+
+@immutable
+class AnalyticsFullScores {
+  const AnalyticsFullScores({this.latest, this.best});
+
+  final int? latest;
+  final int? best;
+}
+
+@immutable
 class AnalyticsProgress {
   const AnalyticsProgress({
     required this.timeRange,
@@ -105,6 +140,9 @@ class AnalyticsProgress {
     this.updatedAt,
     this.dailyActivityTruncated = false,
     this.isIllustrative = false,
+    this.libraries,
+    this.fullScores,
+    this.historyLiveFrom,
   });
 
   final AnalyticsTimeRange timeRange;
@@ -122,6 +160,45 @@ class AnalyticsProgress {
   final List<AnalyticsDailyActivity> dailyActivity;
   final DateTime? updatedAt;
   final bool dailyActivityTruncated;
+  final AnalyticsLibraryBreakdown? libraries;
+  final AnalyticsFullScores? fullScores;
+  final DateTime? historyLiveFrom;
+
+  AnalyticsProgress appendScoreTrendPage(AnalyticsProgress page) {
+    if (page.timeRange != timeRange) {
+      throw ArgumentError('Cannot merge Analytics pages from different ranges.');
+    }
+    final byId = <String, AnalyticsScoreTrendPoint>{
+      for (final item in scoreTrend) item.attemptId: item,
+      for (final item in page.scoreTrend) item.attemptId: item,
+    };
+    final merged = byId.values.toList(growable: false)
+      ..sort((a, b) {
+        final date = a.completedAt.compareTo(b.completedAt);
+        return date != 0 ? date : a.attemptId.compareTo(b.attemptId);
+      });
+    return AnalyticsProgress(
+      timeRange: timeRange,
+      timezone: timezone,
+      asOf: asOf,
+      from: from,
+      lifetime: lifetime,
+      inRange: inRange,
+      learningStreakDays: learningStreakDays,
+      longestStreak: longestStreak,
+      scoreTrend: List.unmodifiable(merged),
+      scoreTrendNextCursor: page.scoreTrendNextCursor,
+      predictedToeicScore: predictedToeicScore,
+      weakAreas: weakAreas,
+      dailyActivity: dailyActivity,
+      updatedAt: updatedAt,
+      dailyActivityTruncated: dailyActivityTruncated,
+      isIllustrative: isIllustrative,
+      libraries: libraries,
+      fullScores: fullScores,
+      historyLiveFrom: historyLiveFrom,
+    );
+  }
 
   /// True only when the values are demonstration fixtures, not learner data.
   final bool isIllustrative;

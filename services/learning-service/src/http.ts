@@ -10,6 +10,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { sendGuestError } from '@toeic/common';
 import { validateRequest } from '@toeic/contracts/p0/runtime.cjs';
 import { json, NextFunction, Request, Response } from 'express';
 export class ContractPipe implements PipeTransform {
@@ -34,6 +35,7 @@ export class LearningHttpFilter implements ExceptionFilter {
     const status = error instanceof HttpException ? error.getStatus() : 503;
     const value = error instanceof HttpException ? error.getResponse() : {};
     const body = typeof value === 'object' ? (value as Record<string, unknown>) : {};
+    if (/^\/api\/v1\/guest(?:\/|$)/.test(req.path)) return sendGuestError(res, status, body?.code);
     const safeExtras =
       req.path === '/api/v1/ready' && body.checks
         ? { checks: body.checks, status: 'unavailable' }
@@ -63,6 +65,7 @@ export class LearningHttpFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       path: req.path,
       ...(body.currentProgress ? { currentProgress: body.currentProgress } : {}),
+      ...(body.code === 'DUPLICATE_VOCABULARY_WORD' ? { duplicateWords: body.duplicateWords } : {}),
       ...safeExtras,
     });
   }
@@ -72,6 +75,7 @@ export function configureLearning(app: INestApplication) {
   // Keep Nest's default JSON parser enabled for every other route.
   for (const [operation, limit] of [
     ['bulk', 1],
+    ['duplicates', 1],
     ['import', 4],
   ] as const) {
     const parseJson = json({ limit: `${limit}mb` });

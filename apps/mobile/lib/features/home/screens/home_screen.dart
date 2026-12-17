@@ -7,7 +7,9 @@ import '../../../core/navigation/app_navigation_state.dart';
 import '../../ai_chat/screens/ai_chat_screen.dart';
 import '../../analytics/screens/analytics_screen.dart';
 import '../../auth/providers/auth_session_provider.dart';
+import '../../learning/providers/vocabulary_topic_provider.dart';
 import '../../learning/screens/grammar/grammar_list_screen.dart';
+import '../../learning/screens/review/review_goal_settings_screen.dart';
 import '../../learning/screens/vocabulary/vocabulary_topics_screen.dart';
 import '../../mock_test/screens/test_history/test_history_screen.dart';
 import '../../mock_test/screens/test_selection/mock_test_select_screen.dart';
@@ -109,6 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onQuick(String key) {
     switch (key) {
       case 'flashcard':
+      case 'vocabulary':
         _popTabToRoot(1);
         _goToTab(1);
         break;
@@ -353,6 +356,13 @@ class _Content extends StatelessWidget {
           isIllustrative: data.isIllustrative,
           featureName: 'thống kê trên trang chủ',
         ),
+        const SizedBox(height: 12),
+        _DailyGoalCard(
+          dueShared: data.dueFlashcards,
+          duePersonal: data.duePersonalFlashcards,
+          onOpenVocabulary: () => onQuick('vocabulary'),
+        ),
+        const SizedBox(height: 16),
         if (data.predictedScore != null)
           PredictionScoreCard(
             score: data.predictedScore!,
@@ -421,8 +431,8 @@ class _Content extends StatelessWidget {
                 title: 'Flashcard',
                 subtitle: data.dueFlashcards == null
                     ? 'Ôn tập từ vựng'
-                    : data.dueFlashcards! > 0
-                    ? 'Ôn ${data.dueFlashcards} từ hôm nay'
+                    : (data.dueFlashcards! + (data.duePersonalFlashcards ?? 0)) > 0
+                    ? 'Ôn ${data.dueFlashcards! + (data.duePersonalFlashcards ?? 0)} từ đến hạn'
                     : 'Học từ mới',
                 bg: AppColors.blueChipBg,
                 fg: AppColors.blueChipFg,
@@ -487,6 +497,189 @@ class _Content extends StatelessWidget {
       ],
     );
   }
+}
+
+class _DailyGoalCard extends StatelessWidget {
+  const _DailyGoalCard({
+    required this.dueShared,
+    required this.duePersonal,
+    required this.onOpenVocabulary,
+  });
+
+  final int? dueShared;
+  final int? duePersonal;
+  final VoidCallback onOpenVocabulary;
+
+  Future<void> _editGoal(
+    BuildContext context,
+    VocabularyTopicsProvider provider,
+  ) async {
+    final result = await Navigator.of(context).push<ReviewGoalSettingsResult>(
+      MaterialPageRoute<ReviewGoalSettingsResult>(
+        builder: (_) => ReviewGoalSettingsScreen(
+          initialGoal: provider.dailyGoal,
+          initialRemindEnabled: provider.remindEnabled,
+        ),
+      ),
+    );
+    if (!context.mounted || result == null) return;
+    try {
+      await provider.saveReviewSettings(
+        dailyGoal: result.dailyGoal,
+        remindEnabled: result.remindEnabled,
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không thể lưu mục tiêu học tập.')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<VocabularyTopicsProvider>();
+    final remaining = (provider.dailyGoal - provider.dailyLearned).clamp(0, provider.dailyGoal);
+    final dueKnown = dueShared != null && duePersonal != null;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Mục tiêu học hôm nay',
+                  style: TextStyle(
+                    color: AppColors.slate900,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => _editGoal(context, provider),
+                icon: const Icon(Icons.tune, size: 17),
+                label: const Text('Điều chỉnh'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${provider.dailyLearned}',
+                style: const TextStyle(
+                  color: AppColors.brand,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 5, bottom: 5),
+                child: Text(
+                  '/ ${provider.dailyGoal} từ đã học hoặc ôn',
+                  style: const TextStyle(
+                    color: AppColors.slate500,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${(provider.dailyProgress * 100).round()}%',
+                style: const TextStyle(
+                  color: AppColors.slate700,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: provider.dailyProgress,
+              minHeight: 9,
+              backgroundColor: AppColors.slate200,
+              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.brand),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            provider.dailyGoalCompleted
+                ? 'Bạn đã hoàn thành mục tiêu hôm nay.'
+                : 'Còn $remaining từ để hoàn thành mục tiêu.',
+            style: const TextStyle(color: AppColors.slate500, fontSize: 12),
+          ),
+          if (dueKnown) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _DueCountChip(label: 'Shared', count: dueShared!),
+                _DueCountChip(label: 'Cá nhân', count: duePersonal!),
+              ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onOpenVocabulary,
+              icon: const Icon(Icons.style_outlined),
+              label: const Text('Mở khu vực từ vựng'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.brand,
+                minimumSize: const Size.fromHeight(42),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Mục tiêu được lưu trên thiết bị và theo tài khoản này; hiện chưa đồng bộ với Web.',
+            style: TextStyle(color: AppColors.slate400, fontSize: 10),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DueCountChip extends StatelessWidget {
+  const _DueCountChip({required this.label, required this.count});
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: AppColors.blueChipBg,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      '$label đến hạn: $count',
+      style: const TextStyle(
+        color: AppColors.blueChipFg,
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 class _PredictionLocked extends StatelessWidget {

@@ -1,9 +1,53 @@
+import { randomInt } from 'node:crypto';
 import { normalized, type Tx } from '../../core';
 
 interface Definition {
   word: string;
   definition: string;
   vocabularyId?: string;
+}
+
+export function shuffle<T>(values: readonly T[], draw: (max: number) => number = randomInt): T[] {
+  const a = [...values];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = draw(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export interface PracticeOption {
+  code: string;
+  text: string;
+  vocabularyId?: string;
+}
+
+const codes = ['A', 'B', 'C', 'D'] as const;
+
+export function quizFor(
+  definition: string,
+  distractors: Array<{ definition: string; vocabularyId?: string }>,
+) {
+  const confirmation = distractors.length === 0;
+  const choices: (Omit<PracticeOption, 'code'> & { correct: boolean })[] = confirmation
+    ? [
+        { text: 'Có', correct: true },
+        { text: 'Không', correct: false },
+      ]
+    : [
+        { text: definition, correct: true },
+        ...distractors.map((entry) => ({
+          text: entry.definition,
+          vocabularyId: entry.vocabularyId,
+          correct: false,
+        })),
+      ];
+  const options = shuffle(choices).map((choice, index) => ({ ...choice, code: codes[index] }));
+  return {
+    direction: confirmation ? 'MEANING_CONFIRMATION' : 'WORD_TO_MEANING',
+    options: options.map(({ code, text, vocabularyId }) => ({ code, text, vocabularyId })),
+    correctOption: options.find((option) => option.correct)!.code,
+  };
 }
 
 export function sharedQuizDefinitions(
@@ -17,12 +61,14 @@ export function sharedQuizDefinitions(
     SELECT word, definition
     FROM (
       SELECT DISTINCT ON (v.normalized_definition)
-        v.word, v.definition, v.topic_id = ${topicId} AS preferred
+        v.word, v.definition, COALESCE(m.topic_id = ${topicId}, false) AS preferred
       FROM vocabularies v
-      JOIN vocabulary_topics t ON t.id = v.topic_id
+      JOIN vocabulary_topic_memberships m ON m.vocabulary_id = v.id
+      JOIN vocabulary_topics t ON t.id = m.topic_id
       WHERE v.deleted_at IS NULL AND t.deleted_at IS NULL
-        AND (${availableAt}::timestamp IS NULL OR (v.created_at <= ${availableAt} AND t.created_at <= ${availableAt}))
-        AND (${source === 'CATALOG'} OR v.topic_id = ${topicId})
+        AND (${availableAt}::timestamp IS NULL OR
+          (v.created_at <= ${availableAt} AND m.created_at <= ${availableAt} AND t.created_at <= ${availableAt}))
+        AND (${source === 'CATALOG'} OR m.topic_id = ${topicId})
       ORDER BY v.normalized_definition, preferred DESC, v.id
     ) definitions
     ORDER BY preferred DESC, random()

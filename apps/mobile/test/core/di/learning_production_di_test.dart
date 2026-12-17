@@ -9,7 +9,7 @@ void main() {
     ).readAsString();
 
     expect(production, contains('ApiLearningRepository'));
-    expect(production, contains('ApiLearningSessionRepository'));
+    expect(production, contains('ApiFlashcardSessionRepository'));
     expect(production, isNot(contains('test_data/')));
     expect(production, isNot(contains('TestData')));
     expect(production, isNot(contains('LearningTestDataSource')));
@@ -27,7 +27,7 @@ void main() {
 
       expect(dependencies, contains('!config.isLearningApiEnabled &&'));
       expect(dependencies, contains('!config.isDevelopment || kReleaseMode'));
-      expect(dependencies, contains('UnavailableLearningSessionRepository'));
+      expect(dependencies, contains('UnavailableFlashcardSessionRepository'));
       expect(entryPoint, contains('if (kReleaseMode)'));
       expect(entryPoint, contains('ProductionFeatureDependencies.create'));
       expect(

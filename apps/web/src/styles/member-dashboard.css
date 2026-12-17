@@ -1,0 +1,231 @@
+.api-root:has(> .member-dashboard) {
+  --api-blue: var(--theme-link, #2454dc);
+  max-width: 1080px;
+  padding: 0;
+}
+
+.member-dashboard {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.api-root .member-dashboard h1 {
+  margin: 0;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.member-dashboard > header,
+.member-dashboard .member-history header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.member-dashboard .member-history header {
+  margin-bottom: 14px;
+}
+.api-root .member-dashboard header h2 {
+  margin: 0;
+}
+.member-dashboard > header a,
+.member-dashboard .member-history header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dashboard-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.api-root .dashboard-shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-weight: 600;
+  color: var(--api-blue);
+  border: 1px solid var(--theme-accent-border, #dbe6ff);
+  background: var(--theme-accent-surface, #edf3ff);
+}
+.dashboard-shortcuts svg:last-child {
+  margin-left: auto;
+}
+.api-root .dashboard-shortcuts a:is(:hover, :focus-visible) {
+  border-color: currentColor;
+  background: var(--color-surface);
+}
+
+.member-dashboard .api-state {
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.member-dashboard .api-error + ul {
+  margin-top: 12px;
+}
+
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@container (max-width: 59rem) {
+  .dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 42rem) {
+  .dashboard-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .api-root .dashboard-shortcuts a {
+    padding: 12px;
+    gap: 6px;
+    font-size: 0.9375rem;
+  }
+}
+@container (max-width: 30rem) {
+  .dashboard-metrics {
+    gap: 10px;
+  }
+  .api-root .dashboard-metrics .study-metric {
+    padding: 12px;
+    gap: 6px;
+  }
+  .api-root .dashboard-metrics .study-metric h2 {
+    font-size: 0.875rem;
+    gap: 6px;
+  }
+  .dashboard-metrics .study-metric h2 svg {
+    width: 26px;
+    height: 26px;
+    padding: 4px;
+    flex: none;
+  }
+  .dashboard-metrics .study-metric p,
+  .dashboard-metrics .study-metric a {
+    font-size: 0.8125rem;
+  }
+  .dashboard-metrics .study-metric-value strong {
+    font-size: 1.625rem;
+  }
+}
+@container (max-width: 19rem) {
+  .dashboard-metrics {
+    grid-template-columns: 1fr;
+  }
+  .dashboard-shortcuts svg:last-child {
+    display: none;
+  }
+}
+.dashboard-metrics .study-progress {
+  display: contents;
+}
+
+.grammar-paper .study-progress {
+  margin-top: 18px;
+}
+
+.api-root .study-metric {
+  --metric-color: var(--api-blue);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-panel);
+}
+
+.api-root .study-metric-grammar {
+  --metric-color: var(--theme-purple, #7542bc);
+}
+
+.api-root .study-metric-streak {
+  --metric-color: var(--theme-warning, #b9510a);
+}
+
+.api-root .study-metric-score {
+  --metric-color: var(--color-success);
+}
+
+.api-root .study-metric h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.study-metric h2 svg {
+  padding: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: var(--metric-color);
+  background: color-mix(in srgb, currentColor 11%, var(--color-surface));
+}
+
+.study-metric p {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--color-muted);
+}
+
+.study-metric-value strong {
+  margin-right: 4px;
+  font-size: 2.125rem;
+  line-height: 1.25;
+  color: var(--metric-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.study-metric a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.study-metric a svg {
+  flex-shrink: 0;
+}
+
+@container (min-width: 44rem) and (max-width: 50rem) {
+  .api-root .study-metric {
+    padding: 16px;
+  }
+
+  .study-metric p,
+  .study-metric a {
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 580px) {
+  .member-dashboard {
+    gap: 18px;
+  }
+
+  .api-root .study-metric {
+    padding: 16px;
+  }
+}

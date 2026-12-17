@@ -14,7 +14,10 @@ const config = new ConfigService({
 });
 const service = new MessagingService(config);
 const queue = 'p1.verify.' + randomUUID() + '.v2';
-const fixture = require('@toeic/contracts/p0/fixtures/events.valid.json')[0].data;
+const validEvents = require('@toeic/contracts/p0/fixtures/events.valid.json');
+const fullCompleted = validEvents.find((fixture) => fixture.name === 'full-completed');
+assert.ok(fullCompleted, 'Missing full-completed event fixture');
+const fixture = fullCompleted.data;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(check, timeout = 20000) {
   const end = Date.now() + timeout;

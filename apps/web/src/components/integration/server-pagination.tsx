@@ -13,12 +13,16 @@ function pageHref(path: string, query: string, page: number) {
 
 export function ServerPagination({
   result: { page, size, total },
+  clearParam,
 }: {
+  clearParam?: string;
   result: Pick<Page<unknown>, 'page' | 'size' | 'total'>;
 }) {
   const path = usePathname();
   const router = useRouter();
-  const query = useSearchParams().toString();
+  const params = new URLSearchParams(useSearchParams().toString());
+  if (clearParam) params.delete(clearParam);
+  const query = params.toString();
   const totalPages = Math.max(1, Math.ceil(total / size));
 
   useEffect(() => {

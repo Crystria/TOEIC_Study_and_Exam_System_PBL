@@ -99,19 +99,23 @@ export class StudentVocabularyService {
   }
 
   private async topicViews(tx: Tx, userId: string, topics: Topic[]) {
-    const where = { topicId: { in: topics.map(({ id }) => id) }, deletedAt: null };
+    const topicIds = topics.map(({ id }) => id);
+    const where = { deletedAt: null };
     const today = new Date(vietnamDate(new Date()) + 'T00:00:00.000Z');
     const [totals, learned, due, mastered] = await Promise.all([
-      this.countByTopic(tx, where),
-      this.countByTopic(tx, {
+      this.countByTopic(tx, topicIds, where),
+      this.countByTopic(tx, topicIds, {
         ...where,
-        studentStates: { some: { userId, OR: learnedStates } },
+        OR: [
+          { progress: { some: { userId } } },
+          { studentStates: { some: { userId, OR: learnedStates } } },
+        ],
       }),
-      this.countByTopic(tx, {
+      this.countByTopic(tx, topicIds, {
         ...where,
         progress: { some: { userId, nextReviewDate: { lte: today } } },
       }),
-      this.countByTopic(tx, { ...where, progress: { some: { userId, quality: 5 } } }),
+      this.countByTopic(tx, topicIds, { ...where, progress: { some: { userId, quality: 5 } } }),
     ]);
     return topics.map((topic) => {
       const total = totals.get(topic.id) ?? 0;
@@ -128,8 +132,12 @@ export class StudentVocabularyService {
     });
   }
 
-  private async countByTopic(tx: Tx, where: Prisma.VocabularyWhereInput) {
-    const groups = await tx.vocabulary.groupBy({ by: ['topicId'], where, _count: { _all: true } });
+  private async countByTopic(tx: Tx, topicIds: string[], vocabulary: Prisma.VocabularyWhereInput) {
+    const groups = await tx.vocabularyTopicMembership.groupBy({
+      by: ['topicId'],
+      where: { topicId: { in: topicIds }, vocabulary },
+      _count: { _all: true },
+    });
     return new Map(groups.map(({ topicId, _count }) => [topicId, _count._all]));
   }
 
@@ -145,9 +153,8 @@ export class StudentVocabularyService {
         const { page, size, keyword, status } = query;
         const search = keyword ? { contains: keyword, mode: 'insensitive' as const } : undefined;
         const where: Prisma.VocabularyWhereInput = {
-          topicId,
           deletedAt: null,
-          topic: { deletedAt: null },
+          memberships: { some: { topicId, topic: { deletedAt: null } } },
           studentStates: favoritesOnly ? { some: { userId, favorite: true } } : undefined,
           OR: search
             ? [{ word: search }, { definition: search }, { englishDefinition: search }]
@@ -165,7 +172,11 @@ export class StudentVocabularyService {
           take: size,
           orderBy: [{ word: 'asc' }, { id: 'asc' }],
         });
-        return pageView(await Promise.all(words.map((word) => this.wordView(word))), total, query);
+        return pageView(
+          await Promise.all(words.map((word) => this.wordView(word, topicId, tx))),
+          total,
+          query,
+        );
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
@@ -173,20 +184,24 @@ export class StudentVocabularyService {
 
   async readWord(userId: string, topicId: string, vocabularyId: string) {
     const word = await this.db.vocabulary.findFirst({
-      where: { id: vocabularyId, topicId, deletedAt: null, topic: { deletedAt: null } },
+      where: {
+        id: vocabularyId,
+        deletedAt: null,
+        memberships: { some: { topicId, topic: { deletedAt: null } } },
+      },
       include: wordRelations(userId),
     });
     if (!word) fail(404, 'CONTENT_NOT_FOUND');
-    return this.wordView(word);
+    return this.wordView(word, topicId);
   }
 
-  private async wordView(word: Word) {
+  private async wordView(word: Word, topicId?: string, tx?: Tx) {
     const state = word.studentStates[0];
     return {
-      ...(await this.content.present('vocabularies', word)),
+      ...(await this.content.present('vocabularies', word, tx, topicId)),
       favorite: state?.favorite ?? false,
       viewed: state?.viewed ?? false,
-      learned: Boolean(state?.learnedManually || state?.everMastered),
+      learned: Boolean(word.progress.length || state?.learnedManually || state?.everMastered),
       quality: word.progress[0]?.quality ?? null,
     };
   }
@@ -204,13 +219,22 @@ export class StudentVocabularyService {
       select: {
         topicId: true,
         topic: { select: { name: true } },
-        lastVocabulary: { select: { id: true, topicId: true, word: true, deletedAt: true } },
+        lastVocabulary: {
+          select: {
+            id: true,
+            word: true,
+            deletedAt: true,
+            memberships: { select: { topicId: true } },
+          },
+        },
       },
     });
     return {
       items: rows.map(({ topicId, topic, lastVocabulary }) => {
         const resumeUnavailable = Boolean(
-          lastVocabulary && (lastVocabulary.topicId !== topicId || lastVocabulary.deletedAt),
+          lastVocabulary &&
+          (lastVocabulary.deletedAt ||
+            !lastVocabulary.memberships.some((membership) => membership.topicId === topicId)),
         );
         return {
           topicId,
@@ -237,8 +261,7 @@ export class StudentVocabularyService {
 
   viewWord(userId: string, topicId: string, vocabularyId: string) {
     return this.mutate(userId, async (tx) => {
-      const word = await activeVocabulary(tx, vocabularyId);
-      if (word.topicId !== topicId) fail(404, 'CONTENT_NOT_FOUND');
+      await activeVocabulary(tx, vocabularyId, topicId);
       await this.setWordState(tx, userId, vocabularyId, { viewed: true });
       await this.setTopicState(tx, userId, topicId, {
         lastViewedAt: new Date(),
@@ -254,13 +277,6 @@ export class StudentVocabularyService {
         where: { userId, topicId },
         data: { recentHidden: true },
       });
-    });
-  }
-
-  markLearned(userId: string, vocabularyId: string) {
-    return this.mutate(userId, async (tx) => {
-      await activeVocabulary(tx, vocabularyId);
-      await this.setWordState(tx, userId, vocabularyId, { learnedManually: true });
     });
   }
 
@@ -315,7 +331,7 @@ export class StudentVocabularyService {
     tx: Tx,
     userId: string,
     vocabularyId: string,
-    changes: { favorite?: boolean; viewed?: boolean; learnedManually?: boolean },
+    changes: { favorite?: boolean; viewed?: boolean },
   ) {
     return tx.studentVocabularyState.upsert({
       where: { userId_vocabularyId: { userId, vocabularyId } },

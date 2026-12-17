@@ -80,10 +80,28 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   const _SectionHeading('Tổng quan'),
                   const SizedBox(height: 12),
                   _OverviewGrid(progress: progress),
+                  if (progress.libraries != null ||
+                      progress.fullScores != null ||
+                      progress.historyLiveFrom != null) ...[
+                    const SizedBox(height: 24),
+                    const _SectionHeading('Thống kê thư viện học'),
+                    const SizedBox(height: 12),
+                    _LibraryBreakdownCard(
+                      libraries: progress.libraries,
+                      fullScores: progress.fullScores,
+                      historyLiveFrom: progress.historyLiveFrom,
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   const _SectionHeading('Xu hướng điểm TOEIC'),
                   const SizedBox(height: 12),
-                  _ScoreTrendCard(points: progress.scoreTrend),
+                  _ScoreTrendCard(
+                    points: progress.scoreTrend,
+                    latestScore: progress.fullScores?.latest,
+                    hasMore: progress.scoreTrendNextCursor != null,
+                    isLoadingMore: provider.isLoadingMoreScoreTrend,
+                    onLoadMore: provider.loadMoreScoreTrend,
+                  ),
                   const SizedBox(height: 24),
                   const _SectionHeading('Hoạt động học tập'),
                   const SizedBox(height: 12),
@@ -350,9 +368,136 @@ class _SmallMetric extends StatelessWidget {
   );
 }
 
+class _LibraryBreakdownCard extends StatelessWidget {
+  const _LibraryBreakdownCard({
+    required this.libraries,
+    required this.fullScores,
+    required this.historyLiveFrom,
+  });
+
+  final AnalyticsLibraryBreakdown? libraries;
+  final AnalyticsFullScores? fullScores;
+  final DateTime? historyLiveFrom;
+
+  @override
+  Widget build(BuildContext context) {
+    final shared = libraries?.shared;
+    final personal = libraries?.personal;
+    final latest = fullScores?.latest;
+    final best = fullScores?.best;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (shared != null && personal != null)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _LibraryMetricColumn(title: 'Dùng chung', value: shared)),
+                const SizedBox(width: 14),
+                Expanded(child: _LibraryMetricColumn(title: 'Cá nhân', value: personal)),
+              ],
+            ),
+          if (latest != null || best != null) ...[
+            if (shared != null || personal != null)
+              const Divider(height: 24, color: AppColors.border),
+            Row(
+              children: [
+                Expanded(
+                  child: _ScoreMetric(
+                    label: 'Điểm Full gần nhất',
+                    value: latest == null ? '—' : '$latest',
+                  ),
+                ),
+                Expanded(
+                  child: _ScoreMetric(
+                    label: 'Điểm Full cao nhất',
+                    value: best == null ? '—' : '$best',
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (historyLiveFrom != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Dữ liệu sự kiện mới được tổng hợp từ ${_dateLabel(historyLiveFrom!)}. '
+              'Lịch sử cũ hơn có thể chưa nằm trong Analytics.',
+              style: const TextStyle(color: AppColors.slate400, fontSize: 10),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static String _dateLabel(DateTime value) {
+    final date = value.toLocal();
+    return '${date.day.toString().padLeft(2, '0')}/'
+        '${date.month.toString().padLeft(2, '0')}/${date.year}';
+  }
+}
+
+class _LibraryMetricColumn extends StatelessWidget {
+  const _LibraryMetricColumn({required this.title, required this.value});
+  final String title;
+  final AnalyticsLibraryCounters value;
+
+  @override
+  Widget build(BuildContext context) {
+    final accuracy = value.quizAccuracy;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+        const SizedBox(height: 8),
+        _ScoreMetric(label: 'Từ đã học', value: '${value.learned}'),
+        const SizedBox(height: 6),
+        _ScoreMetric(label: 'Lượt ôn', value: '${value.reviews}'),
+        const SizedBox(height: 6),
+        _ScoreMetric(label: 'Quiz', value: '${value.sessions} phiên'),
+        const SizedBox(height: 6),
+        _ScoreMetric(
+          label: 'Đúng / tổng',
+          value: accuracy == null
+              ? 'Chưa có dữ liệu'
+              : '${value.correct}/${value.total} · ${(accuracy * 100).round()}%',
+        ),
+      ],
+    );
+  }
+}
+
+class _ScoreMetric extends StatelessWidget {
+  const _ScoreMetric({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: const TextStyle(color: AppColors.slate500, fontSize: 11)),
+      const SizedBox(height: 2),
+      Text(value, style: const TextStyle(color: AppColors.slate900, fontWeight: FontWeight.w800, fontSize: 13)),
+    ],
+  );
+}
+
 class _ScoreTrendCard extends StatelessWidget {
-  const _ScoreTrendCard({required this.points});
+  const _ScoreTrendCard({
+    required this.points,
+    required this.latestScore,
+    required this.hasMore,
+    required this.isLoadingMore,
+    required this.onLoadMore,
+  });
+
   final List<AnalyticsScoreTrendPoint> points;
+  final int? latestScore;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final VoidCallback onLoadMore;
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +515,7 @@ class _ScoreTrendCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '${points.last.totalScore} điểm gần nhất',
+                  '${latestScore ?? points.last.totalScore} điểm gần nhất',
                   style: const TextStyle(
                     color: AppColors.brand,
                     fontWeight: FontWeight.w800,
@@ -410,6 +555,22 @@ class _ScoreTrendCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (hasMore) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.center,
+                child: TextButton(
+                  onPressed: isLoadingMore ? null : onLoadMore,
+                  child: isLoadingMore
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Tải thêm dữ liệu xu hướng'),
+                ),
+              ),
+            ],
           ],
         ],
       ),
@@ -570,7 +731,7 @@ class _ActivityCard extends StatelessWidget {
           if (truncated) ...[
             const SizedBox(height: 8),
             const Text(
-              'Biểu đồ chỉ hiển thị tối đa 365 ngày hoạt động gần nhất.',
+              'Biểu đồ chỉ hiển thị tối đa 366 ngày hoạt động gần nhất.',
               style: TextStyle(fontSize: 11, color: AppColors.slate400),
             ),
           ],

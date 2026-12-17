@@ -3,12 +3,14 @@ import { ContractError, parseTokens, parseUser } from './contracts';
 import { isExamMutation } from './exam-access';
 import {
   isCmsContentMutation,
-  isTopicVocabularyDeletion,
+  isTopicVocabularyMutation,
   MAX_VOCABULARY_IMPORT_BYTES,
+  vocabularyDuplicateCheckPath,
   vocabularyWorkbookImportPath,
 } from './cms-access';
 import { isPersonalLearningMutation, isPersonalLearningRoute } from './personal-learning-access';
 import { isStudentVocabularyRoute } from './student-vocabulary-access';
+import { guestBridge, guestCookie } from './guest-bridge';
 
 export interface BridgeConfig {
   app: 'web' | 'cms';
@@ -20,6 +22,8 @@ export interface BridgeConfig {
   registrationEnabled?: boolean;
   contentWritesEnabled?: boolean;
   examWritesEnabled?: boolean;
+  guestFlashcardsEnabled?: boolean;
+  guestPartEnabled?: boolean;
   fetcher?: typeof fetch;
 }
 type Tokens = ReturnType<typeof parseTokens>;
@@ -35,6 +39,8 @@ class HttpFailure extends Error {
 // Single Node process only; multi-instance deployments need a shared session coordinator.
 const rotating = new Map<string, { task: Promise<Tokens>; expires: number }>();
 const writeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const cmsLearningResource =
+  /^learning\/admin\/(vocabulary-topics|vocabularies|lessons)(?:\/[^/]+)?$/;
 
 function isFlashcardReview(path: string, method: string) {
   return method === 'POST' && /^learning\/flashcards\/[^/]+\/review$/.test(path);
@@ -49,9 +55,13 @@ function isFlashcardSession(path: string, method: string) {
 }
 
 function permitted(app: BridgeConfig['app'], path: string, method: string): boolean {
-  if (path === 'learning/admin/vocabularies/bulk' || path === vocabularyWorkbookImportPath)
+  if (
+    path === 'learning/admin/vocabularies/bulk' ||
+    path === vocabularyWorkbookImportPath ||
+    path === vocabularyDuplicateCheckPath
+  )
     return app === 'cms' && method === 'POST';
-  if (isTopicVocabularyDeletion(path, method)) return app === 'cms';
+  if (isTopicVocabularyMutation(path, method)) return app === 'cms';
   if (app === 'web' && isPersonalLearningRoute(path, method)) return true;
   if (app === 'web' && isStudentVocabularyRoute(path, method)) return true;
   if (app === 'web' && (isFlashcardReview(path, method) || isFlashcardSession(path, method)))
@@ -68,11 +78,10 @@ function permitted(app: BridgeConfig['app'], path: string, method: string): bool
     if (/^tests(?:\/[^/]+(?:\/parts)?)?$/.test(path)) return true;
     if (
       app === 'cms' &&
-      /^(learning\/admin\/(vocabulary-topics|vocabularies|lessons)(?:\/[^/]+)?|question-groups(?:\/[^/]+)?)$/.test(
-        path,
-      )
+      (cmsLearningResource.test(path) || /^question-groups(?:\/[^/]+)?$/.test(path))
     )
       return true;
+    if (app === 'cms' && /^tests\/question-usage\/[^/]+$/.test(path)) return true;
     if (app === 'cms' && /^tests\/cms-metadata(?:\/[^/]+)?$/.test(path)) return true;
     if (
       app === 'cms' &&
@@ -92,7 +101,8 @@ function permitted(app: BridgeConfig['app'], path: string, method: string): bool
   if (
     app === 'cms' &&
     method === 'POST' &&
-    (/^(questions|question-groups)\/[^/]+\/media\/presign$/.test(path) ||
+    (path === 'tests/media/presign' ||
+      /^(questions|question-groups)\/[^/]+\/media\/presign$/.test(path) ||
       /^learning\/vocabularies\/[^/]+\/media\/(presign|confirm)$/.test(path))
   )
     return true;
@@ -124,10 +134,13 @@ function permitted(app: BridgeConfig['app'], path: string, method: string): bool
 }
 export function requiredRoles(path: string, method: string): readonly string[] {
   if (path.startsWith('admin/')) return ['SYSTEM_ADMIN'];
+  if (method === 'GET' && cmsLearningResource.test(path)) return ['CONTENT_ADMIN', 'SYSTEM_ADMIN'];
   if (path.startsWith('learning/admin/') || /^learning\/vocabularies\/[^/]+\/media\//.test(path))
     return ['CONTENT_ADMIN'];
   if (/^(questions|question-groups)(?:\/|$)/.test(path))
     return writeMethods.has(method) ? ['CONTENT_ADMIN'] : ['CONTENT_ADMIN', 'SYSTEM_ADMIN'];
+  if (path === 'tests/media/presign') return ['CONTENT_ADMIN'];
+  if (path.startsWith('tests/question-usage/')) return ['CONTENT_ADMIN'];
   if (path.startsWith('tests/cms-metadata')) return ['CONTENT_ADMIN'];
   if (/^tests(?:\/[^/]+)?$/.test(path) && writeMethods.has(method)) return ['CONTENT_ADMIN'];
   return [];
@@ -183,6 +196,7 @@ export async function handleBridge(
         !p.trim() ||
         p === '.' ||
         p === '..' ||
+        // eslint-disable-next-line no-control-regex -- Reject ASCII control characters in paths.
         /[\u0000-\u001f]/.test(p) ||
         /^(demo-|local-)/i.test(p),
     )
@@ -227,7 +241,9 @@ export async function handleBridge(
     const longContentOperation =
       target === `${path}${url.search}` &&
       ((path === vocabularyWorkbookImportPath && verb === 'POST') ||
-        isTopicVocabularyDeletion(path, verb));
+        (verb === 'DELETE' &&
+          path.endsWith('/vocabularies') &&
+          isTopicVocabularyMutation(path, verb)));
     const response = await fetcher(`${upstream.href.replace(/\/$/, '')}/${target}`, {
       method: verb,
       redirect: 'error',
@@ -300,6 +316,10 @@ export async function handleBridge(
         return respond({ code: 'INVALID_JSON' }, 400);
       }
     }
+    if (config.app === 'web' && path.startsWith('guest/')) {
+      // Guest requests never enter me(), rotate(), or member cookie error handling.
+      return guestBridge(request, path, body, cookie('guest'), upstream, config, headers);
+    }
     if (['auth/login', 'auth/register'].includes(path) && method === 'POST') {
       if (config.app === 'cms' && path === 'auth/register')
         return respond({ code: 'CMS_REGISTRATION_DISABLED' }, 403);
@@ -318,6 +338,7 @@ export async function handleBridge(
         return respond({ code: 'ACCOUNT_NOT_ACTIVE', status: user.status }, 403);
       }
       persist();
+      if (config.app === 'web') headers.append('Set-Cookie', guestCookie(url, ''));
       return respond({ user }); // Raw tokens never reach browser JavaScript.
     }
     if (
@@ -369,6 +390,9 @@ export async function handleBridge(
       return respond({ user });
     }
     if (path === 'auth/session' && method === 'GET') {
+      // An optional public-page probe must not clear a concurrent successful login.
+      if (config.app === 'web' && !tokens.accessToken && !tokens.refreshToken)
+        return respond({ code: 'GATEWAY_ERROR', details: { code: 'SESSION_REQUIRED' } }, 401);
       const user = await me();
       if (user.status !== 'ACTIVE') {
         clear();
@@ -391,7 +415,7 @@ export async function handleBridge(
           : config.app === 'web' && isExamMutation(path, method)
             ? (config.examWritesEnabled ?? config.writesEnabled)
             : config.writesEnabled;
-    if (writeMethods.has(method) && !canWrite)
+    if (writeMethods.has(method) && !canWrite && path !== vocabularyDuplicateCheckPath)
       return respond({ code: 'ISOLATED_TEST_WRITES_NOT_ENABLED' }, 503);
     const user = await me();
     if (user.status !== 'ACTIVE') {
@@ -406,6 +430,13 @@ export async function handleBridge(
   } catch (error) {
     if (error instanceof HttpFailure) {
       if (error.status === 401) clear();
+      if (
+        config.app === 'web' &&
+        path === 'auth/session' &&
+        method === 'GET' &&
+        error.status === 401
+      )
+        return respond({ code: 'GATEWAY_ERROR', details: { code: 'SESSION_EXPIRED' } }, 401);
       // Preserve validation detail; never forward arbitrary upstream headers/cookies.
       return respond({ code: 'GATEWAY_ERROR', details: error.payload }, error.status);
     }

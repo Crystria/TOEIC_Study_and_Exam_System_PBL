@@ -96,6 +96,7 @@ let browser;
         report.errors.push({ width, status: r.status(), asset: new URL(r.url()).pathname });
     });
     for (const [base, route] of [
+      [web, '/'],
       [web, '/login'],
       [web, '/register'],
       [web, '/dashboard'],
@@ -103,14 +104,20 @@ let browser;
       [cms, '/users'],
     ]) {
       await page.goto(base + route);
-      await page.getByRole('heading', { level: 1 }).first().waitFor();
-      if (route === '/register') {
-        await page.getByText('Đăng ký đang tắt', { exact: false }).waitFor();
+      if (route === '/') {
+        await page.locator('.landing-hero').waitFor();
+        assert.equal(await page.locator('dialog[open]').count(), 0);
+      } else if (route === '/register') {
+        await page.getByText('Tạm thời chưa mở đăng ký', { exact: false }).waitFor();
         assert.ok(
           await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).isDisabled(),
         );
         assert.ok(await page.getByLabel('Email', { exact: true }).isDisabled());
-      } else if (route === '/dashboard' || route === '/users') {
+      } else if (route === '/dashboard') {
+        await page.getByRole('heading', { name: 'Cần đăng nhập' }).waitFor();
+        await page.locator('main a[href="/login"]').waitFor();
+        await page.locator('main a[href="/register"]').waitFor();
+      } else if (route === '/users') {
         await page.getByRole('link', { name: 'Đăng nhập để tiếp tục', exact: true }).waitFor();
         assert.equal(await page.locator('aside.cms-desktop-sidebar').count(), 0);
       } else {

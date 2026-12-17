@@ -47,26 +47,26 @@ void main() {
       );
     });
 
-    test('exposes Learning vocabulary-session lifecycle routes', () {
+    test('exposes Backend Flashcard Session lifecycle routes', () {
       expect(
-        Endpoints.learning.createVocabularySession,
-        'learning/vocabulary-sessions',
+        Endpoints.learning.createFlashcardSession,
+        'learning/flashcard-sessions',
       );
       expect(
-        Endpoints.learning.vocabularySession('session-id'),
-        'learning/vocabulary-sessions/session-id',
+        Endpoints.learning.flashcardSession('session-id'),
+        'learning/flashcard-sessions/session-id',
       );
       expect(
-        Endpoints.learning.reviewVocabularySession('session-id'),
-        'learning/vocabulary-sessions/session-id/reviews',
+        Endpoints.learning.reviewFlashcardSession('session-id'),
+        'learning/flashcard-sessions/session-id/reviews',
       );
       expect(
-        Endpoints.learning.submitVocabularySession('session-id'),
-        'learning/vocabulary-sessions/session-id/submit',
+        Endpoints.learning.submitFlashcardSession('session-id'),
+        'learning/flashcard-sessions/session-id/submit',
       );
       expect(
-        Endpoints.learning.cancelVocabularySession('session-id'),
-        'learning/vocabulary-sessions/session-id/cancel',
+        Endpoints.learning.cancelFlashcardSession('session-id'),
+        'learning/flashcard-sessions/session-id/cancel',
       );
     });
 
@@ -164,7 +164,6 @@ void main() {
         Endpoints.learning.listLessons,
         Endpoints.learning.reviewToday,
         Endpoints.learning.progress,
-        Endpoints.learning.createVocabularySession,
         Endpoints.mockTest.listTests,
         Endpoints.mockTest.listAttempts,
         Endpoints.analytics.progress,

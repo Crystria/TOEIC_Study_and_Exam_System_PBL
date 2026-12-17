@@ -251,6 +251,9 @@ main:focus {
   gap: 5px;
   padding: 0 14px;
 }
+.student-nav .nav-link[href='/practice'] {
+  display: none;
+}
 .nav-link {
   display: flex;
   align-items: center;
@@ -278,54 +281,13 @@ main:focus {
   background: #2563eb;
   margin-left: auto;
 }
-.sidebar-bottom {
-  margin-top: auto;
-  padding: 50px 20px 20px;
-}
-.sidebar-tip {
-  position: relative;
-  border: 1px solid #dfe9fa;
-  background: #f5f8ff;
-  border-radius: 12px;
-  padding: 22px 15px 15px;
-}
-.sidebar-tip-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  color: #2563eb;
-  background: #e7efff;
-  border: 4px solid #fff;
-  border-radius: 10px;
-  margin-top: -38px;
-  margin-bottom: 12px;
-}
-.sidebar-tip strong {
-  font-size: 12px;
-  font-weight: 650;
-}
-.sidebar-tip p {
-  font-size: 11px;
-  line-height: 1.8;
-  color: var(--color-muted);
-  margin: 8px 0 13px;
-}
-.sidebar-tip a {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 650;
-  color: #2563eb;
-}
 .sidebar-footer {
+  margin-top: auto;
+  padding: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  margin-top: 25px;
   font-size: 10px;
   color: var(--color-muted);
 }

@@ -1,0 +1,535 @@
+/* Member grammar pages only. The lesson renderer is also used outside Study. */
+.api-root:has(> :is(.grammar-library, .grammar-reader)) {
+  --api-blue: var(--theme-link, #2454dc);
+  --grammar-soft: var(--theme-accent-surface, #edf3ff);
+  padding: 0;
+  max-width: 1080px;
+}
+
+.api-root .grammar-library h1 {
+  margin: 0 0 16px;
+  letter-spacing: -0.035em;
+}
+
+.grammar-library .personal-learning-tabs {
+  margin: 0 0 16px;
+  border-radius: 14px;
+  flex-wrap: wrap;
+}
+
+.api-root .grammar-library .personal-learning-tabs a {
+  border-radius: 10px;
+}
+
+.api-root .grammar-library .personal-learning-tabs a:is(:hover, [aria-current]) {
+  background: var(--grammar-soft);
+  color: var(--api-blue);
+}
+
+.grammar-library .personal-learning-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 12px 24px;
+  margin-bottom: 24px;
+}
+
+.grammar-library .api-search-form {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+
+.grammar-library .api-search-form .api-field {
+  flex: 1;
+  max-width: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.api-root .grammar-library .api-search-form input {
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.api-root .grammar-library.personal-learning-library button.api-primary,
+.api-root .grammar-reader button.grammar-complete {
+  background: #2858e6;
+  color: white;
+  border-color: transparent;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 5px 12px #2858e61c;
+  padding-inline: 14px;
+}
+
+.api-root .grammar-library button.api-primary:enabled:hover,
+.api-root .grammar-reader button.grammar-complete:enabled:hover {
+  background: #1947d4;
+}
+
+.api-root .grammar-library .library-title button.api-primary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  flex: none;
+  padding: 0;
+}
+
+.grammar-list {
+  container: grammar-list / inline-size;
+}
+
+.grammar-list th:first-child {
+  padding-left: 22px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.grammar-list tr > :last-child {
+  width: 1%;
+  padding-right: 22px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.grammar-list tbody td {
+  padding-block: 10px;
+}
+
+.grammar-list .grammar-title,
+.grammar-actions :is(button, a) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--theme-link, #2454dc);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.grammar-list .grammar-title {
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.grammar-list .grammar-title:hover {
+  text-decoration: underline;
+}
+
+.grammar-list .grammar-excerpt {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.grammar-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.grammar-actions :is(button, a) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.grammar-actions :is(button, a):is(:hover, :focus-visible) {
+  background: var(--theme-accent-surface, #e2edff);
+}
+
+.grammar-actions .grammar-delete {
+  color: var(--theme-danger, #c62828);
+}
+
+.grammar-actions .grammar-delete:is(:hover, :focus-visible) {
+  background: var(--theme-danger-surface, #ffeded);
+}
+
+@container grammar-list (max-width: 30rem) {
+  .grammar-list tr > :is(th, td):is(:first-child, :last-child) {
+    padding-inline: 10px;
+  }
+
+  .grammar-actions {
+    gap: 0;
+  }
+
+  .grammar-actions :is(button, a) {
+    width: 40px;
+  }
+}
+
+.grammar-reader {
+  max-width: 840px;
+  margin: auto;
+}
+
+.grammar-reader:has(.grammar-content) {
+  max-width: none;
+}
+
+.grammar-reader > a {
+  font-weight: 600;
+}
+
+.grammar-paper {
+  padding: clamp(18px, 4vw, 44px);
+  border-radius: 20px;
+  box-shadow: 0 5px 22px #15326b08;
+}
+
+.grammar-paper > header {
+  padding-bottom: 22px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.api-root .grammar-paper h1 {
+  text-wrap: balance;
+  margin: 0;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+}
+
+.grammar-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+
+.grammar-outline {
+  align-self: start;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 14px 18px;
+  background: var(--color-surface);
+  color: var(--api-ink);
+}
+
+.grammar-outline summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.grammar-outline nav {
+  display: grid;
+  margin-top: 14px;
+  max-height: 38dvh;
+  overflow: auto;
+}
+
+.api-root .grammar-outline a {
+  padding: 9px 8px;
+  border-left: 3px solid var(--color-border);
+  color: var(--api-blue);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  text-decoration: none;
+  outline-offset: -3px;
+}
+
+.api-root .grammar-outline a:is(:hover, :focus-visible, [aria-current]) {
+  background: var(--grammar-soft);
+  border-color: var(--api-blue);
+}
+
+aside.grammar-outline {
+  display: none;
+}
+
+.grammar-content .lesson-markdown :is(h2, h3, h4) {
+  scroll-margin-top: 96px;
+}
+
+.personal-learning-preview .grammar-content :is(h2, h3, h4) {
+  scroll-margin-top: 12px;
+}
+
+.grammar-paper {
+  container-type: inline-size;
+}
+
+@container (min-width: 700px) {
+  .grammar-content {
+    grid-template-columns: 27% minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  aside.grammar-outline {
+    display: block;
+    position: sticky;
+    top: 96px;
+    padding: 22px 18px;
+    font-size: 1.125rem;
+  }
+
+  .grammar-outline nav {
+    max-height: calc(100dvh - 210px);
+  }
+
+  details.grammar-outline {
+    display: none;
+  }
+
+  .grammar-content .lesson-markdown {
+    padding: 22px;
+    border-radius: 16px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+}
+
+.api-root :is(.grammar-reader, .grammar-library) .lesson-markdown {
+  color: var(--api-ink);
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.api-root :is(.grammar-reader, .grammar-library) .lesson-markdown :is(h2, h3, h4) {
+  margin: 1.6em 0 0.6em;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.api-root :is(.grammar-reader, .grammar-library) .lesson-markdown > :first-child {
+  margin-top: 0;
+}
+
+.api-root :is(.grammar-reader, .grammar-library) .lesson-markdown :is(table, pre, blockquote) {
+  font-size: 0.9375rem;
+}
+
+.api-root :is(.grammar-reader, .grammar-library) .lesson-markdown :is(ul, ol) {
+  list-style: revert;
+  padding-inline-start: 1.5em;
+}
+
+:is(.grammar-reader, .grammar-library) .lesson-markdown li {
+  margin-block: 0.5em;
+  padding-left: 4px;
+}
+
+:is(.grammar-reader, .grammar-library) .lesson-markdown li::marker {
+  color: var(--api-blue);
+  font-weight: 700;
+}
+
+:is(.grammar-reader, .grammar-library) .lesson-markdown :is(pre, blockquote, .learning-table-wrap) {
+  overflow: auto;
+  margin-block: 16px;
+  border-radius: 10px;
+}
+
+:is(.grammar-reader, .grammar-library) .lesson-markdown :is(pre, blockquote) {
+  background: var(--grammar-soft);
+  padding: 12px 16px;
+}
+
+:is(.grammar-reader, .grammar-library) .lesson-markdown blockquote {
+  border-left: 3px solid var(--api-blue);
+}
+
+:is(.grammar-reader, .grammar-library) .lesson-markdown .learning-table-wrap {
+  border: 1px solid var(--color-border);
+}
+
+:is(.grammar-reader, .grammar-library) .lesson-markdown table {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: normal;
+}
+
+:is(.grammar-reader, .grammar-library) .lesson-markdown :is(th, td) {
+  padding: 10px 14px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-border);
+}
+
+:is(.grammar-reader, .grammar-library) .lesson-markdown th {
+  background: var(--grammar-soft);
+}
+
+.grammar-paper > :is(.lesson-markdown, .grammar-content) {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.grammar-paper > p[role='status'] {
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.api-root .grammar-reader button.grammar-complete:disabled {
+  background: var(--background);
+  color: var(--color-muted);
+  border-color: var(--color-border);
+  opacity: 1;
+  box-shadow: none;
+}
+
+.grammar-paper > :is(.api-state, .api-error) {
+  margin-top: 16px;
+}
+
+:is(.grammar-library, .grammar-reader) .personal-learning-dialog {
+  width: min(740px, 100% - 28px);
+  padding-bottom: 0;
+  border-radius: 18px;
+  scroll-padding-bottom: 88px;
+}
+
+:is(.grammar-library, .grammar-reader) .personal-learning-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 14px 0;
+  margin-top: 16px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+:is(.grammar-library, .grammar-reader) .personal-learning-dialog textarea {
+  line-height: 1.55;
+}
+
+@media (max-width: 480px) {
+  :is(.grammar-library, .grammar-reader) .personal-learning-preview {
+    padding: 12px;
+  }
+
+  .grammar-paper .grammar-complete {
+    width: 100%;
+  }
+}
+
+:is(.grammar-library, .grammar-reader) .personal-learning-dialog:has(.lesson-composer) {
+  width: min(1240px, 100% - 28px);
+  padding: clamp(12px, 2vw, 26px);
+  background: var(--background, #f5f7fc);
+}
+.lesson-composer {
+  --cms-surface: var(--color-surface);
+  --cms-ink: var(--color-text);
+  --cms-muted: var(--color-muted);
+  --cms-line: var(--color-border);
+  --cms-control-line: var(--theme-control-border, #ccd8e8);
+  --cms-link: var(--api-blue);
+  --cms-surface-muted: var(--theme-raised, #f4f7fc);
+  --cms-blue-surface: var(--grammar-soft);
+  display: grid;
+  grid-template-columns: minmax(260px, 28%) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 18px;
+  align-items: start;
+}
+.lesson-composer > div:first-of-type {
+  grid-area: 1/2/3/3;
+  min-width: 0;
+}
+.lesson-composer :is(.lesson-info, .lesson-save) {
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px 18px 0 0;
+  background: var(--color-surface);
+}
+.lesson-composer .lesson-info {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.lesson-composer .lesson-info p {
+  font-size: 14px;
+  color: var(--color-muted);
+  margin: 12px 0 0;
+}
+.lesson-composer .lesson-save {
+  position: sticky;
+  top: 0;
+  border-radius: 0 0 18px 18px;
+  border-top: none;
+}
+:is(.grammar-library, .grammar-reader) .lesson-save .personal-learning-dialog-actions {
+  margin: 0;
+  padding-bottom: 0;
+}
+.lesson-save button {
+  flex: 1;
+}
+.lesson-composer .lesson-mode {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lesson-composer h3 {
+  font-weight: 700;
+  font-size: 18px;
+  margin: 0;
+}
+.lesson-info h3 {
+  margin-bottom: 16px;
+}
+.api-root :is(.grammar-library, .grammar-reader) .lesson-composer button[aria-pressed='true'] {
+  background: var(--grammar-soft);
+  color: var(--api-blue);
+}
+.api-root .lesson-composer .lesson-mode button {
+  font-size: 14px;
+  padding-inline: 8px;
+}
+.lesson-composer .lesson-mode + div {
+  margin-bottom: 12px;
+}
+.lesson-composer textarea[name] {
+  border-radius: 12px;
+  font-family: monospace;
+}
+.lesson-composer .ProseMirror {
+  cursor: text;
+}
+@media (max-width: 900px) {
+  .lesson-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+  }
+  .lesson-composer .lesson-info {
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+  }
+  .lesson-composer .lesson-save {
+    top: auto;
+    bottom: 0;
+    z-index: 2;
+    padding: 8px;
+    border-radius: 12px;
+  }
+  :is(.grammar-library, .grammar-reader) .lesson-save .personal-learning-dialog-actions {
+    padding: 0;
+    border: 0;
+  }
+  :is(.grammar-library, .grammar-reader) .personal-learning-dialog:has(.lesson-composer) {
+    padding-bottom: 0;
+  }
+  .lesson-composer > div > section {
+    padding: 12px;
+  }
+  .api-root .lesson-composer .lesson-mode button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+}

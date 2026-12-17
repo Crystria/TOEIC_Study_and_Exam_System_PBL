@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { strFromU8, strToU8, unzipSync, zipSync } = require('fflate');
 const { chromium } = require(
   process.env.PLAYWRIGHT_MODULE ||
     'C:/Users/Admin/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright',
@@ -71,7 +72,7 @@ async function shot(name) {
   const target =
     name === 'question-part7'
       ? '.ws-options'
-      : name === 'test-structure' || name === 'vocabulary-media'
+      : name === 'test-structure'
         ? '.ws-panel article'
         : null;
   if (target) await page.locator(target).first().scrollIntoViewIfNeeded();
@@ -91,6 +92,198 @@ async function filter(keyword) {
 async function confirmDelete() {
   await page.getByRole('button', { name: 'Xóa demo', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận demo' }).click();
+}
+
+const vocabularyQueue = () => page.getByRole('table', { name: 'Hàng chờ từ vựng' });
+const topicWordLink = (word) => page.getByRole('link', { name: word, exact: true });
+const warehouseWord = (word) => page.getByRole('button', { name: word, exact: true });
+
+async function checkSystemAdminLearning() {
+  const root = page.locator('[data-system-admin] .ws-root');
+  async function assertReadOnly() {
+    assert.equal(new URL(page.url()).searchParams.get('demoRole'), 'SYSTEM_ADMIN');
+    assert.equal(await root.locator('a[href*="/edit"], a[href*="/new"]').count(), 0);
+    const aligned = await root.locator('.vw-list-row-actions').evaluateAll((groups) =>
+      groups.every((group) => {
+        const row = group.closest('.vw-list-row');
+        const right =
+          row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
+        return Math.abs(right - group.lastElementChild.getBoundingClientRect().right) < 1;
+      }),
+    );
+    assert.ok(aligned, 'View details is aligned to the right edge of the row content');
+    assert.equal(
+      await root
+        .getByRole('button', { name: /^(Thêm|Gỡ|Xóa demo|Xóa từ vựng|Nhập Excel)/ })
+        .count(),
+      0,
+    );
+  }
+  await page.goto(base + '/lessons?demoRole=CONTENT_ADMIN');
+  await page.locator('#cms-demo-role').selectOption('SYSTEM_ADMIN');
+  await page.waitForURL(
+    (url) => url.pathname === '/lessons' && url.searchParams.get('demoRole') === 'SYSTEM_ADMIN',
+  );
+  const lesson = root.locator('.ws-catalog-card h2 a').first();
+  await lesson.waitFor();
+  await assertReadOnly();
+  await lesson.click();
+  await root.locator('.ws-markdown').waitFor();
+  await assertReadOnly();
+  await tab('Từ vựng');
+  await filter('agenda');
+  await warehouseWord('agenda').click();
+  await root.locator('.vw-demo-word').getByText('chương trình cuộc họp').waitFor();
+  await assertReadOnly();
+  await tab('Chủ đề từ vựng');
+  await root.getByRole('link', { name: 'Văn phòng và thư tín', exact: true }).waitFor();
+  await assertReadOnly();
+  await root.getByRole('link', { name: 'Văn phòng và thư tín', exact: true }).click();
+  await topicWordLink('agenda').waitFor();
+  await assertReadOnly();
+  await topicWordLink('agenda').click();
+  await root.locator('.vw-demo-word').waitFor();
+  await assertReadOnly();
+  await root.getByRole('link', { name: 'Quay lại chủ đề' }).click();
+  await topicWordLink('agenda').waitFor();
+  for (const route of ['lessons/new', 'vocabulary/demo-vocabulary-001/edit', 'topics/new']) {
+    await page.goto(base + '/' + route + '?demoRole=SYSTEM_ADMIN');
+    await root.getByRole('status').filter({ hasText: 'Quản trị hệ thống có quyền xem' }).waitFor();
+    assert.equal(await root.locator('form').count(), 0);
+  }
+  check('System admin can read lessons, words and topics but cannot create, edit or delete them');
+}
+
+async function checkSystemAdminAccounts() {
+  await page.goto(base + '/users?demoRole=SYSTEM_ADMIN');
+  const userRows = page.locator('.account-list-body tbody tr');
+  const systemAdmin = userRows.filter({ hasText: 'demo.user05@example.com' });
+  await systemAdmin.locator('.account-role-box[data-role=SYSTEM_ADMIN]').waitFor();
+  assert.equal(await systemAdmin.locator('.account-role-box[data-role=USER]').count(), 0);
+  await userRows.first().locator('a.account-name').click();
+  await edit();
+  assert.equal(await page.locator('#ws-roles').inputValue(), 'USER');
+  await select('roles', 'CONTENT_ADMIN');
+  await select('status', 'DISABLED');
+  await preview();
+  await page.getByRole('button', { name: 'Cập nhật demo trong RAM' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true }).click();
+  assert.ok(page.url().includes('/edit'));
+  await page.getByRole('button', { name: 'Cập nhật demo trong RAM' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận demo' }).click();
+  await page.locator('.sys-demo-account-profile [data-status=DISABLED]').waitFor();
+  await page.getByRole('link', { name: 'Danh sách người dùng' }).click();
+  await page.locator('select[name=role]').selectOption('CONTENT_ADMIN');
+  await page.locator('select[name=status]').selectOption('DISABLED');
+  await page.getByRole('button', { name: 'Áp dụng bộ lọc' }).click();
+  await page.waitForURL(
+    (url) =>
+      url.searchParams.get('role') === 'CONTENT_ADMIN' &&
+      url.searchParams.get('status') === 'DISABLED',
+  );
+  assert.equal(await userRows.count(), 4);
+  assert.equal(await userRows.locator('.account-role-select[data-role=CONTENT_ADMIN]').count(), 4);
+  assert.equal(await userRows.locator('.account-status-select[data-status=DISABLED]').count(), 4);
+  const contentAdmin = userRows.filter({ hasText: 'demo.user11@example.com' });
+  await contentAdmin.locator('.account-role-select[data-role=CONTENT_ADMIN]').waitFor();
+  assert.equal(await contentAdmin.locator('.account-role-box[data-role=USER]').count(), 0);
+  await geometry();
+  check('Role and status filters include all matching accounts, including multi-role accounts');
+}
+
+async function chooseVocabularyTopic(picker, topic) {
+  await picker.fill(topic);
+  await page
+    .getByRole('listbox', { name: 'Chủ đề phù hợp' })
+    .getByRole('option', { name: topic, exact: true })
+    .click();
+}
+
+async function stageVocabulary(word, topic, fixedTopic) {
+  await page
+    .getByRole('button', {
+      name: fixedTopic ? 'Thêm từ vựng vào chủ đề' : 'Thêm từ vựng',
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Thông tin từ vựng' });
+  if (fixedTopic) {
+    const fixed = dialog.getByLabel('Chủ đề', { exact: true });
+    assert.equal(await fixed.inputValue(), topic);
+    assert.equal(await fixed.isEditable(), false);
+  }
+  await dialog.getByLabel('Từ vựng', { exact: true }).fill(word);
+  await dialog.getByLabel('Từ loại', { exact: true }).fill('noun');
+  await dialog.getByLabel('Phiên âm', { exact: true }).fill('/test/');
+  await dialog.getByLabel('Nghĩa tiếng Việt', { exact: true }).fill('Từ vựng kiểm tra');
+  await dialog.getByLabel('Ví dụ', { exact: true }).fill('This is a workplace example.');
+  await dialog.getByLabel('English definition', { exact: true }).fill('A test definition.');
+  const stage = dialog.getByRole('button', { name: 'Thêm vào hàng chờ', exact: true });
+  if (!fixedTopic) {
+    await stage.click();
+    await dialog.getByText('Vui lòng chọn chủ đề.', { exact: true }).waitFor();
+    assert.equal(await vocabularyQueue().count(), 0);
+    await chooseVocabularyTopic(
+      dialog.getByRole('combobox', { name: 'Chủ đề', exact: true }),
+      topic,
+    );
+  }
+  await stage.click();
+  const row = vocabularyQueue().getByRole('row').filter({ hasText: word });
+  await row.getByRole('rowheader', { name: word, exact: true }).waitFor();
+  await row.getByRole('cell', { name: topic, exact: true }).waitFor();
+  assert.equal(await (fixedTopic ? topicWordLink(word) : warehouseWord(word)).count(), 0);
+}
+
+async function stageExcelVocabulary(word, topic, fixedTopic) {
+  const pendingDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Tải mẫu Excel' }).click();
+  const download = await pendingDownload;
+  const files = unzipSync(new Uint8Array(fs.readFileSync(await download.path())));
+  const sheet = Object.keys(files).find((file) => /^xl\/worksheets\/[^/]+\.xml$/.test(file));
+  assert.ok(sheet);
+  const xml = strFromU8(files[sheet]);
+  const expected = [
+    'Từ vựng',
+    'Từ loại',
+    'Phiên âm',
+    'Nghĩa tiếng Việt',
+    'Ví dụ',
+    'English definition',
+  ];
+  assert.deepEqual(
+    [...xml.matchAll(/<t(?:\s[^>]+)?>([^<]+)<\/t>/g)].map((match) => match[1]),
+    expected,
+  );
+  const data = [word, 'noun', '/test/', 'Từ nhập Excel', 'An example.', 'A test definition.'];
+  const cells = data.map(
+    (value, column) => `<c r="${'ABCDEF'[column]}2" t="inlineStr"><is><t>${value}</t></is></c>`,
+  );
+  const row = `<row r="2">${cells.join('')}</row>`;
+  files[sheet] = strToU8(xml.replace('</sheetData>', `${row}</sheetData>`));
+  const upload = page.getByRole('button', { name: 'Nhập từ Excel' });
+  if (!fixedTopic) {
+    await upload.click();
+    await page
+      .getByText('Vui lòng chọn chủ đề trước khi nhập từ Excel.', { exact: true })
+      .waitFor();
+    await chooseVocabularyTopic(
+      page.getByRole('combobox', { name: 'Chủ đề cho tệp Excel' }),
+      topic,
+    );
+  }
+  const pendingChooser = page.waitForEvent('filechooser');
+  await upload.click();
+  const chooser = await pendingChooser;
+  await chooser.setFiles({
+    name: 'vocabulary-check.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(zipSync(files)),
+  });
+  const pendingRow = vocabularyQueue().getByRole('row').filter({ hasText: word });
+  await pendingRow.getByRole('rowheader', { name: word, exact: true }).waitFor();
+  await pendingRow.getByRole('cell', { name: topic, exact: true }).waitFor();
+  assert.equal(await (fixedTopic ? topicWordLink(word) : warehouseWord(word)).count(), 0);
 }
 
 (async () => {
@@ -129,18 +322,28 @@ async function confirmDelete() {
     page.on('response', (res) => {
       if (res.status() >= 400) report.errors.push({ width, status: res.status(), url: res.url() });
     });
-    await page.goto(base + '/lessons?demoRole=CONTENT_ADMIN');
+    await checkSystemAdminLearning();
+    await checkSystemAdminAccounts();
+    if (process.argv.includes('--system-admin')) {
+      assert.equal(writes.length, 0);
+      assert.deepEqual(await context.cookies(), []);
+      await context.close();
+      continue;
+    }
+    await page.goto(base + '/lessons?demoRole=CONTENT_ADMIN&category=legacy');
+    await page.waitForURL((url) => !url.searchParams.has('category'));
+    assert.equal(await page.locator('select[name=category]').count(), 0);
     await page.getByRole('link', { name: 'Tạo bài học demo' }).click();
     await preview();
     assert.equal(await page.evaluate(() => document.activeElement.id), 'ws-title');
     await page.locator('#ws-title').press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'ws-category');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'ws-contentMarkdown');
     await field('title', 'Temporary draft');
     await page.getByRole('button', { name: 'Khôi phục form', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận demo' }).click();
     assert.equal(await page.locator('#ws-title').inputValue(), '');
     await field('title', `QA grammar ${width}`);
-    await field('category', 'QA category');
+    assert.equal(await page.locator('#ws-category').count(), 0);
     await field(
       'contentMarkdown',
       '# Grammar preview\n\n**Safe bold** and `code`\n\n<script>window.__unsafe=1</script>\n\n[unsafe](javascript:alert(1))\n\n- Work example.',
@@ -155,8 +358,9 @@ async function confirmDelete() {
     assert.ok(lessonId.startsWith('demo-created-lessons-'));
     await geometry();
     await edit();
-    await field('category', 'QA changed category');
+    await field('contentMarkdown', 'Updated grammar lesson content');
     await save();
+    await page.getByText('Updated grammar lesson content', { exact: true }).waitFor();
     await backList();
     await filter(`QA grammar updated ${width}`);
     assert.equal(await page.locator('.ws-catalog-card').count(), 1);
@@ -216,28 +420,39 @@ async function confirmDelete() {
     await create('Chủ đề từ vựng', 'Tạo chủ đề demo');
     await field('name', `QA topic ${width}`);
     const topicId = await save();
-    await create('Từ vựng', 'Tạo từ vựng demo');
-    await preview();
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'ws-word');
-    await field('word', `QA term ${width}`);
-    await field('meaning', 'Từ vựng kiểm tra');
-    await field('pronunciation', '/test/');
-    await field('example', 'This is a workplace example.');
-    await select('topicId', topicId);
-    const imageId = await page
-      .locator('#ws-imageId option')
-      .filter({ hasText: 'qa-image.png' })
-      .getAttribute('value');
-    const audioId = await page
-      .locator('#ws-audioId option')
-      .filter({ hasText: 'qa-audio.mp3' })
-      .getAttribute('value');
-    await select('imageId', imageId);
-    await select('audioId', audioId);
-    const wordId = await save();
-    assert.equal(await page.locator('img').count(), 1);
-    assert.equal(await page.locator('audio').count(), 1);
-    await page.getByRole('link', { name: `QA topic ${width}`, exact: true }).click();
+    await page.getByRole('button', { name: 'Thêm từ có sẵn' }).click();
+    const attachDialog = page.getByRole('dialog', { name: 'Thêm từ có sẵn' });
+    await attachDialog.getByRole('searchbox').fill('handover');
+    await attachDialog.getByRole('checkbox', { name: /handover/ }).check();
+    await attachDialog.getByRole('button', { name: 'Thêm vào chủ đề (1)' }).click();
+    await topicWordLink('handover').waitFor();
+    await page
+      .getByRole('listitem')
+      .filter({ has: topicWordLink('handover') })
+      .getByRole('button', { name: 'Gỡ từ khỏi chủ đề' })
+      .click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận demo' }).click();
+    await topicWordLink('handover').waitFor({ state: 'hidden' });
+    await tab('Từ vựng');
+    await page.locator('select[name=topicFilter]').selectOption('unassigned');
+    await filter('handover');
+    await warehouseWord('handover').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('topicStatus'), 'unassigned');
+    await page.locator('select[name=topicFilter]').selectOption('assigned');
+    await page.getByRole('button', { name: 'Áp dụng bộ lọc' }).click();
+    await page.waitForURL((url) => url.searchParams.get('topicStatus') === 'assigned');
+    await warehouseWord('handover').waitFor({ state: 'hidden' });
+    await tab('Chủ đề từ vựng');
+    await page.locator(`.ws-catalog-card a[href^="/topics/${topicId}?"]`).first().click();
+    check(
+      'Existing vocabulary attaches to a topic and returns to the unassigned filter when detached',
+    );
+    await stageVocabulary(`QA term ${width}`, `QA topic ${width}`, true);
+    await stageExcelVocabulary(`QA topic import ${width}`, `QA topic ${width}`, true);
+    await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+    await topicWordLink(`QA term ${width}`).waitFor();
+    await topicWordLink(`QA topic import ${width}`).waitFor();
+    await vocabularyQueue().waitFor({ state: 'hidden' });
     await edit();
     await field('name', `QA topic renamed ${width}`);
     await save();
@@ -245,11 +460,24 @@ async function confirmDelete() {
     await page.getByRole('link', { name: `QA term ${width}`, exact: true }).click();
     await page.getByRole('link', { name: `QA topic renamed ${width}`, exact: true }).waitFor();
     await edit();
-    await select('audioId', '');
+    assert.equal(await page.locator('#ws-partOfSpeech').inputValue(), 'noun');
+    assert.equal(await page.locator('#ws-englishDefinition').inputValue(), 'A test definition.');
+    await field('englishDefinition', 'An updated definition.');
     await save();
-    assert.equal(await page.locator('audio').count(), 0);
-    if (width === 768) await shot('vocabulary-media');
-    check('Topics/words create/edit/join/preview; used-topic deletion blocks; media detaches');
+    await page.getByText('An updated definition.', { exact: true }).waitFor();
+    await tab('Từ vựng');
+    assert.equal(await page.getByText('Thêm chủ đề từ vựng', { exact: true }).count(), 0);
+    await filter('QA warehouse');
+    await stageVocabulary(`QA warehouse word ${width}`, `QA topic renamed ${width}`, false);
+    await stageExcelVocabulary(`QA warehouse import ${width}`, `QA topic renamed ${width}`, false);
+    await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+    await warehouseWord(`QA warehouse word ${width}`).waitFor();
+    await warehouseWord(`QA warehouse import ${width}`).waitFor();
+    await vocabularyQueue().waitFor({ state: 'hidden' });
+    if (width === 768) await shot('vocabulary-warehouse');
+    check(
+      'Topic and warehouse manual/XLSX queue, final apply, vocabulary editing, and topic rename',
+    );
 
     const groups = {};
     for (const part of [3, 4, 6, 7]) {
@@ -365,12 +593,24 @@ async function confirmDelete() {
     await confirmDelete();
     await tab('Từ vựng');
     await filter(`QA term ${width}`);
-    await page.locator('.ws-catalog-card h2 a').click();
-    await confirmDelete();
+    const wordToDelete = warehouseWord(`QA term ${width}`);
+    await page
+      .locator('.vw-list-row')
+      .filter({ has: wordToDelete })
+      .getByRole('button', { name: 'Xóa từ vựng', exact: true })
+      .click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận demo' }).click();
+    await wordToDelete.waitFor({ state: 'hidden' });
     await tab('Chủ đề từ vựng');
     await filter(`QA topic renamed ${width}`);
     await page.locator('.ws-catalog-card h2 a').click();
+    await page.getByRole('button', { name: 'Gỡ tất cả từ', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận demo' }).click();
     await confirmDelete();
+    await tab('Từ vựng');
+    await page.locator('select[name=topicFilter]').selectOption('unassigned');
+    await filter(`QA warehouse word ${width}`);
+    await warehouseWord(`QA warehouse word ${width}`).waitFor();
     await tab('Nhóm câu hỏi');
     await filter(`QA group 7 ${width}`);
     await page.locator('.ws-catalog-card h2 a').click();
@@ -399,40 +639,9 @@ async function confirmDelete() {
     assert.equal(await page.locator('.ws-catalog-card').count(), 0);
     check('Reload resets RAM and created IDs become explicit not-found');
 
-    await page.locator('#cms-demo-role').selectOption('SYSTEM_ADMIN');
-    await page
-      .locator('.ws-catalog-card')
-      .first()
-      .getByRole('link', { name: 'Xem chi tiết', exact: true })
-      .click();
-    await edit();
-    const oldRoles = await page.locator('#ws-roles input:checked').count();
-    assert.ok(oldRoles);
-    for (const input of await page.locator('#ws-roles input:checked').all()) await input.uncheck();
-    await preview();
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'ws-roles');
-    await page.locator('#ws-roles input').first().check();
-    await select('status', 'DISABLED');
-    await preview();
-    await page.getByRole('button', { name: 'Cập nhật demo trong RAM' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true }).click();
-    assert.ok(page.url().includes('/edit'));
-    await page.getByRole('button', { name: 'Cập nhật demo trong RAM' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận demo' }).click();
-    await page.getByText('(DISABLED)', { exact: false }).waitFor();
-    await backList();
-    await page.locator('select[name=status]').selectOption('DISABLED');
-    await page.getByRole('button', { name: 'Áp dụng bộ lọc' }).click();
-    await page.locator('.ws-catalog-card').first().waitFor();
-    await geometry();
-    check(
-      'User details/read-only identity, roles/status validation, cancel/confirm and filtered list consistency',
-    );
     await page.goto(base + '/audit-logs?demoRole=SYSTEM_ADMIN');
     await page.locator('.audit-results[aria-busy=false]').waitFor();
     assert.equal(await page.getByRole('button', { name: /Xóa demo|Cập nhật demo/ }).count(), 0);
-    await page.goto(base + '/lessons/new?demoRole=SYSTEM_ADMIN');
-    assert.equal(await page.locator('#ws-title').count(), 0);
     await page.goto(base + '/users?demoRole=CONTENT_ADMIN');
     assert.equal(await page.locator('.ws-root').count(), 0);
     await page.goto(base + '/lessons?demoRole=CONTENT_ADMIN&lessonPreview=error');

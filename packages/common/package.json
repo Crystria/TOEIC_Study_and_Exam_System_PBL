@@ -14,7 +14,8 @@
     "clean": "rimraf dist",
     "test:p1": "node --test test/p1.test.cjs",
     "test:p2": "node --test test/p2.test.cjs",
-    "test:p4": "node --test test/p4.test.cjs"
+    "test:p4": "node --test test/p4.test.cjs",
+    "test:guest": "node --test test/guest-session.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.4",

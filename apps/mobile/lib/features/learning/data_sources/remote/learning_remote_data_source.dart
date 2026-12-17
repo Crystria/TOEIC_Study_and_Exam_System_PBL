@@ -1,9 +1,7 @@
 import '../learning_content_data_source.dart';
-import '../learning_session_data_source.dart';
 
-/// Contract for the real Backend Learning adapter.
+/// Contract for the Backend Learning content and progress adapter.
 ///
-/// Includes content/progress operations and the Backend Vocabulary Session
-/// capability. Test Data content adapters do not implement this interface.
+/// Flashcard Session transport is defined by its own data-source contract.
 abstract interface class LearningRemoteDataSource
-    implements LearningContentDataSource, LearningSessionDataSource {}
+    implements LearningContentDataSource {}

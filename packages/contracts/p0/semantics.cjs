@@ -85,7 +85,10 @@ function semantic(value, definition) {
       );
     if ('firstLearned' in node) {
       if (node.firstLearned) {
-        assert.ok(node.quality >= 3, 'firstLearned requires quality >= 3');
+        assert.ok(
+          node.quality >= 3 || (node.quality === 1 && node.sessionId != null),
+          'A low firstLearned rating requires a session and quality 1',
+        );
         assert.notEqual(node.firstLearnedAt, null, 'firstLearned requires timestamp');
       }
       if (node.quality >= 3)

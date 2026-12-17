@@ -11,15 +11,18 @@ import {
 } from '../../lib/integration/personal-learning';
 import { failureMessage, GatewayError } from '../../lib/integration/client';
 import { FlashcardPracticeSettings } from '../learning/flashcard-practice-settings';
-import { LessonMarkdown } from '../learning/lesson-markdown';
+import { PersonalWordComposer } from './personal-word-composer';
+import { WordList, WordListRow } from './word-list';
+import { GrammarPaper } from './grammar-content';
 import { useFlashcardPracticeLimit } from '../learning/use-flashcard-practice-limit';
 import { VocabularyEnglishDefinition } from '../learning/vocabulary-english-definition';
 import { VocabularyFlashcard } from '../learning/vocabulary-flashcard';
 import { VocabularyListCard } from '../learning/vocabulary-list-card';
+import { TopicArt } from '../learning/vocabulary-topic-art';
 import { Icon } from '../ui/icon';
 import { ResourceState, useResource } from './shared';
 import { SearchForm } from './search-form';
-import { LearningLibraryCard } from './learning-library-card';
+import { GrammarRow, GrammarTable } from '../learning/grammar-table';
 import { ServerPagination } from './server-pagination';
 import { flashcardTopicHref, VocabularySessionStart } from './vocabulary-session';
 import { FavoriteVocabularyLibrary } from './vocabulary-saved';
@@ -57,6 +60,19 @@ export function LearningLibraryNav({
 
 export function PersonalLearningLibrary({ kind, ownerId }: { kind: LibraryKind; ownerId: string }) {
   const search = useSearchParams();
+  const lessonId = kind === 'grammar' && search.get('lesson');
+  if (lessonId) {
+    const list = new URLSearchParams(search.toString());
+    list.delete('lesson');
+    return (
+      <PersonalGrammarReader
+        key={lessonId}
+        id={lessonId}
+        ownerId={ownerId}
+        backHref={`/study/grammar?${list}`}
+      />
+    );
+  }
   if (kind === 'vocabulary' && search.get('view') === 'favorites' && !search.get('topic')) {
     return (
       <section className="personal-learning-library">
@@ -71,9 +87,55 @@ export function PersonalLearningLibrary({ kind, ownerId }: { kind: LibraryKind; 
   return <PersonalLearningContent kind={kind} ownerId={ownerId} />;
 }
 
+function PersonalGrammarReader({
+  id,
+  ownerId,
+  backHref,
+}: {
+  id: string;
+  ownerId: string;
+  backHref: string;
+}) {
+  const state = useResource(`personal-lesson:${ownerId}:${id}`, (signal) =>
+    personalLearningApi.lessons.get(id, signal),
+  );
+  const [editing, setEditing] = useState(false);
+  const lesson = state.data;
+  function close(reload: boolean) {
+    setEditing(false);
+    if (reload) state.reload();
+  }
+  return (
+    <section className="grammar-reader">
+      <Link href={backHref}>← Bài học của tôi</Link>
+      <ResourceState {...state} retry={state.reload} />
+      {lesson && (
+        <GrammarPaper title={lesson.title} content={lesson.content}>
+          <button
+            type="button"
+            className="api-primary"
+            aria-haspopup="dialog"
+            onClick={() => setEditing(true)}
+          >
+            Sửa bài học
+          </button>
+        </GrammarPaper>
+      )}
+      {lesson && editing && (
+        <PersonalContentEditor
+          editing={{ kind: 'lessons', item: lesson }}
+          ownerId={ownerId}
+          onClose={close}
+          onSaved={() => close(true)}
+        />
+      )}
+    </section>
+  );
+}
+
 function PersonalVocabularyNav({ favorites = false }: { favorites?: boolean }) {
   return (
-    <nav className="personal-learning-tabs" aria-label="Từ vựng của tôi">
+    <nav className="personal-learning-tabs personal-vocabulary-nav" aria-label="Từ vựng của tôi">
       <Link
         href="/study/vocabulary?library=personal"
         aria-current={!favorites ? 'page' : undefined}
@@ -118,9 +180,11 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
     kind === 'grammar' ? personalLearningApi.lessons.list(params, signal) : Promise.resolve(null),
   );
   const [editing, setEditing] = useState<PersonalEditing | null>(null);
+  const [savedTopic, setSavedTopic] = useState<PersonalTopic>();
+  const [destination, setDestination] = useState<PersonalTopic>();
   const [removing, setRemoving] = useState<Removing | null>(null);
-  const [viewing, setViewing] = useState<PersonalLesson | null>(null);
-  const [mode, setMode] = useState<'list' | 'cards'>('cards');
+  const [mode, setMode] = useState<'list' | 'cards'>('list');
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -155,6 +219,7 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
     setError('');
     try {
       await personalLearningApi[removing.kind].remove(removing.item.id);
+      setSavedTopic(undefined);
       setRemoving(null);
       setNotice('Đã xóa nội dung cá nhân.');
       refresh();
@@ -170,8 +235,37 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
     }
   };
   const pagination = state.data;
+  const wordRows =
+    topicId &&
+    words.data?.items.map((item) => (
+      <PersonalWord
+        key={item.id}
+        word={item}
+        flashcard={mode === 'cards'}
+        expanded={expanded === item.id}
+        onToggle={() => setExpanded((id) => (id === item.id ? null : item.id))}
+        onEdit={() =>
+          setEditing({
+            kind: 'words',
+            item,
+            topicId,
+            topicName: topic.data?.name ?? 'Chủ đề hiện tại',
+          })
+        }
+        onDelete={() => {
+          setError('');
+          setRemoving({ kind: 'words', item });
+        }}
+      />
+    ));
   return (
-    <section className="personal-learning-library">
+    <section
+      className={
+        kind === 'grammar'
+          ? 'personal-learning-library grammar-library'
+          : 'personal-learning-library'
+      }
+    >
       <h1>{kind === 'vocabulary' ? 'Từ vựng & Flashcard' : 'Thư viện ngữ pháp'}</h1>
       <LearningLibraryNav kind={kind} personal />
       {kind === 'vocabulary' && <PersonalVocabularyNav />}
@@ -188,66 +282,60 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
         </Link>
       )}
       {topicId && <ResourceState {...topic} retry={topic.reload} />}
+
       {kind === 'vocabulary' && <FlashcardPracticeSettings limit={limit} onSave={setLimit} />}
-      <div className="personal-learning-heading">
-        <div>
-          <h2>
-            {kind === 'grammar'
-              ? 'Bài ngữ pháp của tôi'
-              : topicId
-                ? (topic.data?.name ?? 'Từ vựng của tôi')
-                : 'Danh sách từ vựng của tôi'}
-          </h2>
-          <p>
-            {pagination
-              ? `${pagination.total} ${kind === 'grammar' ? 'bài học' : topicId ? 'từ vựng' : 'chủ đề'}`
-              : 'Nội dung cá nhân'}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="api-primary"
-          disabled={Boolean(topicId && !topic.data)}
-          onClick={() => {
-            setEditing(
-              kind === 'grammar'
-                ? { kind: 'lessons' }
-                : topicId
-                  ? { kind: 'words', topicId }
-                  : { kind: 'topics' },
-            );
-          }}
-        >
-          + {kind === 'grammar' ? 'Thêm bài ngữ pháp' : topicId ? 'Thêm từ vựng' : 'Thêm chủ đề'}
-        </button>
-      </div>
       {topicId && topic.data && (
         <VocabularySessionStart topicId={topicId} scope="PERSONAL" limit={limit} />
       )}
       <div className="personal-learning-filters">
         <SearchForm
+          key={search.get('keyword') ?? ''}
+          total={pagination?.total}
+          title={
+            kind === 'grammar'
+              ? 'Bài học của tôi'
+              : topicId
+                ? (topic.data?.name ?? 'Từ vựng của tôi')
+                : 'Chủ đề của tôi'
+          }
+          unit={kind === 'grammar' ? 'bài' : topicId ? 'từ' : 'chủ đề'}
+          placeholder={
+            kind === 'grammar' ? 'Tìm bài học…' : topicId ? 'Tìm từ hoặc nghĩa…' : 'Tìm chủ đề…'
+          }
           value={search.get('keyword') ?? ''}
           onSearch={(keyword) => update({ keyword, page: '1' })}
-        />
-        {kind === 'grammar' && (
-          <form
-            className="api-search-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              update({
-                category: String(new FormData(event.currentTarget).get('category') ?? '').trim(),
-                page: '1',
-              });
+        >
+          <button
+            type="button"
+            className="api-primary"
+            title={kind === 'grammar' ? 'Thêm bài ngữ pháp' : undefined}
+            aria-label={kind === 'grammar' ? 'Thêm bài ngữ pháp' : undefined}
+            disabled={Boolean(topicId && !topic.data)}
+            onClick={() => {
+              if (topicId && topic.data) setDestination(topic.data);
+              else setEditing(kind === 'grammar' ? { kind: 'lessons' } : { kind: 'topics' });
             }}
           >
-            <label className="api-field">
-              Danh mục
-              <input name="category" maxLength={255} defaultValue={search.get('category') ?? ''} />
-            </label>
-            <button type="submit">Lọc bài học</button>
-          </form>
-        )}
+            {kind === 'grammar' ? (
+              <Icon name="plus" />
+            ) : topicId ? (
+              '+ Thêm từ vựng'
+            ) : (
+              '+ Thêm chủ đề'
+            )}
+          </button>
+        </SearchForm>
       </div>
+      {savedTopic && !topicId && kind === 'vocabulary' && (
+        <div className="created-topic">
+          <span role="status">
+            Đã lưu chủ đề <strong>{savedTopic.name}</strong>.
+          </span>
+          <button type="button" className="api-primary" onClick={() => setDestination(savedTopic)}>
+            Thêm từ vào chủ đề
+          </button>
+        </div>
+      )}
       {notice && (
         <p role="status" className="personal-learning-notice">
           {notice}
@@ -256,9 +344,10 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
       <ResourceState {...state} retry={state.reload} empty={pagination?.total === 0} />
       {kind === 'vocabulary' && !topicId && (
         <div className="vocabulary-list-grid">
-          {topics.data?.items.map((item) => (
+          {topics.data?.items.map((item, index) => (
             <VocabularyListCard
               key={item.id}
+              art={<TopicArt className="vocabulary-topic-art" name={item.name} index={index} />}
               title={item.name}
               wordCount={item.wordCount}
               href={flashcardTopicHref(item.id, 'PERSONAL')}
@@ -301,74 +390,50 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
               Flashcard
             </button>
           </div>
-          <div
-            className={
-              mode === 'cards' ? 'vocabulary-flashcard-grid' : 'api-grid personal-learning-grid'
-            }
-          >
-            {words.data?.items.map((item) => (
-              <PersonalWordCard
-                key={item.id}
-                word={item}
-                flashcard={mode === 'cards'}
-                onEdit={() => setEditing({ kind: 'words', item, topicId })}
-                onDelete={() => {
-                  setError('');
-                  setRemoving({ kind: 'words', item });
-                }}
-              />
-            ))}
-          </div>
+          {mode === 'cards' ? (
+            <div className="vocabulary-flashcard-grid">{wordRows}</div>
+          ) : (
+            !!words.data?.items.length && <WordList personal>{wordRows}</WordList>
+          )}
         </>
       )}
-      {kind === 'grammar' && (
-        <div className="api-grid personal-learning-grid">
-          {lessons.data?.items.map((item) => (
-            <LearningLibraryCard
+      {kind === 'grammar' && !!lessons.data?.items.length && (
+        <GrammarTable label="Bài ngữ pháp của tôi">
+          {lessons.data.items.map((item) => (
+            <GrammarRow
               key={item.id}
               title={item.title}
-              openLabel={`Xem bài: ${item.title}`}
-              onOpen={() => setViewing(item)}
-              eyebrow={<span className="personal-learning-category">{item.level}</span>}
-              actions={
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setViewing(item)}
-                    aria-label={`Xem bài ${item.title}`}
-                  >
-                    Xem bài
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditing({ kind: 'lessons', item })}
-                    aria-label={`Sửa bài ${item.title}`}
-                  >
-                    Sửa
-                  </button>
-                  <button
-                    type="button"
-                    className="personal-learning-delete"
-                    onClick={() => {
-                      setError('');
-                      setRemoving({ kind: 'lessons', item });
-                    }}
-                    aria-label={`Xóa bài ${item.title}`}
-                  >
-                    Xóa
-                  </button>
-                </>
-              }
+              href={`${path}?${search}&lesson=${encodeURIComponent(item.id)}`}
+              onEdit={() => setEditing({ kind: 'lessons', item })}
+              onDelete={() => {
+                setError('');
+                setRemoving({ kind: 'lessons', item });
+              }}
             >
-              <p className="personal-learning-excerpt">
-                {item.content.slice(0, 160)}
+              <p className="grammar-excerpt">
+                {item.content.slice(0, 160).replace(/^#{1,6}\s+/gm, '')}
                 {item.content.length > 160 && '…'}
               </p>
-            </LearningLibraryCard>
+            </GrammarRow>
           ))}
-        </div>
+        </GrammarTable>
       )}
       {pagination && <ServerPagination result={pagination} />}
+      {destination && (
+        <PersonalWordComposer
+          ownerId={ownerId}
+          topic={destination}
+          onRefresh={refresh}
+          onClose={(saved) => {
+            setDestination(undefined);
+            if (saved) {
+              setSavedTopic(undefined);
+              setNotice(`Đã thêm ${saved} từ vào chủ đề “${destination.name}”.`);
+              if (!topicId) router.push(flashcardTopicHref(destination.id, 'PERSONAL'));
+            }
+          }}
+        />
+      )}
       {editing && (
         <PersonalContentEditor
           key={`${editing.kind}:${editing.item?.id ?? 'new'}`}
@@ -381,10 +446,12 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
               refresh();
             }
           }}
-          onSaved={() => {
+          onSaved={(saved) => {
             setEditing(null);
-            setNotice('Đã lưu nội dung cá nhân.');
-            if (Number(search.get('page') ?? 1) > 1) update({ page: '1' });
+            setSavedTopic(saved);
+            setNotice(saved ? '' : 'Đã lưu nội dung cá nhân.');
+            if ((!saved || editing.item) && Number(search.get('page') ?? 1) > 1)
+              update({ page: '1' });
             else refresh();
           }}
         />
@@ -419,34 +486,13 @@ function PersonalLearningContent({ kind, ownerId }: { kind: LibraryKind; ownerId
           </div>
         </PersonalDialog>
       )}
-      {viewing && (
-        <PersonalDialog title={viewing.title} onClose={() => setViewing(null)}>
-          <p className="personal-learning-category">{viewing.level}</p>
-          <div className="personal-learning-preview">
-            <LessonMarkdown content={viewing.content} />
-          </div>
-          <div className="personal-learning-dialog-actions">
-            <button type="button" onClick={() => setViewing(null)}>
-              Đóng
-            </button>
-            <button
-              type="button"
-              className="api-primary"
-              onClick={() => {
-                setViewing(null);
-                setEditing({ kind: 'lessons', item: viewing });
-              }}
-            >
-              Sửa bài học
-            </button>
-          </div>
-        </PersonalDialog>
-      )}
     </section>
   );
 }
 
-function PersonalWordCard({
+function PersonalWord({
+  expanded,
+  onToggle,
   word,
   flashcard,
   onEdit,
@@ -454,6 +500,8 @@ function PersonalWordCard({
 }: {
   word: PersonalWord;
   flashcard: boolean;
+  expanded: boolean;
+  onToggle: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -474,22 +522,17 @@ function PersonalWordCard({
   );
   const actions = (
     <>
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-label={`Sửa từ ${word.word}`}
-        title={flashcard ? 'Sửa từ' : undefined}
-      >
-        {flashcard ? <Icon name="pencil" width="16" height="16" /> : 'Sửa'}
+      <button type="button" onClick={onEdit} aria-label={`Sửa từ ${word.word}`} title="Sửa từ">
+        <Icon name="pencil" width="16" height="16" />
       </button>
       <button
         type="button"
         className="personal-learning-delete"
         onClick={onDelete}
         aria-label={`Xóa từ ${word.word}`}
-        title={flashcard ? 'Xóa từ' : undefined}
+        title="Xóa từ"
       >
-        {flashcard ? <Icon name="trash" width="16" height="16" /> : 'Xóa'}
+        <Icon name="trash" width="16" height="16" />
       </button>
     </>
   );
@@ -504,11 +547,5 @@ function PersonalWordCard({
       />
     );
 
-  return (
-    <article className="api-card personal-learning-card">
-      {front}
-      {definition}
-      <div className="personal-learning-card-actions">{actions}</div>
-    </article>
-  );
+  return <WordListRow word={word} expanded={expanded} onToggle={onToggle} actions={actions} />;
 }

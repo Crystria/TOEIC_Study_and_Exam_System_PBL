@@ -1,8 +1,35 @@
 import 'package:toeic_mobile/features/learning/models/grammar_lesson.dart';
 import 'package:toeic_mobile/features/learning/models/learning_models.dart';
-import 'package:toeic_mobile/features/learning/providers/vocabulary_provider.dart';
 
 import 'offline_fixture_loader.dart';
+
+/// Immutable vocabulary fixture record used only by offline fixture tests.
+///
+/// This type intentionally belongs to the test support layer so fixtures do
+/// not depend on a production learning-flow Provider.
+class OfflineVocabularyFixture {
+  const OfflineVocabularyFixture({
+    required this.id,
+    required this.word,
+    required this.phonetic,
+    required this.definition,
+    required this.example,
+    required this.audioUrl,
+    required this.masteryGrade,
+    required this.topicId,
+    required this.topicName,
+  });
+
+  final String id;
+  final String word;
+  final String phonetic;
+  final String definition;
+  final String example;
+  final String audioUrl;
+  final int masteryGrade;
+  final String topicId;
+  final String topicName;
+}
 
 /// Parsed, source-aligned content for fixture-based tests only.
 ///
@@ -16,7 +43,7 @@ class OfflineLearningFixtures {
     required this.grammarLessons,
   });
 
-  final List<FlashcardItem> vocabularyCatalog;
+  final List<OfflineVocabularyFixture> vocabularyCatalog;
   final List<LearningTopic> vocabularyTopics;
   final List<GrammarLesson> grammarLessons;
 
@@ -38,7 +65,7 @@ class OfflineLearningFixtures {
     );
   }
 
-  static List<FlashcardItem> _parseVocabulary(Map<String, dynamic> json) {
+  static List<OfflineVocabularyFixture> _parseVocabulary(Map<String, dynamic> json) {
     final items = _list(json, 'items');
     final declaredCount = _integer(json, 'catalogCount');
     if (items.length != declaredCount) {
@@ -50,7 +77,7 @@ class OfflineLearningFixtures {
     final parsed = items
         .map((value) {
           final item = _object(value, 'vocabulary item');
-          return FlashcardItem(
+          return OfflineVocabularyFixture(
             id: _string(item, 'id'),
             word: _string(item, 'word'),
             phonetic: _string(item, 'phonetic', allowEmpty: true),
@@ -65,7 +92,7 @@ class OfflineLearningFixtures {
         .toList(growable: false);
 
     _ensureUniqueIds(parsed.map((item) => item.id), 'vocabulary');
-    return List<FlashcardItem>.unmodifiable(parsed);
+    return List<OfflineVocabularyFixture>.unmodifiable(parsed);
   }
 
   static List<LearningTopic> _parseVocabularyTopics(Map<String, dynamic> json) {

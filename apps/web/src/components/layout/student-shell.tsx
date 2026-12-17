@@ -52,24 +52,8 @@ function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate
           );
         })}
       </nav>
-      <div className="sidebar-bottom">
-        <div className="sidebar-tip">
-          <span className="sidebar-tip-icon">
-            <Icon name="sparkles" />
-          </span>
-          <strong>Đều đặn mỗi ngày</strong>
-          <p>
-            10 từ mới, 30 phút học.
-            <br />
-            Từng bước tiến gần mục tiêu.
-          </p>
-          <Link href="/study/vocabulary" onClick={onNavigate}>
-            Bắt đầu học <Icon name="arrow" width="16" />
-          </Link>
-        </div>
-        <div className="sidebar-footer">
-          <span className="status-dot" /> Listening & Reading
-        </div>
+      <div className="sidebar-footer">
+        <span className="status-dot" /> Listening & Reading
       </div>
     </>
   );
@@ -207,7 +191,7 @@ export function StudentShell({
                   <Icon name="user" width="17" /> Hồ sơ học viên{!apiAccount && ' demo'}
                 </Link>
                 {apiAccount ? (
-                  <LogoutButton />
+                  <LogoutButton redirectTo="/" />
                 ) : (
                   <>
                     <Link href="/login">

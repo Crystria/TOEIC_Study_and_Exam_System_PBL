@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { failureMessage } from '../../lib/integration/client';
 import { studentVocabularyApi } from '../../lib/integration/repositories';
+import { TopicArt } from '../learning/vocabulary-topic-art';
 import { Icon } from '../ui/icon';
 import { ServerPagination } from './server-pagination';
 import { ResourceState, useResource } from './shared';
@@ -19,7 +20,7 @@ function topicHref(topicId: string) {
 }
 
 function wordHref(topicId: string, wordId: string) {
-  return `${topicHref(topicId)}/words/${encodeURIComponent(wordId)}`;
+  return `${topicHref(topicId)}?word=${encodeURIComponent(wordId)}`;
 }
 
 function useRemoval(reload: () => void) {
@@ -54,7 +55,9 @@ export function RecentVocabularyLists() {
     <section className={styles.recent} aria-labelledby="recent-vocabulary-heading">
       <header className={styles.panelHeader}>
         <h2 id="recent-vocabulary-heading">Danh sách từ vựng vừa xem</h2>
-        <Link href={vocabularyHref}>Thư viện từ vựng</Link>
+        <Link href={vocabularyHref}>
+          Thư viện từ vựng <Icon name="arrow" />
+        </Link>
       </header>
       <ResourceState {...recent} retry={recent.reload} />
       {error && (
@@ -69,11 +72,18 @@ export function RecentVocabularyLists() {
       )}
       {Boolean(recent.data?.items.length) && (
         <ul className={styles.rows}>
-          {recent.data?.items.map(({ topicId, name, lastWord, resumeUnavailable }) => (
+          {recent.data?.items.map(({ topicId, name, lastWord, resumeUnavailable }, index) => (
             <li key={topicId} className={styles.row}>
               <Link href={topicHref(topicId)} className={styles.itemLink}>
-                <strong>{name}</strong>
-                {lastWord && <span>Đang xem {lastWord.word}</span>}
+                <TopicArt name={name} index={index} className={styles.topicArt} />
+                <div>
+                  <strong>{name}</strong>
+                  {lastWord && (
+                    <span>
+                      Đang xem <b lang="en">{lastWord.word}</b>
+                    </span>
+                  )}
+                </div>
               </Link>
               <div className={styles.actions}>
                 {lastWord || resumeUnavailable ? (
@@ -83,28 +93,28 @@ export function RecentVocabularyLists() {
                         ? wordHref(topicId, lastWord.vocabularyId)
                         : `${topicHref(topicId)}?unavailable=word`
                     }
-                    className={styles.iconAction}
+                    className={styles.resume}
                     aria-label={
                       lastWord ? `Xem tiếp ${lastWord.word} trong ${name}` : `Xem tiếp ${name}`
                     }
                     title="Xem tiếp"
                   >
-                    ⋯
+                    Xem tiếp <Icon name="arrow" />
                   </Link>
                 ) : (
                   <button
                     type="button"
-                    className={styles.iconAction}
+                    className={styles.resume}
                     aria-label={`Chưa xem chi tiết từ nào trong ${name}`}
                     title="Chưa xem chi tiết từ nào"
                     disabled
                   >
-                    ⋯
+                    Xem tiếp <Icon name="arrow" />
                   </button>
                 )}
                 <button
                   type="button"
-                  className={styles.iconAction}
+                  className={styles.hide}
                   aria-label={`Ẩn ${name} khỏi danh sách vừa xem`}
                   title="Ẩn khỏi danh sách vừa xem"
                   disabled={pending !== null}
@@ -113,7 +123,7 @@ export function RecentVocabularyLists() {
                     void remove(topicId, () => studentVocabularyApi.hideRecent(topicId))
                   }
                 >
-                  <Icon name="close" />
+                  <Icon name="eyeOff" width="17" height="17" /> Ẩn
                 </button>
               </div>
             </li>

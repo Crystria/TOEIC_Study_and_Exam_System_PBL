@@ -109,6 +109,7 @@ export function parseAttempt(value: unknown) {
     throw new ContractError('answers');
   return {
     ...base,
+    fullAudioUrl: base.mode === 'FULL' && !final ? mediaUrl(r.fullAudioUrl) : null,
     questions,
     answers,
     durationSeconds: count(r.durationSeconds),

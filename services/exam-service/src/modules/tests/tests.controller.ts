@@ -11,8 +11,14 @@ import { TestsService } from './tests.service';
 export class TestsController {
   constructor(private readonly testsService: TestsService) {}
 
+  @Post('media/presign')
+  @Roles(RoleCode.CONTENT_ADMIN)
+  @ApiBearerAuth()
+  presignAudio() {
+    return this.testsService.presignAudio();
+  }
   @Get()
-  @ApiOperation({ summary: 'Danh sách đề thi hoàn chỉnh 7 Part' })
+  @ApiOperation({ summary: 'Danh sách đề thi' })
   list(@Query() query: ListTestsQueryDto, @CurrentUser() user: JwtPayload) {
     return this.testsService.list(
       query,
@@ -20,12 +26,24 @@ export class TestsController {
     );
   }
 
+  @Get('question-usage/:questionId')
+  @Roles(RoleCode.CONTENT_ADMIN)
+  @ApiBearerAuth()
+  questionUsage(@Param('questionId') questionId: string) {
+    return this.testsService.questionUsage(questionId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Chi tiết cấu trúc đề thi' })
-  findById(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  findById(
+    @Param('id') id: string,
+    @CurrentUser() user: JwtPayload,
+    @Query('includeDrafts') includeDrafts?: string,
+  ) {
     return this.testsService.findById(
       id,
-      user.roles.some((r) => r === RoleCode.CONTENT_ADMIN || r === RoleCode.SYSTEM_ADMIN),
+      includeDrafts === 'true' &&
+        user.roles.some((r) => r === RoleCode.CONTENT_ADMIN || r === RoleCode.SYSTEM_ADMIN),
     );
   }
 

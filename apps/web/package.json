@@ -8,10 +8,16 @@
     "start": "next start -p 3006",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --project tsconfig.tests.json && node --test .test-build/tests/ui-contracts.test.js .test-build/tests/learning.test.js .test-build/tests/exams.test.js .test-build/tests/exam-session.test.js .test-build/tests/exam-results.test.js .test-build/tests/analytics.test.js .test-build/tests/settings.test.js .test-build/tests/ai-chat.test.js .test-build/tests/profile.test.js .test-build/tests/listening-audio.test.js .test-build/tests/exam-navigation.test.js",
+    "test": "tsc --project tsconfig.tests.json && node --test .test-build/tests/ui-contracts.test.js .test-build/tests/guest-contracts.test.js .test-build/tests/guest-flashcards.test.js .test-build/tests/guest-part.test.js .test-build/tests/guest-part-taking.test.js .test-build/tests/public-access.test.js .test-build/tests/learning.test.js .test-build/tests/exams.test.js .test-build/tests/exam-session.test.js .test-build/tests/exam-results.test.js .test-build/tests/analytics.test.js .test-build/tests/settings.test.js .test-build/tests/ai-chat.test.js .test-build/tests/profile.test.js .test-build/tests/listening-audio.test.js .test-build/tests/exam-navigation.test.js",
     "clean": "rimraf .next"
   },
   "dependencies": {
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "fflate": "^0.8.3",
     "next": "^14.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

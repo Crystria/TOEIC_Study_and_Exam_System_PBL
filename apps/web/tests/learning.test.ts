@@ -1,6 +1,9 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
+import { duplicateKeys, enqueue, saveWordQueue } from '../src/lib/learning/personal-word-queue';
+import { isStudentVocabularyRoute } from '../src/lib/integration/student-vocabulary-access';
+import { fetchAllTopics, sortTopics } from '../src/lib/learning/topic-order';
 import { parseLessonMarkdown, safeMarkdownHref } from '../src/lib/learning/markdown';
 import { createLearningCatalog, createLearningProgress } from '../src/lib/learning/mock-data';
 import { parseLearningProgress } from '../src/lib/learning/persistence';
@@ -18,6 +21,13 @@ import {
   startVocabularySession,
 } from '../src/lib/learning/study';
 import type { LearningProgress } from '../src/lib/learning/types';
+
+test('word views and favorites remain available without manual learning credit', () => {
+  const base = 'learning/student-vocabulary/';
+  assert.equal(isStudentVocabularyRoute(base + 'words/w/learned', 'PUT'), false);
+  assert.equal(isStudentVocabularyRoute(base + 'topics/t/words/w/view', 'PUT'), true);
+  assert.equal(isStudentVocabularyRoute(base + 'favorites/words/w', 'PUT'), true);
+});
 
 const now = '2026-10-23T12:00:00.000Z';
 const catalog = createLearningCatalog();
@@ -322,4 +332,119 @@ test('Markdown links reject executable schemes, protocol-relative links and hidd
     '#lesson-section-1',
   ])
     assert.equal(safeMarkdownHref(href), href);
+});
+
+test('lesson tables keep escaped pipes and single columns after editing', () => {
+  assert.deepEqual(parseLessonMarkdown('| A | B |\n| --- | --- |\n| x \\| y | z |'), [
+    { kind: 'table', headers: ['A', 'B'], rows: [['x | y', 'z']] },
+  ]);
+  const starts: number[] = [];
+  const blocks = parseLessonMarkdown(
+    '## Title\r\n\r\n| Word |\r\n| --- |\r\n| study |\r\n\r\nAfter',
+    starts,
+  );
+  assert.deepEqual(starts, [0, 2, 6]);
+  assert.deepEqual(blocks[1], { kind: 'table', headers: ['Word'], rows: [['study']] });
+});
+
+test('topic priority spans server pages, preserves ties and leaves the source intact', async () => {
+  const items = [
+    [0, 9, 8],
+    [0, 9, 9],
+    [0, 10, 0],
+    [1, 2, 1],
+    [1, 2, 1],
+    [0, 0, 0],
+  ].map(([due, learned, mastered], id) => ({
+    id: String(id),
+    progress: { due, learned, mastered },
+  }));
+  const all = await fetchAllTopics(async (page) => ({
+    items: items.slice((page - 1) * 3, page * 3),
+    total: items.length,
+    size: 3,
+    page,
+  }));
+  assert.deepEqual(
+    sortTopics(all).map((item) => item.id),
+    ['3', '4', '2', '1', '0', '5'],
+  );
+  assert.equal(sortTopics(all, 'learned')[0].id, '2');
+  assert.equal(sortTopics(all, 'mastered')[0].id, '1');
+  for (const field of ['due', 'learned', 'mastered'] as const) {
+    const values = sortTopics(all, field, true).map((item) => item.progress[field]);
+    assert.deepEqual(
+      values,
+      [...values].sort((a, b) => a - b),
+    );
+  }
+  assert.equal(all[0].id, '0');
+  assert.equal(items[0].id, '0');
+});
+
+test('topic ranking handles empty lists and rejects duplicate or failed pages', async () => {
+  const item = { id: 't', progress: { due: 0, learned: 0, mastered: 0 } };
+  assert.deepEqual(
+    await fetchAllTopics(async (page) => ({ items: [], total: 0, size: 50, page })),
+    [],
+  );
+  await assert.rejects(
+    fetchAllTopics(async (page) => ({ items: [item], total: 2, size: 1, page })),
+  );
+  await assert.rejects(
+    fetchAllTopics(async (page) => {
+      if (page === 2) throw new Error('offline');
+      return { items: [item], total: 2, size: 1, page };
+    }),
+    /offline/,
+  );
+});
+
+test('personal queue flags repeated words without merging meanings', () => {
+  assert.deepEqual(
+    [...duplicateKeys([' Trip ', 'trip', 'ticket', 'café', 'cafe\u0301'])],
+    ['trip', 'café'],
+  );
+});
+test('personal queue stops after a failed write and retries only outstanding rows with original keys', async () => {
+  const rows = ['map', 'plane', 'ticket'].map((word) =>
+    enqueue({ word, definition: 'nghĩa', phonetic: '', example: '' }),
+  );
+  for (const unknown of [true, false]) {
+    const keys: string[] = [];
+    const create = async (_: unknown, key: string) => {
+      keys.push(key);
+      if (keys.length === 2) throw new Error('failure');
+    };
+    const failure = () => ({ unknown, message: 'failure' });
+    const partial = await saveWordQueue(rows, create, failure, () => {});
+    assert.deepEqual(
+      partial.map((r) => r.status),
+      ['saved', unknown ? 'unknown' : 'failed', 'waiting'],
+    );
+    const result = await saveWordQueue(partial, create, failure, () => {});
+    assert.deepEqual(keys, [rows[0].key, rows[1].key, rows[1].key, rows[2].key]);
+    assert(result.every((r) => r.status === 'saved' && !r.error));
+    assert(rows.every((r) => r.status === 'waiting'));
+  }
+});
+
+test('personal queue stops sending new rows when the editor unmounts', async () => {
+  const rows = ['map', 'ticket'].map((word) =>
+    enqueue({ word, definition: 'nghĩa', phonetic: '', example: '' }),
+  );
+  let active = true;
+  const result = await saveWordQueue(
+    rows,
+    async () => {
+      active = false;
+    },
+    () => ({ unknown: false, message: '' }),
+    () => {},
+    () => active,
+  );
+  assert.deepEqual(
+    result.map((r) => r.status),
+    ['saved', 'waiting'],
+  );
 });

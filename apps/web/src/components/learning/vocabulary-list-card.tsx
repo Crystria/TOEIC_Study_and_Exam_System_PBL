@@ -10,6 +10,7 @@ export function VocabularyListCard({
   reviewDue,
   reviewed,
   actionLabel = 'Học tiếp',
+  art,
   cornerActions,
   summary,
 }: {
@@ -19,12 +20,14 @@ export function VocabularyListCard({
   reviewDue?: number;
   reviewed?: number;
   actionLabel?: string;
+  art?: ReactNode;
   cornerActions?: ReactNode;
   summary?: ReactNode;
 }) {
   return (
     <article className="vocabulary-list-card">
       <div className="vocabulary-list-content">
+        {art}
         <h3>{title}</h3>
         {summary ?? (
           <p className="vocabulary-list-count">

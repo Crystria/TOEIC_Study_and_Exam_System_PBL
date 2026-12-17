@@ -101,7 +101,6 @@ export const studentVocabularyApi = {
     })),
   visit: (topicId: string) => write(`${topicPath(topicId)}/visit`, 'PUT'),
   view: (topicId: string, wordId: string) => write(`${wordPath(topicId, wordId)}/view`, 'PUT'),
-  learn: (wordId: string) => write(`${base}/words/${segment(wordId)}/learned`, 'PUT'),
   favoriteTopic: (topicId: string, saved: boolean) =>
     write(`${base}/favorites/topics/${segment(topicId)}`, saved ? 'PUT' : 'DELETE'),
   favoriteWord: (wordId: string, saved: boolean) =>

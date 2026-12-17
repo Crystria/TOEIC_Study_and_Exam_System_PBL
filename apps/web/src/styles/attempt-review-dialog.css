@@ -7,7 +7,7 @@
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 12px;
+  border-radius: 18px;
   background: #fff;
   color: #26334c;
   font-size: 15px;
@@ -85,7 +85,7 @@
   display: inline-flex;
   padding: 4px 13px;
   margin-bottom: 22px;
-  border-radius: 5px;
+  border-radius: 10px;
   background: #eaf0fc;
   color: #375ca1;
   font-size: 14px;
@@ -94,6 +94,7 @@
 
 .attempt-review-dialog .attempt-review-dialog-stimulus {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   padding-bottom: 24px;
   margin-bottom: 24px;
@@ -175,8 +176,8 @@
   gap: 10px;
   min-width: 0;
   padding: 11px 13px;
-  border: 1px solid #e7ebf1;
-  border-radius: 7px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
   background: #fff;
 }
 
@@ -248,7 +249,7 @@
 .attempt-review-dialog .attempt-review-dialog-details {
   margin-top: 12px;
   border: 1px solid #e1e7f1;
-  border-radius: 7px;
+  border-radius: 12px;
   background: #fff;
 }
 
@@ -257,7 +258,7 @@
   align-items: center;
   gap: 9px;
   padding: 13px 16px;
-  border-radius: 7px;
+  border-radius: 12px;
   background: #f5f8fe;
   color: #385b97;
   font-size: 14px;
@@ -301,19 +302,19 @@
   background: #fff;
 }
 
-.attempt-review-dialog .attempt-review-dialog-footer > button {
-  min-height: 38px;
+.api-root .attempt-review-dialog .attempt-review-dialog-footer > button {
+  min-height: 44px;
   padding: 7px 13px;
   border: 1px solid #d7e1f2;
-  border-radius: 6px;
+  border-radius: 11px;
   background: #f0f5ff;
   color: #3c5e99;
   font-size: 13px;
   font-weight: 600;
 }
 
-.attempt-review-dialog .attempt-review-dialog-footer > button:hover:enabled {
-  background: #e3edff;
+.api-root .attempt-review-dialog .attempt-review-dialog-footer > button:hover:enabled {
+  background: var(--theme-hover, #e3edff);
 }
 
 .attempt-review-dialog .attempt-review-dialog-footer > button:disabled {
@@ -367,7 +368,7 @@
     padding: 13px 14px;
   }
 
-  .attempt-review-dialog .attempt-review-dialog-footer > button {
+  .api-root .attempt-review-dialog .attempt-review-dialog-footer > button {
     padding: 7px 9px;
     font-size: 12px;
   }

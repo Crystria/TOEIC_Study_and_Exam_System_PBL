@@ -9,10 +9,12 @@ import { ProgressService } from './progress.service';
 import {
   createDistractorPicker,
   personalQuizDefinitions,
+  PracticeOption,
   quizDefinitionLimit,
+  quizFor,
   sharedQuizDefinitions,
 } from './quiz-distractors';
-import { QuizAnswer, SessionReview, shuffle } from './session.service';
+import { QuizAnswer, SessionReview } from './session.service';
 import { vietnamDate } from './sm2';
 
 export interface FlashcardSessionCreate {
@@ -41,39 +43,7 @@ interface PracticeCard {
   snapshot: Prisma.InputJsonValue;
 }
 
-interface PracticeOption {
-  code: string;
-  text: string;
-  vocabularyId?: string;
-}
-
 type Round = Prisma.FlashcardSessionGetPayload<{ include: { items: true } }>;
-
-function quizFor(
-  definition: string,
-  distractors: Array<{ definition: string; vocabularyId?: string }>,
-) {
-  const confirmation = distractors.length === 0;
-  const choices: (Omit<PracticeOption, 'code'> & { correct: boolean })[] = confirmation
-    ? [
-        { text: 'Có', correct: true },
-        { text: 'Không', correct: false },
-      ]
-    : [
-        { text: definition, correct: true },
-        ...distractors.map((entry) => ({
-          text: entry.definition,
-          vocabularyId: entry.vocabularyId,
-          correct: false,
-        })),
-      ];
-  const options = shuffle(choices).map((choice, index) => ({ ...choice, code: 'ABCD'[index] }));
-  return {
-    direction: confirmation ? 'MEANING_CONFIRMATION' : 'WORD_TO_MEANING',
-    options: options.map(({ code, text, vocabularyId }) => ({ code, text, vocabularyId })),
-    correctOption: options.find((option) => option.correct)!.code,
-  };
-}
 
 @Injectable()
 export class FlashcardSessionService {
@@ -224,7 +194,9 @@ export class FlashcardSessionService {
     await contentLock(tx);
     const topic = await this.content.get('topics', body.topicId, false, tx);
     const where = {
-      topicId: body.topicId,
+      memberships: {
+        some: { topicId: body.topicId, createdAt: selection ? { lte: at } : undefined },
+      },
       deletedAt: null,
       ...(selection && {
         id: { in: selection.words.map((word) => word.id) },
@@ -264,7 +236,7 @@ export class FlashcardSessionService {
         word: word.word,
         definition: word.definition,
         revision,
-        snapshot: inputJson(await this.content.present('vocabularies', word, tx)),
+        snapshot: inputJson(await this.content.present('vocabularies', word, tx, body.topicId)),
       })),
     );
     return { cards, definitions };
@@ -440,6 +412,7 @@ export class FlashcardSessionService {
     )
       fail(400, 'INVALID_SESSION_REVIEWS');
     const at = historicalAt ?? new Date();
+    const source = historicalAt ? 'historical' : 'flashcard';
     for (const review of reviews) {
       const item = items.get(review.vocabularyId)!;
       if (item.quality === review.quality) continue;
@@ -457,6 +430,7 @@ export class FlashcardSessionService {
               at,
               operationId,
               round.id,
+              source,
             )
           : await this.progress.reviewInTx(
               tx,
@@ -467,7 +441,7 @@ export class FlashcardSessionService {
               operationId,
               at,
               round.id,
-              !historicalAt,
+              source,
             );
       if (round.scope === 'SHARED') {
         const action = { kind: 'REVIEW_VOCABULARY_SESSION_CARD', sessionId: round.id, ...review };

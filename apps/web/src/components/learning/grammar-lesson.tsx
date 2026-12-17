@@ -73,7 +73,6 @@ export function GrammarLessonView({ lessonId }: { lessonId: string }) {
           <header className="grammar-article-header">
             <div className="learning-inline-meta">
               <Badge tone="blue">{lesson.level}</Badge>
-              <span>{lesson.category}</span>
             </div>
             <h1 id="lesson-title">{lesson.title}</h1>
             <p>{lesson.summary}</p>

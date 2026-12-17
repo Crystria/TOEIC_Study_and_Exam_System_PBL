@@ -1,4 +1,5 @@
 import { RoleCode } from '@toeic/common';
+import { guestRoute } from './guest-policy';
 
 export type UpstreamConfigKey =
   | 'AUTH_SERVICE_URL'
@@ -20,6 +21,7 @@ export interface RateLimitPolicy {
   scope: 'ip' | 'user';
   capacity: number;
   refillPerSecond: number;
+  failClosed?: boolean;
 }
 
 export const ROUTES: RouteRule[] = [
@@ -76,6 +78,8 @@ const AUTH_PUBLIC_PREFIXES = [
 
 const TEST_ATTEMPT_START = /^\/api\/v1\/tests\/[^/]+\/(?:part-)?attempts$/;
 const SUBMIT_PATH = /^\/api\/v1\/attempts\/[^/]+\/submit$/;
+const LEARNING_ADMIN_READ =
+  /^\/api\/v1\/learning\/admin\/(?:vocabulary-topics|vocabularies|lessons)(?:\/[^/]+)?$/;
 
 export function normalizePath(path: string): string {
   const withoutQuery = path.split('?')[0] ?? '/';
@@ -91,6 +95,7 @@ export function isHealthPath(path: string): boolean {
 }
 
 export function isPublicPath(path: string, method?: string): boolean {
+  if (guestRoute(method, path)) return true;
   const normalized = normalizePath(path);
   if (!PUBLIC_PATHS.has(normalized)) return false;
   if (!method) return true;
@@ -109,8 +114,8 @@ export function matchPrefix(path: string, prefix: string): boolean {
   return normalized === prefix || normalized.startsWith(`${prefix}/`);
 }
 
-export function matchRoute(path: string): RouteRule | undefined {
-  return ROUTES.find((route) => matchPrefix(path, route.prefix));
+export function matchRoute(path: string, method?: string): RouteRule | undefined {
+  return guestRoute(method, path) ?? ROUTES.find((route) => matchPrefix(path, route.prefix));
 }
 
 export function isSafeMethod(method: string): boolean {
@@ -139,6 +144,10 @@ export function isPresignPath(method: string, path: string): boolean {
 export function requiredRoles(method: string, path: string): RoleCode[] {
   const normalized = normalizePath(path);
 
+  if (method === 'GET' && LEARNING_ADMIN_READ.test(normalized)) {
+    return [RoleCode.CONTENT_ADMIN, RoleCode.SYSTEM_ADMIN];
+  }
+
   if (
     matchPrefix(normalized, '/api/v1/learning/admin') ||
     (method === 'POST' &&
@@ -158,7 +167,7 @@ export function requiredRoles(method: string, path: string): RoleCode[] {
     return [RoleCode.SYSTEM_ADMIN];
   }
 
-  return matchRoute(normalized)?.writeRoles ?? [];
+  return matchRoute(path, method)?.writeRoles ?? [];
 }
 
 export function ipRateLimitPolicy(
@@ -169,6 +178,9 @@ export function ipRateLimitPolicy(
   if (method === 'OPTIONS' || isHealthPath(path)) {
     return undefined;
   }
+
+  const guest = guestRoute(method, path);
+  if (guest) return guest.limit;
 
   if (method === 'POST' && /^\/api\/v1\/auth\/(forgot|reset)-password$/.test(normalizePath(path))) {
     return { bucket: 'password-recovery', scope: 'ip', capacity: 10, refillPerSecond: 10 / 60 };

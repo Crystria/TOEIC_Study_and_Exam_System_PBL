@@ -3,7 +3,8 @@ export const ACCOUNT_PAGE_SIZE = 9;
 export const EDITABLE_USER_STATUSES = ['ACTIVE', 'LOCKED', 'DISABLED'] as const;
 export const USER_STATUSES = [...EDITABLE_USER_STATUSES, 'PENDING'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
-export type UserRoleCode = 'SYSTEM_ADMIN' | 'CONTENT_ADMIN' | 'USER';
+export const USER_ROLES = ['SYSTEM_ADMIN', 'CONTENT_ADMIN', 'USER'] as const;
+export type UserRoleCode = (typeof USER_ROLES)[number];
 export const USER_STATUS_LABELS: Record<UserStatus, string> = {
   ACTIVE: 'Hoạt động',
   LOCKED: 'Tạm khóa',
@@ -25,6 +26,7 @@ export interface UserSummary {
 export type UserPreview = 'normal' | 'slow' | 'empty' | 'error';
 export interface UserQuery {
   keyword: string;
+  role: UserRoleCode | '';
   status: UserStatus | '';
   page: number;
   size: number;
@@ -38,4 +40,10 @@ export interface UserPage {
   totalPages: number;
 }
 // Independently verified in Auth/User ListUsersQueryDto: page>=1, size 1..50.
-export const DEFAULT_USER_QUERY: UserQuery = { keyword: '', status: '', page: 1, size: 20 };
+export const DEFAULT_USER_QUERY: UserQuery = {
+  keyword: '',
+  role: '',
+  status: '',
+  page: 1,
+  size: 20,
+};

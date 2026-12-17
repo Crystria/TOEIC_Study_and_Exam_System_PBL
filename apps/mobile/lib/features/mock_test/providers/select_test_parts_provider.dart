@@ -50,6 +50,19 @@ class SelectTestPartsProvider extends ChangeNotifier {
   Set<int> get selectedParts => Set<int>.unmodifiable(_selectedParts);
   List<TestPart> get availableParts =>
       parts.where((part) => part.available).toList(growable: false);
+
+  /// Chỉ cho phép Full Test khi đủ 200 câu và cả 7 Part đều khả dụng.
+  bool get supportsFullMode {
+    final currentTest = test;
+    if (currentTest == null ||
+        !currentTest.supportsFullTest ||
+        parts.length != 7) {
+      return false;
+    }
+    final total = parts.fold<int>(0, (sum, part) => sum + part.totalQuestions);
+    return total == 200 && parts.every((part) => part.available);
+  }
+
   int get totalQuestions => parts
       .where((part) => _selectedParts.contains(part.part) && part.available)
       .fold(0, (total, part) => total + part.totalQuestions);
@@ -59,16 +72,9 @@ class SelectTestPartsProvider extends ChangeNotifier {
   bool get canStart =>
       status == SelectPartsStatus.loaded &&
       (_mode == TestAttemptMode.full
-          ? test != null &&
-                test!.totalQuestions == 200 &&
-                parts.length == 7 &&
-                parts.every((part) => part.available) &&
-                parts.fold<int>(
-                      0,
-                      (total, part) => total + part.totalQuestions,
-                    ) ==
-                    200
+          ? supportsFullMode
           : _selectedParts.isNotEmpty &&
+                availableParts.isNotEmpty &&
                 selectedDurationSeconds >= minPartDurationSeconds &&
                 selectedDurationSeconds <= maxPartDurationSeconds);
 
@@ -95,6 +101,11 @@ class SelectTestPartsProvider extends ChangeNotifier {
       if (requestId != _requestId) return;
       test = results[0] as MockTest;
       parts = results[1] as List<TestPart>;
+      // Nếu đề không đủ điều kiện Full Test,
+      // tự động chuyển sang chế độ luyện theo Part.
+      if (_mode == TestAttemptMode.full && !supportsFullMode) {
+        _mode = TestAttemptMode.part;
+      }
       status = SelectPartsStatus.loaded;
     } catch (error) {
       if (requestId != _requestId) return;
@@ -120,7 +131,16 @@ class SelectTestPartsProvider extends ChangeNotifier {
   }
 
   void setMode(TestAttemptMode value) {
-    if (_mode == value || status != SelectPartsStatus.loaded) return;
+    if (status != SelectPartsStatus.loaded) return;
+    // Không cho chuyển sang FULL nếu đề không đủ điều kiện.
+    if (value == TestAttemptMode.full && !supportsFullMode) {
+      _mode = TestAttemptMode.part;
+      errorMessage = 'Đề thi chưa đủ 200 câu. Vui lòng luyện theo Part.';
+      notifyListeners();
+      return;
+    }
+
+    if (_mode == value) return;
     _mode = value;
     errorMessage = null;
     notifyListeners();
@@ -171,9 +191,16 @@ class SelectTestPartsProvider extends ChangeNotifier {
 
   Future<TestAttempt?> startAttempt(String testId) async {
     if (!canStart) {
-      errorMessage = _mode == TestAttemptMode.part && _selectedParts.isEmpty
-          ? 'Vui lòng chọn ít nhất một Part.'
-          : 'Thông tin lựa chọn chưa hợp lệ.';
+      if (_mode == TestAttemptMode.full && !supportsFullMode) {
+        errorMessage =
+            'Đề thi chưa đủ 200 câu để thi đầy đủ. '
+            'Vui lòng chọn luyện theo Part.';
+      } else if (_mode == TestAttemptMode.part && _selectedParts.isEmpty) {
+        errorMessage = 'Vui lòng chọn ít nhất một Part.';
+      } else {
+        errorMessage = 'Thông tin lựa chọn chưa hợp lệ.';
+      }
+
       notifyListeners();
       return null;
     }

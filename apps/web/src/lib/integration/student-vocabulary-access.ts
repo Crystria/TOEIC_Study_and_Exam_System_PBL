@@ -10,10 +10,7 @@ export function isStudentVocabularyRoute(path: string, method: string): boolean 
         suffix,
       );
     case 'PUT':
-      return (
-        favorite ||
-        /^(topics\/[^/]+\/(visit|words\/[^/]+\/view)|words\/[^/]+\/learned)$/.test(suffix)
-      );
+      return favorite || /^topics\/[^/]+\/(visit|words\/[^/]+\/view)$/.test(suffix);
     case 'DELETE':
       return favorite || /^recent\/[^/]+$/.test(suffix);
     default:

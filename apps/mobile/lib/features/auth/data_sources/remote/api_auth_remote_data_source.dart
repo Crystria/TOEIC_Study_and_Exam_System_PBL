@@ -35,6 +35,10 @@ class ApiAuthRemoteDataSource implements AuthRemoteDataSource {
   Future<void> logout(RefreshRequestDto request) => _service.logout(request);
 
   @override
+  Future<void> changePassword(ChangePasswordRequestDto request) =>
+      _service.changePassword(request);
+
+  @override
   Future<AuthUserDto> getCurrentUser() => _service.getCurrentUser();
 
   @override

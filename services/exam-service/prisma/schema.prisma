@@ -22,6 +22,10 @@ enum AttemptStatus {
 model Test {
   id              String    @id @default(uuid()) @map("test_id")
   title           String    @map("test_title")
+  code            String?   @unique @map("test_code")
+  source          String?
+  fullAudioKey    String?   @map("full_audio_key")
+  isDraft         Boolean   @default(false) @map("is_draft")
   durationSeconds Int       @map("duration_seconds")
   createdBy       String?   @map("created_by")
   createdAt       DateTime  @default(now()) @map("created_at")
@@ -50,6 +54,7 @@ model TestQuestion {
 }
 
 model Attempt {
+  fullAudioKey String? @map("full_audio_key")
   scoring Json?
   id              String        @id @default(uuid()) @map("attempt_id")
   testId          String        @map("test_id")

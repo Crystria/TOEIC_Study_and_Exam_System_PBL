@@ -1,6 +1,7 @@
 import { parseDemoRole } from '../demo/cms-fixtures';
 import {
   DEFAULT_USER_QUERY,
+  USER_ROLES,
   USER_STATUSES,
   type UserQuery,
   type UserPreview,
@@ -9,7 +10,7 @@ import {
 } from './types';
 
 export function readUserParams(params: URLSearchParams) {
-  const supported = ['keyword', 'status', 'page', 'size', 'userPreview', 'demoRole'];
+  const supported = ['keyword', 'role', 'status', 'page', 'size', 'userPreview', 'demoRole'];
   let corrected = [...params.keys()].some((key) => !supported.includes(key));
   function value(key: string) {
     if (params.getAll(key).length > 1) {
@@ -37,6 +38,7 @@ export function readUserParams(params: URLSearchParams) {
   }
   const query: UserQuery = {
     keyword: value('keyword').trim(),
+    role: choice('role', USER_ROLES, ''),
     status: choice('status', USER_STATUSES, ''),
     page: integer('page', 1),
     size: integer('size', DEFAULT_USER_QUERY.size, 50),
@@ -53,13 +55,13 @@ export function userHref(current: URLSearchParams, query: UserQuery, preview: Us
   const params = new URLSearchParams();
   params.set('demoRole', readUserParams(current).role);
   if (query.keyword) params.set('keyword', query.keyword);
+  if (query.role) params.set('role', query.role);
   if (query.status) params.set('status', query.status);
   if (query.page !== 1) params.set('page', String(query.page));
   if (query.size !== DEFAULT_USER_QUERY.size) params.set('size', String(query.size));
   if (preview !== 'normal') params.set('userPreview', preview);
   return `/users?${params}`;
 }
-// Local fullName/email substring with AND status; no role filter exists in UsersService.
 // Stable fixture order, not database collation/createdAt ordering or a server response.
 export function selectUserPage(catalog: readonly UserSummary[], query: UserQuery): UserPage {
   const keyword = query.keyword.toLocaleLowerCase('vi-VN');
@@ -69,6 +71,8 @@ export function selectUserPage(catalog: readonly UserSummary[], query: UserQuery
         [item.fullName, item.email].some((text) =>
           (text ?? '').toLocaleLowerCase('vi-VN').includes(keyword),
         )) &&
+      (!query.role ||
+        (item.roles?.includes(query.role) && (query.role !== 'USER' || item.roles.length === 1))) &&
       (!query.status || item.status === query.status),
   );
   const totalPages = Math.max(1, Math.ceil(filtered.length / query.size));

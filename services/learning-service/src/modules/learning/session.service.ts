@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '../../generated/prisma';
@@ -9,6 +9,7 @@ import {
   createDistractorPicker,
   quizDefinitionLimit,
   sharedQuizDefinitions,
+  shuffle,
 } from './quiz-distractors';
 import { vietnamDate } from './sm2';
 export interface SessionReview {
@@ -20,14 +21,6 @@ export interface QuizAnswer {
   selectedOption: string;
 }
 type SessionRow = Prisma.VocabularySessionGetPayload<{ include: { items: true } }>;
-export function shuffle<T>(values: T[]): T[] {
-  const a = [...values];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 @Injectable()
 export class SessionService {
   constructor(
@@ -79,7 +72,7 @@ export class SessionService {
         const due = new Date(vietnamDate(new Date()) + 'T00:00:00.000Z');
         const cards = await tx.vocabulary.findMany({
           where: {
-            topicId: body.topicId,
+            memberships: { some: { topicId: body.topicId } },
             deletedAt: null,
             progress:
               body.mode === 'NEW'
@@ -125,7 +118,9 @@ export class SessionService {
               questionId: randomUUID(),
               position,
               expectedRevision: state?.revision ?? 0n,
-              snapshot: inputJson(await this.content.present('vocabularies', card, tx)),
+              snapshot: inputJson(
+                await this.content.present('vocabularies', card, tx, body.topicId),
+              ),
               options: inputJson(choices.map((c, n) => ({ code: 'ABCD'[n], text: c.text }))),
               correctOption: 'ABCD'[choices.findIndex((c) => c.correct)],
             },

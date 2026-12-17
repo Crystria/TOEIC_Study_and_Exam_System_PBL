@@ -174,7 +174,20 @@ function observe() {
       await page.locator('.audit-list a,.audit-list button,.audit-list input').count(),
       0,
     );
-    assert.match(await row(1).innerText(), /USER_LOGIN/);
+    assert.deepEqual(await page.locator('.audit-list-heading > span').allTextContents(), [
+      'Hành động',
+      'Người thực hiện',
+      'Đối tượng',
+      'Thời gian ghi',
+    ]);
+    assert.equal(await row(1).locator('h3').innerText(), 'Đăng nhập');
+    assert.equal(await row(3).locator('h3').innerText(), 'Đăng ký tài khoản');
+    for (const [index, name] of ['Nguyễn An', 'Trần Bình', 'Lê Chi', 'Phạm Dũng'].entries()) {
+      const names = (await row(index + 1).innerText()).split(name);
+      assert.equal(names.length - 1, 2, `Actor and target display ${name}`);
+    }
+    assert.doesNotMatch(await page.locator('.audit-list').innerText(), /USER_|demo-audit-|metadata/i);
+    assert.equal(await page.locator('.audit-list details').count(), 0);
     assert.match(await row(1).innerText(), /17:50:00/);
     assert.equal(await row(1).locator('time').getAttribute('datetime'), '2026-10-28T10:50:00Z');
     const initialTimes = await page.locator('.audit-list time').allTextContents();
@@ -185,9 +198,15 @@ function observe() {
     for (const selector of ['#audit-actor', '#audit-target', '#audit-severity', '#audit-outcome'])
       assert.equal(await page.locator(selector).count(), 0);
     check(
-      '18 read-only fictional records; no inferred actor/target/outcome, no raw payload, deterministic time zone',
+      '18 read-only fictional records; readable actions and names, hidden codes and metadata, deterministic time zone',
     );
 
+    const actionFilter = page.getByLabel('Hành động', { exact: true });
+    assert.equal(await actionFilter.locator('option[value="USER_LOGIN"]').textContent(), 'Đăng nhập');
+    assert.equal(
+      await actionFilter.locator('option[value="USER_REGISTERED"]').textContent(),
+      'Đăng ký tài khoản',
+    );
     await page.getByLabel('Từ khóa', { exact: true }).focus();
     await page.keyboard.press('Tab');
     await focus('#audit-action');
@@ -347,7 +366,10 @@ function observe() {
     await go('&action=' + encodeURIComponent('UNKNOWN & <demo>'));
     await ready(0);
     assert.equal(await page.locator('#audit-action').inputValue(), 'UNKNOWN & <demo>');
-    assert.match(await page.locator('#audit-action').innerText(), /Mã ngoài bộ demo/);
+    assert.equal(
+      await actionFilter.locator('option:checked').textContent(),
+      'Hành động chưa xác định',
+    );
     await reload();
     await ready(0);
     assert.equal(await page.locator('#audit-action').inputValue(), 'UNKNOWN & <demo>');
@@ -364,9 +386,15 @@ function observe() {
       await ids(),
       [13, 14, 15, 16, 17, 18].map((n) => 'demo-audit-' + String(n).padStart(3, '0')),
     );
-    assert.match(await row(15).innerText(), /Chưa có dữ liệu/);
-    assert.equal(((await row(16).innerText()).match(/Chưa có dữ liệu/g) || []).length, 2);
-    assert.equal(((await row(18).innerText()).match(/Chưa có dữ liệu/g) || []).length, 5);
+    assert.match(await row(15).innerText(), /Không rõ người thực hiện/);
+    assert.match(await row(16).innerText(), /Không rõ đối tượng/);
+    assert.equal(await row(17).locator('h3').innerText(), 'Hành động chưa xác định');
+    assert.doesNotMatch(await row(17).innerText(), /DEMO_ACTION_|demo-audit-|demo.target/i);
+    assert.equal(await row(18).locator('h3').innerText(), 'Chưa có thông tin hành động');
+    const missingFields = await row(18).innerText();
+    assert.match(missingFields, /Không rõ người thực hiện/);
+    assert.match(missingFields, /Không rõ đối tượng/);
+    assert.match(missingFields, /Chưa có dữ liệu/);
     await row(15).scrollIntoViewIfNeeded();
     await shot('missing-related-user');
     await row(16).scrollIntoViewIfNeeded();
@@ -376,7 +404,7 @@ function observe() {
     await row(18).scrollIntoViewIfNeeded();
     await shot('missing-fields');
     check(
-      'Invalid/repeated/unsupported URL safely normalizes; open unknown action no-match; huge page clamp, long and missing fields',
+      'Invalid/repeated/unsupported URL safely normalizes; unknown action no-match and fallback; huge page clamp and missing fields',
     );
 
     await go('&keyword=demo-audit-user-001&action=USER_REGISTERED&auditPreview=error&page=99');
@@ -394,7 +422,7 @@ function observe() {
     check('Retry preserves filters and recovers after page clamp or to no-match');
 
     await page.locator('#cms-demo-role').selectOption('CONTENT_ADMIN');
-    await page.waitForURL('**/questions?demoRole=CONTENT_ADMIN');
+    await page.waitForURL('**/tests?demoRole=CONTENT_ADMIN');
     await page.goBack();
     await page.waitForURL(
       (u) => u.pathname === '/audit-logs' && u.searchParams.get('demoRole') === 'SYSTEM_ADMIN',

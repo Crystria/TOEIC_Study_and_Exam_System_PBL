@@ -18,6 +18,7 @@ class AnalyticsProvider extends ChangeNotifier {
   String? errorMessage;
   bool isLoadingMoreScores = false;
   bool isLoadingMorePractices = false;
+  bool isLoadingMoreScoreTrend = false;
   int _requestRevision = 0;
 
   Future<void> load({
@@ -31,6 +32,7 @@ class AnalyticsProvider extends ChangeNotifier {
     // not notify or mutate state after its revision becomes obsolete.
     isLoadingMoreScores = false;
     isLoadingMorePractices = false;
+    isLoadingMoreScoreTrend = false;
     notifyListeners();
     try {
       final results = await Future.wait<Object>([
@@ -114,6 +116,35 @@ class AnalyticsProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> loadMoreScoreTrend() async {
+    final current = progress;
+    final cursor = current?.scoreTrendNextCursor;
+    if (current == null ||
+        cursor == null ||
+        cursor.isEmpty ||
+        isLoadingMoreScoreTrend) {
+      return;
+    }
+    final revision = _requestRevision;
+    isLoadingMoreScoreTrend = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final next = await _repository.getProgress(current.timeRange);
+      if (revision != _requestRevision) return;
+      progress = current.appendScoreTrendPage(next);
+    } catch (_) {
+      if (revision == _requestRevision) {
+        errorMessage = 'Không thể tải thêm dữ liệu xu hướng điểm TOEIC.';
+      }
+    } finally {
+      if (revision == _requestRevision) {
+        isLoadingMoreScoreTrend = false;
+        notifyListeners();
+      }
+    }
+  }
+
   void resetForUserScopeChange() {
     _requestRevision++;
     status = AnalyticsStatus.idle;
@@ -123,6 +154,7 @@ class AnalyticsProvider extends ChangeNotifier {
     errorMessage = null;
     isLoadingMoreScores = false;
     isLoadingMorePractices = false;
+    isLoadingMoreScoreTrend = false;
     notifyListeners();
   }
 }

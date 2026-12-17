@@ -1,8 +1,6 @@
-// ignore_for_file: prefer_initializing_formals
 import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/app_exception.dart';
-
 import '../models/mock_test.dart';
 import '../repositories/mock_test_repository.dart';
 
@@ -22,9 +20,31 @@ class MockTestSelectProvider extends ChangeNotifier {
   String? errorMessage;
   int _requestId = 0;
   bool _isDisposed = false;
-
   List<MockTest> get tests => _tests;
   bool get isLoading => status == TestSelectStatus.loading;
+
+  /// Danh sách đề được hiển thị theo bộ lọc.
+  ///
+  /// Tất cả:
+  /// - Full Test
+  /// - Part-only
+  ///
+  /// Đề đầy đủ:
+  /// - Chỉ những đề có đủ 200 câu.
+  ///
+  /// Luyện theo Part:
+  /// - Tất cả đề đã public.
+  /// - Bao gồm cả Full Test và Part-only.
+  List<MockTest> get visibleTests {
+    switch (filter) {
+      case TestFilter.all:
+        return List.unmodifiable(_tests);
+      case TestFilter.fullTest:
+        return List.unmodifiable(_tests.where((test) => test.supportsFullTest));
+      case TestFilter.byPart:
+        return List.unmodifiable(_tests);
+    }
+  }
 
   Future<void> loadTests() async {
     if (_isDisposed) return;
@@ -46,7 +66,9 @@ class MockTestSelectProvider extends ChangeNotifier {
           : 'Không thể tải danh sách đề thi. Vui lòng thử lại.';
       status = TestSelectStatus.error;
     }
-    if (!_isDisposed && requestId == _requestId) notifyListeners();
+    if (!_isDisposed && requestId == _requestId) {
+      notifyListeners();
+    }
   }
 
   void resetForUserScopeChange() {
@@ -68,7 +90,6 @@ class MockTestSelectProvider extends ChangeNotifier {
   @override
   void dispose() {
     if (_isDisposed) return;
-
     _isDisposed = true;
     _requestId++;
     super.dispose();

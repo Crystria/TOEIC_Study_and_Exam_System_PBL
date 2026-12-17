@@ -1,4 +1,5 @@
 'use client';
+import { ChoiceButtons } from '../ui/choice-buttons';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -14,6 +15,17 @@ import { ServerExamTaking } from './exam-taking';
 import { ServerAttemptResult } from './attempt-result';
 import { ServerPagination } from './server-pagination';
 import { useExamNavigationGuard } from '../exams/use-exam-navigation-guard';
+import { Icon } from '../ui/icon';
+
+const partNames = [
+  'Mô tả tranh',
+  'Hỏi đáp',
+  'Đoạn hội thoại',
+  'Bài nói ngắn',
+  'Hoàn thành câu',
+  'Hoàn thành đoạn văn',
+  'Đọc hiểu',
+];
 
 const attemptUrl = (a: { attemptId: string; status: string }) =>
   `/exam/server/${a.status === 'IN_PROGRESS' ? 'take' : 'result'}?attempt=${encodeURIComponent(a.attemptId)}`;
@@ -35,7 +47,7 @@ export function ServerExamDetail({
   const state = useResource(`test:${id}`, (s) => examApi.detail(id, s));
   const available = useResource(`parts:${id}`, (s) => examApi.parts(id, s));
   const router = useRouter();
-  const [mode, setMode] = useState(practiceEntry ? 'PART' : 'FULL'),
+  const [choice, setMode] = useState(practiceEntry ? 'PART' : 'FULL'),
     [parts, setParts] = useState<number[]>([]),
     [duration, setDuration] = useState(1800);
   const [busy, setBusy] = useState(false),
@@ -43,132 +55,165 @@ export function ServerExamDetail({
     [uncertain, setUncertain] = useState(false);
   const lock = useRef(false),
     pending = useRef<{ key: string; mode: string; parts: number[]; duration: number }>();
+  const mode = state.data?.type === 'PART' ? 'PART' : choice;
   const fullAvailable = available.data?.length === 7 && available.data.every((p) => p.available);
   return (
-    <>
-      <Link href={practiceEntry ? '/practice' : '/exam'}>Danh sách đề</Link>
+    <section className="member-exam-setup">
+      <Link href={practiceEntry ? '/practice' : '/exam'}>← Danh sách đề</Link>
       <ResourceState {...state} retry={state.reload} />
       {state.data && (
-        <article className="api-card">
+        <article>
           <h1>{state.data.title}</h1>
           <p>
-            {state.data.questionCount} câu · {state.data.durationSeconds / 60} phút cho Full Test
+            {state.data.questionCount} câu ·{' '}
+            {state.data.type === 'PART'
+              ? 'Luyện theo Part'
+              : state.data.durationSeconds / 60 + ' phút cho Full Test'}
           </p>
-          <p>
-            Bài làm được lưu theo tài khoản. Đáp án tự động lưu trong khi làm bài; bạn có thể tiếp
-            tục phiên đang làm từ lịch sử. Full Test gồm Listening và Reading, thời gian 120 phút.
-          </p>
-          <fieldset disabled={busy || uncertain || !writes}>
-            <legend>Chuẩn bị làm bài</legend>
-            <label className="api-field">
-              Chế độ
-              <select aria-label="Chế độ" value={mode} onChange={(e) => setMode(e.target.value)}>
-                <option value="FULL">Thi thử Full Test</option>
-                <option value="PART">Luyện một hoặc nhiều Part</option>
-              </select>
-            </label>
-            {mode === 'PART' && (
-              <>
-                <ResourceState {...available} retry={available.reload} />
-                <div className="api-actions">
-                  {available.data?.map((p) => (
-                    <label key={p.part}>
-                      <input
-                        style={{ width: 'auto' }}
-                        type="checkbox"
-                        disabled={!p.available}
-                        checked={parts.includes(p.part)}
-                        onChange={(e) =>
-                          setParts((v) =>
-                            e.target.checked
-                              ? [...v, p.part].sort()
-                              : v.filter((n) => n !== p.part),
-                          )
-                        }
-                      />{' '}
-                      Part {p.part} ({p.totalQuestions} câu){!p.available && ' · chưa sẵn sàng'}
-                    </label>
-                  ))}
+          <div className="member-exam-columns">
+            <fieldset disabled={busy || uncertain || !writes}>
+              <legend className="sr-only">Chuẩn bị làm bài</legend>
+              <ChoiceButtons
+                label="Chế độ"
+                value={mode}
+                onChange={setMode}
+                options={{ FULL: 'Thi thử Full Test', PART: 'Luyện một hoặc nhiều Part' }}
+              />
+              {mode === 'PART' && (
+                <>
+                  <ResourceState {...available} retry={available.reload} />
+                  <div className="member-exam-parts">
+                    {available.data?.map((p) => (
+                      <label key={p.part}>
+                        <input
+                          type="checkbox"
+                          disabled={!p.available}
+                          checked={parts.includes(p.part)}
+                          onChange={(e) =>
+                            setParts((v) =>
+                              e.target.checked
+                                ? [...v, p.part].sort()
+                                : v.filter((n) => n !== p.part),
+                            )
+                          }
+                        />
+                        <strong>Part {p.part}</strong>
+                        <span>{partNames[p.part - 1]}</span>
+                        <small>
+                          {p.totalQuestions} câu{!p.available && ' · chưa sẵn sàng'}
+                        </small>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+              {mode === 'FULL' && (
+                <div className="member-exam-full">
+                  <h2>
+                    <Icon name="headphones" /> Listening <span>Part 1–4</span>
+                  </h2>
+                  <h2>
+                    <Icon name="book" /> Reading <span>Part 5–7</span>
+                  </h2>
                 </div>
-                <label className="api-field">
-                  Thời lượng luyện (phút)
-                  <input
-                    type="number"
-                    min={5}
-                    max={180}
-                    value={duration / 60}
-                    onChange={(e) => setDuration(Number(e.target.value) * 60)}
-                  />
-                </label>
-                <p>
-                  Luyện Part chỉ có độ chính xác và số câu đúng; chọn cả 7 Part vẫn là luyện Part.
-                </p>
-              </>
-            )}
-          </fieldset>
-          {!writes && (
-            <Blocked>
-              Việc tạo phiên thi đang tạm tắt. Bạn vẫn có thể xem lại các bài đã làm trong lịch sử.
-            </Blocked>
-          )}
-          <button
-            className="api-primary"
-            disabled={
-              busy ||
-              !writes ||
-              (!uncertain && mode === 'FULL' && !fullAvailable) ||
-              (mode === 'PART' &&
-                (!parts.length ||
-                  !Number.isInteger(duration) ||
-                  duration < 300 ||
-                  duration > 10800))
-            }
-            onClick={async () => {
-              if (lock.current || !writes) return;
-              lock.current = true;
-              setBusy(true);
-              setError('');
-              pending.current ??= { key: crypto.randomUUID(), mode, parts, duration };
-              const p = pending.current;
-              try {
-                router.push(
-                  attemptUrl(await examApi.start(id, p.mode, p.parts, p.duration, p.key)),
-                );
-              } catch (e) {
-                setError(failureMessage(e));
-                if (mutationOutcomeUnknown(e)) setUncertain(true);
-                else {
-                  pending.current = undefined;
-                  setUncertain(false);
+              )}
+            </fieldset>
+            <aside className="api-card">
+              {mode === 'PART' && (
+                <>
+                  <label className="api-field">
+                    Thời lượng luyện (phút)
+                    <input
+                      disabled={busy || uncertain || !writes}
+                      type="number"
+                      min={5}
+                      max={180}
+                      value={duration / 60}
+                      onChange={(e) => setDuration(Number(e.target.value) * 60)}
+                    />
+                  </label>
+                  <p>Chọn từ 5 đến 180 phút. Luyện cả 7 Part vẫn không quy đổi điểm TOEIC.</p>
+                </>
+              )}
+              {mode === 'FULL' && (
+                <>
+                  <h2>
+                    <Icon name="clock" /> {state.data.durationSeconds / 60} phút
+                  </h2>
+                  <p>Thi đủ 7 Part để xem điểm Listening, Reading và tổng điểm TOEIC tham khảo.</p>
+                </>
+              )}
+              {!writes && (
+                <Blocked>
+                  Việc tạo phiên thi đang tạm tắt. Bạn vẫn có thể xem lại các bài đã làm trong lịch
+                  sử.
+                </Blocked>
+              )}
+              <button
+                className="api-primary"
+                disabled={
+                  busy ||
+                  !writes ||
+                  (!uncertain && mode === 'FULL' && !fullAvailable) ||
+                  (mode === 'PART' &&
+                    (!parts.length ||
+                      !Number.isInteger(duration) ||
+                      duration < 300 ||
+                      duration > 10800))
                 }
-              } finally {
-                lock.current = false;
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? 'Đang tạo lượt…' : uncertain ? 'Thử lại cùng yêu cầu' : 'Bắt đầu làm bài'}
-          </button>
-          {mode === 'FULL' && <ResourceState {...available} retry={available.reload} />}
-          {mode === 'FULL' && available.data && !fullAvailable && (
-            <p role="alert">
-              Đề chưa đủ 7 Part hợp lệ để thi Full Test. Bạn có thể chọn luyện các Part đã sẵn sàng.
-            </p>
-          )}
-          {error && (
-            <p className="api-error" role="alert">
-              {error}
-            </p>
-          )}
-          {uncertain && (
-            <p>
-              Chưa xác định kết quả tạo. Thử lại giữ nguyên Idempotency-Key và lựa chọn; có thể kiểm
-              tra <Link href="/history">lịch sử</Link>.
-            </p>
-          )}
+                onClick={async () => {
+                  if (lock.current || !writes) return;
+                  lock.current = true;
+                  setBusy(true);
+                  setError('');
+                  pending.current ??= { key: crypto.randomUUID(), mode, parts, duration };
+                  const p = pending.current;
+                  try {
+                    router.push(
+                      attemptUrl(await examApi.start(id, p.mode, p.parts, p.duration, p.key)),
+                    );
+                  } catch (e) {
+                    setError(failureMessage(e));
+                    if (mutationOutcomeUnknown(e)) setUncertain(true);
+                    else {
+                      pending.current = undefined;
+                      setUncertain(false);
+                    }
+                  } finally {
+                    lock.current = false;
+                    setBusy(false);
+                  }
+                }}
+              >
+                {busy ? 'Đang tạo lượt…' : uncertain ? 'Thử lại cùng yêu cầu' : 'Bắt đầu làm bài'}
+                <Icon name="arrow" />
+              </button>
+              {mode === 'FULL' && <ResourceState {...available} retry={available.reload} />}
+              {mode === 'FULL' && available.data && !fullAvailable && (
+                <p role="alert">
+                  Đề chưa đủ 7 Part hợp lệ để thi Full Test. Bạn có thể chọn luyện các Part đã sẵn
+                  sàng.
+                </p>
+              )}
+              {error && (
+                <p className="api-error" role="alert">
+                  {error}
+                </p>
+              )}
+              {uncertain && (
+                <p>
+                  Chưa xác định kết quả tạo. Thử lại giữ nguyên Idempotency-Key và lựa chọn; có thể
+                  kiểm tra <Link href="/history">lịch sử</Link>.
+                </p>
+              )}
+              <p className="member-exam-save-note">
+                Đáp án tự động lưu theo tài khoản. Bạn có thể tiếp tục bài đang làm từ lịch sử.
+              </p>
+            </aside>
+          </div>
         </article>
       )}
-    </>
+    </section>
   );
 }
 export function ServerHistory() {
@@ -185,41 +230,125 @@ export function ServerHistory() {
     router.push(`/history?${p}`);
   };
   return (
-    <>
-      <h1>Lịch sử làm bài</h1>
-      <label className="api-field">
-        Chế độ
-        <select value={search.get('mode') ?? ''} onChange={(e) => changeMode(e.target.value)}>
-          <option value="">Tất cả</option>
-          <option value="FULL">Full Test</option>
-          <option value="PART">Luyện Part</option>
-        </select>
-      </label>
+    <section className="member-history">
+      <header>
+        <h1>Lịch sử làm bài</h1>
+        <ChoiceButtons
+          label="Chế độ"
+          value={search.get('mode') ?? ''}
+          onChange={changeMode}
+          options={{ '': 'Tất cả', FULL: 'Full Test', PART: 'Luyện Part' }}
+        />
+      </header>
       <ResourceState {...state} retry={state.reload} empty={state.data?.items.length === 0} />
-      {state.data?.items.map((a) => (
-        <Link
-          className="api-card api-exam-card"
-          key={a.attemptId}
-          href={attemptUrl(a)}
-          aria-label={`${a.status === 'IN_PROGRESS' && !a.readOnly ? 'Tiếp tục làm bài' : 'Xem chi tiết bài làm'}: ${a.title}, Part ${a.parts.join(', ')}, ${new Date(a.startedAt).toLocaleString('vi-VN')}`}
-        >
-          <h2>{a.title}</h2>
-          <p>
-            {modeLabel(a.mode)} · Part {a.parts.join(', ')} · {statusLabel[a.status]} ·{' '}
-            {new Date(a.startedAt).toLocaleString('vi-VN')}
-          </p>
-          {a.score !== null && <p>Điểm TOEIC tham khảo: {a.score}</p>}
-          <span className="history-entry-cta">
-            {a.status === 'IN_PROGRESS' && !a.readOnly
-              ? 'Tiếp tục làm bài →'
-              : 'Xem chi tiết bài làm →'}
-          </span>
-        </Link>
-      ))}
+      {!!state.data?.items.length && <AttemptHistoryTable items={state.data.items} />}
       {state.data && <ServerPagination result={state.data} />}
-    </>
+    </section>
   );
 }
+
+function AttemptHistoryTable({
+  items,
+  compact = false,
+}: {
+  items: Awaited<ReturnType<typeof examApi.history>>['items'];
+  compact?: boolean;
+}) {
+  return (
+    <table aria-label={compact ? 'Lịch sử làm bài gần đây' : 'Lịch sử làm bài'}>
+      <thead>
+        <tr>
+          <th scope="col">Tên đề thi</th>
+          <th scope="col">Chế độ</th>
+          {!compact && <th scope="col">Bắt đầu</th>}
+          {!compact && <th scope="col">Số câu</th>}
+          <th scope="col">Kết quả</th>
+          <th scope="col">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((a) => {
+          const resume = a.status === 'IN_PROGRESS' && !a.readOnly;
+          const action = resume ? 'Tiếp tục làm bài' : 'Xem chi tiết bài làm';
+          const started = new Date(a.startedAt).toLocaleString('vi-VN');
+          return (
+            <tr key={a.attemptId}>
+              <th scope="row">
+                <div className="attempt-name">
+                  <strong>{a.title}</strong>
+                  <span data-status={a.status}>{statusLabel[a.status]}</span>
+                </div>
+                {compact && (
+                  <small>
+                    <time dateTime={a.startedAt}>{started}</time>
+                  </small>
+                )}
+              </th>
+              <td>
+                {modeLabel(a.mode)}
+                <small>Part {a.parts.join(', ')}</small>
+              </td>
+              {!compact && (
+                <>
+                  <td>
+                    <time dateTime={a.startedAt}>{started}</time>
+                  </td>
+                  <td>{a.totalQuestions} câu</td>
+                </>
+              )}
+              <td className="history-result">
+                <strong>
+                  {a.mode === 'FULL'
+                    ? a.score === null
+                      ? '—'
+                      : `${a.score} điểm`
+                    : a.accuracy === null
+                      ? '—'
+                      : `${(a.accuracy * 100).toFixed(1)}%`}
+                </strong>
+              </td>
+              <td>
+                <Link
+                  href={attemptUrl(a)}
+                  title={action}
+                  aria-label={`${action}: ${a.title}, Part ${a.parts.join(', ')}, ${started}`}
+                >
+                  <Icon name={resume ? 'pencil' : 'eye'} />
+                </Link>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+export function RecentAttempts() {
+  const state = useResource('dashboard-attempts', (signal) =>
+    examApi.history(new URLSearchParams({ page: '1', size: '3' }), signal),
+  );
+  return (
+    <section className="member-history" aria-labelledby="recent-attempts">
+      <header>
+        <h2 id="recent-attempts">Lịch sử làm bài gần đây</h2>
+        <Link href="/history">
+          Xem tất cả <Icon name="arrow" />
+        </Link>
+      </header>
+      <ResourceState {...state} retry={state.reload} />
+      {state.data &&
+        (state.data.items.length ? (
+          <AttemptHistoryTable compact items={state.data.items.slice(0, 3)} />
+        ) : (
+          <p className="api-state">
+            Bạn chưa có lượt làm bài. <Link href="/exam">Chọn đề thi</Link>
+          </p>
+        ))}
+    </section>
+  );
+}
+
 export function ServerAttemptScreen({
   writes,
   review = false,

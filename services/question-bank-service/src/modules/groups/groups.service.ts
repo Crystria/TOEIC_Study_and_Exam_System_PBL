@@ -1,3 +1,4 @@
+import { existingGroup } from '../questions/duplicates';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { writeOutbox } from '@toeic/common';
@@ -105,15 +106,17 @@ export class GroupsService {
   }
   async create(dto: CreateGroupDto, userId?: string) {
     const id = randomUUID();
-    await contentTransaction(this.prisma, async (tx) => {
+    const existing = await contentTransaction(this.prisma, async (tx) => {
       const { questions, assets = [], ...fields } = dto;
       if (!questions?.length)
         throw new BadRequestException('Group must contain at least one question');
+      if (questions.some((q) => q.part !== dto.part || q.groupId))
+        throw new BadRequestException('Nested question must match group part');
+      const match = await existingGroup(tx, dto);
+      if (match) return match;
       await this.verifyMedia(id, { ...fields, assets });
       await tx.questionGroup.create({ data: { id, ...fields, assets: { create: assets } } });
       for (const [index, question] of questions.entries()) {
-        if (question.part !== dto.part || (question.groupId && question.groupId !== id))
-          throw new BadRequestException('Nested question must match group part');
         await this.questions.createInTransaction(
           tx,
           randomUUID(),
@@ -124,8 +127,9 @@ export class GroupsService {
       const group = await this.record(id, tx);
       this.validateContent(group);
       await this.event(tx, group, 'QuestionGroupCreatedEvent');
+      return null;
     });
-    return this.findById(id, true);
+    return { ...(await this.findById(existing ?? id, true)), reused: !!existing };
   }
   async update(id: string, dto: UpdateGroupDto) {
     await contentTransaction(this.prisma, async (tx) => {

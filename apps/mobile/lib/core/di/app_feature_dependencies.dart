@@ -16,16 +16,27 @@ import '../../features/auth/data_sources/test_data/test_data_auth_data_source.da
 import '../../features/auth/services/auth_api_service.dart';
 import '../../features/auth/services/device_id_provider.dart';
 import '../../features/learning/data_sources/local/learning_local_data_source.dart';
+import '../../features/learning/data_sources/remote/api_flashcard_session_data_source.dart';
 import '../../features/learning/data_sources/remote/api_learning_data_source.dart';
+import '../../features/learning/data_sources/remote/api_student_vocabulary_data_source.dart';
 import '../../features/learning/data_sources/test_data/learning_test_data_source.dart';
-import '../../features/learning/repositories/api_learning_session_repository.dart';
+import '../../features/learning/data_sources/test_data/test_data_student_vocabulary_data_source.dart';
+import '../../features/learning/repositories/api_flashcard_session_repository.dart';
+import '../../features/learning/repositories/api_personal_vocabulary_repository.dart';
+import '../../features/learning/repositories/flashcard_session_journal.dart';
+import '../../features/learning/repositories/flashcard_session_repository.dart';
+import '../../features/learning/repositories/personal_vocabulary_repository.dart';
+import '../../features/learning/repositories/personal_content_journal.dart';
+import '../../features/learning/repositories/unavailable_personal_vocabulary_repository.dart';
 import '../../features/learning/repositories/learning_local_state_repository.dart';
 import '../../features/learning/repositories/learning_repository.dart';
-import '../../features/learning/repositories/learning_session_journal.dart';
-import '../../features/learning/repositories/learning_session_repository.dart';
+import '../../features/learning/repositories/student_vocabulary_repository.dart';
 import '../../features/learning/repositories/test_data_learning_repository.dart';
-import '../../features/learning/repositories/unavailable_learning_session_repository.dart';
+import '../../features/learning/repositories/unavailable_flashcard_session_repository.dart';
+import '../../features/learning/services/flashcard_session_api_service.dart';
+import '../../features/learning/services/personal_vocabulary_api_service.dart';
 import '../../features/learning/services/learning_api_service.dart';
+import '../../features/learning/services/student_vocabulary_api_service.dart';
 import '../../features/mock_test/data_sources/remote/api_mock_test_remote_data_source.dart';
 import '../../features/mock_test/data_sources/local/exam_attempt_local_data_source.dart';
 import '../../features/mock_test/data_sources/local/exam_attempt_start_journal.dart';
@@ -43,7 +54,7 @@ import 'app_feature_graph.dart';
 
 /// Feature-level dependency graph created once by the application composition
 /// root. It is the only place that selects the currently available feature
-/// repository implementations from `AppConfig`.
+/// repository implementations from AppConfig.
 ///
 /// This is the application composition root for feature dependencies. Providers
 /// receive non-null Repository contracts and never select data sources.
@@ -52,8 +63,10 @@ class AppFeatureDependencies implements AppFeatureGraph {
     required this.authRepository,
     required this.apiAuthRepository,
     required this.learningRepository,
+    required this.studentVocabularyRepository,
     required this.learningLocalStateRepository,
-    required this.learningSessionRepository,
+    required this.flashcardSessionRepository,
+    required this.personalVocabularyRepository,
     required this.analyticsRepository,
     required this.mockTestRepository,
     required this.mockTestAttemptRepository,
@@ -108,27 +121,64 @@ class AppFeatureDependencies implements AppFeatureGraph {
         );
 
     late final LearningRepository learningRepository;
-    late final LearningSessionRepository learningSessionRepository;
+    late final StudentVocabularyRepository studentVocabularyRepository;
+    late final FlashcardSessionRepository flashcardSessionRepository;
+    late final PersonalVocabularyRepository personalVocabularyRepository;
 
     if (config.isLearningApiEnabled) {
+      final learningApiService = LearningApiService(client: app.apiClient);
+      final personalContentJournal = PersonalContentJournal();
+
       final remoteDataSource = ApiLearningDataSource(
-        service: LearningApiService(client: app.apiClient),
+        service: learningApiService,
       );
+
       learningRepository = ApiLearningRepository(
         remoteDataSource: remoteDataSource,
         currentUserId: currentUserId,
+        personalContentService: learningApiService,
+        personalContentJournal: personalContentJournal,
       );
-      learningSessionRepository = ApiLearningSessionRepository(
-        remoteDataSource: remoteDataSource,
+
+      studentVocabularyRepository = ApiStudentVocabularyRepository(
+        remoteDataSource: ApiStudentVocabularyDataSource(
+          service: StudentVocabularyApiService(client: app.apiClient),
+        ),
         currentUserId: currentUserId,
-        journal: LearningSessionJournal(),
+      );
+
+      flashcardSessionRepository = ApiFlashcardSessionRepository(
+        remoteDataSource: ApiFlashcardSessionDataSource(
+          service: FlashcardSessionApiService(client: app.apiClient),
+        ),
+        currentUserId: currentUserId,
+        journal: FlashcardSessionJournal(),
+      );
+      personalVocabularyRepository = ApiPersonalVocabularyRepository(
+        service: PersonalVocabularyApiService(client: app.apiClient),
+        currentUserId: currentUserId,
+        journal: personalContentJournal,
       );
     } else {
+      final learningTestDataSource = LearningTestDataSource();
+
       learningRepository = TestDataLearningRepository(
-        testDataSource: LearningTestDataSource(),
+        testDataSource: learningTestDataSource,
         currentUserId: currentUserId,
       );
-      learningSessionRepository = const UnavailableLearningSessionRepository();
+
+      studentVocabularyRepository = TestDataStudentVocabularyRepository(
+        testDataSource: TestDataStudentVocabularyDataSource(
+          contentDataSource: learningTestDataSource,
+          currentUserId: currentUserId,
+        ),
+        currentUserId: currentUserId,
+      );
+
+      flashcardSessionRepository =
+          const UnavailableFlashcardSessionRepository();
+      personalVocabularyRepository =
+          const UnavailablePersonalVocabularyRepository();
     }
 
     if (!config.isAnalyticsApiEnabled &&
@@ -161,15 +211,19 @@ class AppFeatureDependencies implements AppFeatureGraph {
 
     late final MockTestRepository mockTestRepository;
     late final MockTestAttemptRepository mockTestAttemptRepository;
+
     final examAttemptLocalDataSource = ExamAttemptLocalDataSource();
+
     if (config.isMockTestApiEnabled) {
       final remoteDataSource = ApiMockTestRemoteDataSource(
         service: ExamApiService(client: app.apiClient),
       );
+
       mockTestRepository = ApiMockTestRepository(
         remoteDataSource: remoteDataSource,
         currentUserId: currentUserId,
       );
+
       mockTestAttemptRepository = ApiMockTestAttemptRepository(
         testRepository: mockTestRepository,
         remoteDataSource: remoteDataSource,
@@ -181,6 +235,7 @@ class AppFeatureDependencies implements AppFeatureGraph {
       mockTestRepository = TestDataMockTestRepository(
         testDataSource: MockTestTestDataSource(),
       );
+
       mockTestAttemptRepository = TestDataMockTestAttemptRepository(
         testRepository: mockTestRepository,
         currentUserId: currentUserId,
@@ -188,14 +243,17 @@ class AppFeatureDependencies implements AppFeatureGraph {
         questionBankDataSource: const TestDataMockTestQuestionBankDataSource(),
       );
     }
+
     return AppFeatureDependencies._(
       authRepository:
           apiAuthRepository ??
           TestDataAuthRepository(dataSource: TestDataAuthDataSource()),
       apiAuthRepository: apiAuthRepository,
       learningRepository: learningRepository,
+      studentVocabularyRepository: studentVocabularyRepository,
       learningLocalStateRepository: learningLocalStateRepository,
-      learningSessionRepository: learningSessionRepository,
+      flashcardSessionRepository: flashcardSessionRepository,
+      personalVocabularyRepository: personalVocabularyRepository,
       analyticsRepository: analyticsRepository,
       mockTestRepository: mockTestRepository,
       mockTestAttemptRepository: mockTestAttemptRepository,
@@ -208,19 +266,33 @@ class AppFeatureDependencies implements AppFeatureGraph {
 
   @override
   final AuthRepository authRepository;
+
   final ApiAuthRepository? apiAuthRepository;
+
   @override
   final LearningRepository learningRepository;
+
+  @override
+  final StudentVocabularyRepository studentVocabularyRepository;
+
   @override
   final LearningLocalStateRepository learningLocalStateRepository;
+
   @override
-  final LearningSessionRepository learningSessionRepository;
+  final FlashcardSessionRepository flashcardSessionRepository;
+
+  @override
+  final PersonalVocabularyRepository personalVocabularyRepository;
+
   @override
   final AnalyticsRepository analyticsRepository;
+
   @override
   final MockTestRepository mockTestRepository;
+
   @override
   final MockTestAttemptRepository mockTestAttemptRepository;
+
   final AiChatDependencies aiChat;
 
   @override

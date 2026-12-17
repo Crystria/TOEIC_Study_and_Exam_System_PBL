@@ -102,7 +102,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _newPasswordController.clear();
       _confirmPasswordController.clear();
       form.reset();
-      _showMessage('Đổi mật khẩu thành công. Phiên hiện tại vẫn được giữ.');
+
+      _showMessage(
+        'Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.',
+      );
+
       Navigator.of(context).pop(true);
       return;
     }
@@ -157,7 +161,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Nhập mật khẩu hiện tại để xác nhận quyền truy cập. Sau khi đổi, phiên đăng nhập trên thiết bị này vẫn được duy trì.',
+                            'Nhập mật khẩu hiện tại để xác nhận quyền truy cập. Sau khi đổi mật khẩu, Backend sẽ kết thúc các phiên đăng nhập hiện có và bạn cần đăng nhập lại.',
                             style: TextStyle(
                               color: AppColors.slate700,
                               fontSize: 13,

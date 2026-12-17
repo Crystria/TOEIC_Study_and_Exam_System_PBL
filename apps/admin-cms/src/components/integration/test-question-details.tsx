@@ -1,11 +1,12 @@
 'use client';
+import { Icon } from '../../../../web/src/components/ui/icon';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { ResourceState, useResource } from '../../../../web/src/components/integration/shared';
 import { failureMessage } from '../../../../web/src/lib/integration/client';
 import { bankApi } from '../../lib/integration/content-api';
 import { readTestContent, type TestQuestionReference } from '../../lib/tests/content-reader';
-import { GroupContent, QuestionContent } from './question-content';
+import { QuestionBadges, GroupContent, QuestionContent } from './question-content';
 
 export function TestQuestionDetails({
   testId,
@@ -64,20 +65,32 @@ export function TestQuestionDetails({
                   tabIndex={-1}
                 >
                   <header className="cms-test-question-heading">
-                    <div>
-                      <h3>
-                        Câu {reference.orderNo} · Part {reference.part}
-                      </h3>
-                      <small className="cms-muted">{reference.questionId}</small>
+                    <div className="cms-question-title">
+                      <h3 title={reference.questionId}>Câu {reference.orderNo}</h3>
+                      <span>Part {reference.part}</span>
+                      {question && (
+                        <>
+                          <QuestionBadges input={question.input} />
+                        </>
+                      )}
                     </div>
-                    <div className="api-actions">
-                      <Link href={questionHref(reference.questionId)}>Xem chi tiết câu hỏi</Link>
+                    <div className="cms-question-tools">
+                      <Link
+                        href={questionHref(reference.questionId)}
+                        title="Xem chi tiết câu hỏi"
+                        aria-label={'Xem chi tiết câu ' + reference.orderNo}
+                      >
+                        <Icon name="eye" />
+                        <span>Chi tiết</span>
+                      </Link>
                       {writes && (
                         <Link
-                          className="api-primary-action"
                           href={questionHref(reference.questionId, true)}
+                          title="Chỉnh sửa câu hỏi"
+                          aria-label={'Chỉnh sửa câu ' + reference.orderNo}
                         >
-                          Chỉnh sửa câu {reference.orderNo}
+                          <Icon name="pencil" />
+                          <span>Chỉnh sửa</span>
                         </Link>
                       )}
                     </div>
@@ -97,7 +110,7 @@ export function TestQuestionDetails({
                           Dùng nội dung chung với câu {previous.reference.orderNo}.
                         </p>
                       )}
-                      <QuestionContent question={question} />
+                      <QuestionContent question={question} inTest />
                     </>
                   ) : result.status === 'rejected' ? (
                     <p role="alert" className="api-error">

@@ -44,7 +44,82 @@ void main() {
     expect(provider.scores, isNull);
     expect(provider.practices, isNull);
   });
+
+  test('loads subsequent score-trend cursor pages and deduplicates attempts', () async {
+    final repository = _PagedAnalyticsRepository();
+    final provider = AnalyticsProvider(repository: repository);
+    addTearDown(provider.dispose);
+
+    await provider.load(range: AnalyticsTimeRange.last30Days);
+    expect(provider.progress!.scoreTrend.map((item) => item.attemptId), ['old-1', 'old-2']);
+    expect(provider.progress!.scoreTrendNextCursor, 'cursor-2');
+
+    await provider.loadMoreScoreTrend();
+
+    expect(repository.requestedCursors, [null, 'cursor-2']);
+    expect(provider.progress!.scoreTrend.map((item) => item.attemptId), [
+      'old-1', 'old-2', 'new-1',
+    ]);
+    expect(provider.progress!.scoreTrendNextCursor, isNull);
+    expect(provider.isLoadingMoreScoreTrend, isFalse);
+  });
 }
+
+class _PagedAnalyticsRepository extends TestDataAnalyticsRepository {
+  _PagedAnalyticsRepository()
+    : super(testDataSource: AnalyticsTestDataSource());
+
+  final List<String?> requestedCursors = [];
+
+  @override
+  Future<AnalyticsProgress> getProgress(
+    AnalyticsTimeRange range, {
+    int limit = 50,
+    String? cursor,
+  }) async {
+    requestedCursors.add(cursor);
+    final base = await super.getProgress(range, limit: limit);
+    final points = cursor == null
+        ? [
+            _trend('old-1', 10, 590),
+            _trend('old-2', 20, 610),
+          ]
+        : [
+            _trend('old-2', 20, 610),
+            _trend('new-1', 30, 650),
+          ];
+    return AnalyticsProgress(
+      timeRange: range,
+      timezone: base.timezone,
+      asOf: base.asOf,
+      from: base.from,
+      lifetime: base.lifetime,
+      inRange: base.inRange,
+      learningStreakDays: base.learningStreakDays,
+      longestStreak: base.longestStreak,
+      scoreTrend: points,
+      scoreTrendNextCursor: cursor == null ? 'cursor-2' : null,
+      predictedToeicScore: base.predictedToeicScore,
+      weakAreas: base.weakAreas,
+      dailyActivity: base.dailyActivity,
+      updatedAt: base.updatedAt,
+      dailyActivityTruncated: base.dailyActivityTruncated,
+      isIllustrative: base.isIllustrative,
+      libraries: base.libraries,
+      fullScores: base.fullScores,
+      historyLiveFrom: base.historyLiveFrom,
+    );
+  }
+}
+
+AnalyticsScoreTrendPoint _trend(String id, int day, int score) =>
+    AnalyticsScoreTrendPoint(
+      attemptId: id,
+      completedAt: DateTime.utc(2026, 12, day),
+      scoreListening: score ~/ 2,
+      scoreReading: score ~/ 2,
+      totalScore: score,
+    );
 
 class _DelayedProgressAnalyticsRepository extends TestDataAnalyticsRepository {
   _DelayedProgressAnalyticsRepository()
@@ -54,7 +129,11 @@ class _DelayedProgressAnalyticsRepository extends TestDataAnalyticsRepository {
       Completer<AnalyticsProgress>();
 
   @override
-  Future<AnalyticsProgress> getProgress(AnalyticsTimeRange range) {
+  Future<AnalyticsProgress> getProgress(
+    AnalyticsTimeRange range, {
+    int limit = 50,
+    String? cursor,
+  }) {
     return progressCompleter.future;
   }
 }

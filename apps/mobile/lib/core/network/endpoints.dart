@@ -50,6 +50,9 @@ final class AuthEndpoints {
   /// POST /api/v1/auth/logout
   final String logout = 'auth/logout';
 
+  /// POST /api/v1/auth/change-password
+  final String changePassword = 'auth/change-password';
+
   /// GET /api/v1/users/me
   final String getCurrentUser = 'users/me';
 
@@ -63,7 +66,7 @@ final class AuthEndpoints {
   final String confirmAvatarUpload = 'users/me/avatar/confirm';
 }
 
-/// Vocabulary content, progress, grammar and learning-session endpoints.
+/// Vocabulary content, progress, grammar and Flashcard Session endpoints.
 final class LearningEndpoints {
   const LearningEndpoints();
 
@@ -102,24 +105,93 @@ final class LearningEndpoints {
   String completeLesson(String lessonId) =>
       'learning/lessons/${_pathSegment(lessonId, 'lessonId')}/complete';
 
-  /// POST /api/v1/learning/vocabulary-sessions
-  final String createVocabularySession = 'learning/vocabulary-sessions';
+  /// POST /api/v1/learning/flashcard-sessions
+  final String createFlashcardSession = 'learning/flashcard-sessions';
 
-  /// GET /api/v1/learning/vocabulary-sessions/:id
-  String vocabularySession(String sessionId) =>
-      'learning/vocabulary-sessions/${_pathSegment(sessionId, 'sessionId')}';
+  /// GET /api/v1/learning/flashcard-sessions/:id
+  String flashcardSession(String sessionId) =>
+      'learning/flashcard-sessions/${_pathSegment(sessionId, 'sessionId')}';
 
-  /// POST /api/v1/learning/vocabulary-sessions/:id/reviews
-  String reviewVocabularySession(String sessionId) =>
-      '${vocabularySession(sessionId)}/reviews';
+  /// POST /api/v1/learning/flashcard-sessions/:id/reviews
+  String reviewFlashcardSession(String sessionId) =>
+      '${flashcardSession(sessionId)}/reviews';
 
-  /// POST /api/v1/learning/vocabulary-sessions/:id/submit
-  String submitVocabularySession(String sessionId) =>
-      '${vocabularySession(sessionId)}/submit';
+  /// POST /api/v1/learning/flashcard-sessions/:id/submit
+  String submitFlashcardSession(String sessionId) =>
+      '${flashcardSession(sessionId)}/submit';
 
-  /// POST /api/v1/learning/vocabulary-sessions/:id/cancel
-  String cancelVocabularySession(String sessionId) =>
-      '${vocabularySession(sessionId)}/cancel';
+  /// POST /api/v1/learning/flashcard-sessions/:id/cancel
+  String cancelFlashcardSession(String sessionId) =>
+      '${flashcardSession(sessionId)}/cancel';
+
+  /// Student Vocabulary API. Ownership is derived by Backend from JWT.
+  final String studentVocabulary = 'learning/student-vocabulary';
+
+  /// GET /learning/student-vocabulary/topics/:id
+  String studentVocabularyTopic(String topicId) =>
+      '$studentVocabulary/topics/${_pathSegment(topicId, 'topicId')}';
+
+  /// GET /learning/student-vocabulary/topics/:id/words
+  String studentVocabularyWords(String topicId) =>
+      '${studentVocabularyTopic(topicId)}/words';
+
+  /// GET /learning/student-vocabulary/topics/:id/words/:wordId
+  String studentVocabularyWord(String topicId, String wordId) =>
+      '${studentVocabularyWords(topicId)}/${_pathSegment(wordId, 'wordId')}';
+
+  /// GET /learning/student-vocabulary/favorites/topics
+  final String studentVocabularyFavoriteTopics =
+      'learning/student-vocabulary/favorites/topics';
+
+  /// GET /learning/student-vocabulary/favorites/words
+  final String studentVocabularyFavoriteWords =
+      'learning/student-vocabulary/favorites/words';
+
+  /// GET /learning/student-vocabulary/recent
+  final String studentVocabularyRecent = 'learning/student-vocabulary/recent';
+
+  /// PUT /learning/student-vocabulary/topics/:id/visit
+  String visitStudentVocabularyTopic(String topicId) =>
+      '${studentVocabularyTopic(topicId)}/visit';
+
+  /// PUT /learning/student-vocabulary/topics/:id/words/:wordId/view
+  String viewStudentVocabularyWord(String topicId, String wordId) =>
+      '${studentVocabularyWord(topicId, wordId)}/view';
+
+  /// PUT/DELETE /learning/student-vocabulary/favorites/topics/:id
+  String studentVocabularyFavoriteTopic(String topicId) =>
+      '$studentVocabulary/favorites/topics/${_pathSegment(topicId, 'topicId')}';
+
+  /// PUT/DELETE /learning/student-vocabulary/favorites/words/:id
+  String studentVocabularyFavoriteWord(String wordId) =>
+      '$studentVocabulary/favorites/words/${_pathSegment(wordId, 'wordId')}';
+
+  /// DELETE /learning/student-vocabulary/recent/:id
+  String hideStudentVocabularyRecent(String topicId) =>
+      '$studentVocabulary/recent/${_pathSegment(topicId, 'topicId')}';
+
+  /// Personal Vocabulary API. Ownership is always derived from JWT subject.
+  /// GET/POST /api/v1/learning/personal/vocabulary-topics
+  final String listPersonalVocabularyTopics =
+      'learning/personal/vocabulary-topics';
+
+  /// GET/PATCH/DELETE /api/v1/learning/personal/vocabulary-topics/:id
+  String personalVocabularyTopic(String topicId) =>
+      '$listPersonalVocabularyTopics/${_pathSegment(topicId, 'topicId')}';
+
+  /// GET/POST /api/v1/learning/personal/vocabularies
+  final String listPersonalVocabularies = 'learning/personal/vocabularies';
+
+  /// GET/PATCH/DELETE /api/v1/learning/personal/vocabularies/:id
+  String personalVocabulary(String vocabularyId) =>
+      '$listPersonalVocabularies/${_pathSegment(vocabularyId, 'vocabularyId')}';
+
+  /// GET /api/v1/learning/personal/lessons
+  final String listPersonalLessons = 'learning/personal/lessons';
+
+  /// GET/PATCH/DELETE /api/v1/learning/personal/lessons/:id
+  String personalLesson(String lessonId) =>
+      '$listPersonalLessons/${_pathSegment(lessonId, 'lessonId')}';
 }
 
 /// TOEIC tests and attempt lifecycle endpoints.

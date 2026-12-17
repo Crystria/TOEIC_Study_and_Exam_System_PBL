@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { attemptElapsedSeconds, type ServerAttempt } from '../../lib/integration/attempt-contract';
@@ -96,9 +95,6 @@ export function ServerAttemptResult({
           <span>{started} (GMT+7)</span>
         </p>
         <div className="attempt-result-actions">
-          <Link className="attempt-result-button is-primary" href="#attempt-answers">
-            <Icon name="eye" width={17} /> Xem đáp án
-          </Link>
           <button
             type="button"
             className="attempt-result-button"
@@ -268,12 +264,14 @@ export function ServerAttemptResult({
                                 </span>
                               </span>
                               <span
-                                className={`attempt-answer-outcome ${correct === null ? 'is-unknown' : correct ? 'is-correct' : 'is-wrong'}`}
+                                className={`attempt-answer-outcome ${correct === null ? 'is-unknown' : !selected ? 'is-blank' : correct ? 'is-correct' : 'is-wrong'}`}
                                 role="img"
                                 aria-label={outcome}
                               >
                                 {correct === null ? (
                                   '?'
+                                ) : !selected ? (
+                                  'Bỏ trống'
                                 ) : (
                                   <Icon name={correct ? 'check' : 'close'} width={17} />
                                 )}

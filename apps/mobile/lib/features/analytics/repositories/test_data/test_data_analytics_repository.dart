@@ -20,8 +20,13 @@ class TestDataAnalyticsRepository implements AnalyticsRepository {
   void resetForUserScopeChange() => _scopeRevision++;
 
   @override
-  Future<AnalyticsProgress> getProgress(AnalyticsTimeRange range) =>
-      _runScoped(() => _testData.getProgress(range));
+  Future<AnalyticsProgress> getProgress(
+    AnalyticsTimeRange range, {
+    int limit = 50,
+    String? cursor,
+  }) => _runScoped(
+    () => _testData.getProgress(range, limit: limit, cursor: cursor),
+  );
 
   @override
   Future<AnalyticsHistoryPage> getScores({int page = 1, int size = 20}) {

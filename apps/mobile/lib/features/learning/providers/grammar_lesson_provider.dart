@@ -27,6 +27,7 @@ class GrammarLessonProvider extends ChangeNotifier {
   String? completionErrorMessage;
   int _loadRequestToken = 0;
   int _scopeRevision = 0;
+  bool isPersonalLesson = false;
 
   void resetForUserScopeChange() {
     _scopeRevision++;
@@ -38,7 +39,7 @@ class GrammarLessonProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadLesson(String id) async {
+  Future<void> loadLesson(String id, {bool isPersonal = false}) async {
     if (status == GrammarLessonFetchStatus.loading && lesson?.id == id) {
       return;
     }
@@ -52,9 +53,12 @@ class GrammarLessonProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final loadedLesson = await _repository.getGrammarLesson(id);
+      final loadedLesson = isPersonal
+          ? await _repository.getPersonalGrammarLesson(id)
+          : await _repository.getGrammarLesson(id);
       if (!_isCurrent(scopeRevision, requestToken, userIdAtStart)) return;
       lesson = loadedLesson;
+      isPersonalLesson = isPersonal;
       completionErrorMessage = null;
       status = GrammarLessonFetchStatus.loaded;
     } catch (error) {
@@ -77,7 +81,9 @@ class GrammarLessonProvider extends ChangeNotifier {
 
   Future<bool> markDone() async {
     final currentLesson = lesson;
-    if (status != GrammarLessonFetchStatus.loaded || currentLesson == null) {
+    if (isPersonalLesson ||
+        status != GrammarLessonFetchStatus.loaded ||
+        currentLesson == null) {
       return false;
     }
 

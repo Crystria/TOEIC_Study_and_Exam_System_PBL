@@ -152,7 +152,7 @@ class _MockTestSelectView extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${provider.tests.length} đề',
+                      '${provider.visibleTests.length} đề',
                       style: const TextStyle(
                         fontSize: 13,
                         color: AppColors.slate500,
@@ -179,11 +179,27 @@ class _MockTestSelectView extends StatelessWidget {
                   padding: EdgeInsets.all(32),
                   child: Center(child: Text('Chưa có đề thi khả dụng.')),
                 )
+              else if (provider.visibleTests.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Center(
+                    child: Text(
+                      provider.filter == TestFilter.fullTest
+                          ? 'Chưa có đề thi đủ 200 câu.'
+                          : 'Chưa có đề thi phù hợp.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.slate500,
+                      ),
+                    ),
+                  ),
+                )
               else
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
-                    children: provider.tests
+                    children: provider.visibleTests
                         .map(
                           (test) => Padding(
                             padding: const EdgeInsets.only(bottom: 12),
@@ -229,6 +245,14 @@ class _TestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Full Test chỉ xuất hiện nếu đề đủ 200 câu.
+    final showFullAction = test.supportsFullTest && filter != TestFilter.byPart;
+
+    // Đề đã public luôn được phép hiển thị lựa chọn luyện Part.
+    final showPartAction = filter != TestFilter.fullTest;
+
+    final isPartOnly = test.isPartOnly;
+
     return Card(
       color: Colors.white,
       elevation: 0,
@@ -241,52 +265,126 @@ class _TestCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              test.title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: AppColors.slate900,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${test.totalQuestions} câu · ${test.durationLabel} · Listening & Reading',
-              style: const TextStyle(fontSize: 12, color: AppColors.slate500),
-            ),
-            const SizedBox(height: 14),
-            if (filter == TestFilter.all)
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: onStartFull,
-                      child: const Text('Thi đầy đủ'),
-                    ),
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: isPartOnly
+                        ? AppColors.blueChipBg
+                        : AppColors.blueChipBg,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: onStartPart,
-                      child: const Text('Luyện theo Part'),
-                    ),
-                  ),
-                ],
-              )
-            else
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: filter == TestFilter.fullTest
-                      ? onStartFull
-                      : onStartPart,
-                  child: Text(
-                    filter == TestFilter.fullTest
-                        ? 'Chọn đề thi đầy đủ'
-                        : 'Chọn Part để luyện tập',
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.assignment_outlined,
+                        size: 19,
+                        color: AppColors.brand,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${test.totalQuestions}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.brand,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
+
+                const SizedBox(width: 12),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        test.title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.slate900,
+                        ),
+                      ),
+
+                      const SizedBox(height: 5),
+
+                      Text(
+                        isPartOnly
+                            ? 'Luyện theo Part · ${test.totalQuestions} câu'
+                            : '${test.totalQuestions} câu · ${test.durationLabel}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.slate500,
+                        ),
+                      ),
+
+                      if (isPartOnly) ...[
+                        const SizedBox(height: 5),
+                        const Text(
+                          'Chỉ khả dụng ở chế độ luyện theo Part',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.brand,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                const Icon(Icons.chevron_right_rounded, color: AppColors.brand),
+              ],
+            ),
+
+            if (showFullAction || showPartAction) ...[
+              const SizedBox(height: 14),
+
+              if (showFullAction && showPartAction)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: onStartFull,
+                        child: const Text('Thi đầy đủ'),
+                      ),
+                    ),
+
+                    const SizedBox(width: 10),
+
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: onStartPart,
+                        child: const Text('Luyện theo Part'),
+                      ),
+                    ),
+                  ],
+                )
+              else if (showPartAction)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: onStartPart,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Chọn Part để luyện tập'),
+                  ),
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: onStartFull,
+                    icon: const Icon(Icons.assignment_outlined),
+                    label: const Text('Chọn đề thi đầy đủ'),
+                  ),
+                ),
+            ],
           ],
         ),
       ),

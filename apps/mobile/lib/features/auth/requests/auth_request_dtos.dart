@@ -61,6 +61,24 @@ class ResendVerificationRequestDto {
   Map<String, dynamic> toJson() => {'email': email};
 }
 
+class ChangePasswordRequestDto {
+  const ChangePasswordRequestDto({
+    required this.currentPassword,
+    required this.newPassword,
+    required this.confirmPassword,
+  });
+
+  final String currentPassword;
+  final String newPassword;
+  final String confirmPassword;
+
+  Map<String, dynamic> toJson() => {
+    'currentPassword': currentPassword,
+    'newPassword': newPassword,
+    'confirmPassword': confirmPassword,
+  };
+}
+
 class UpdateProfileRequestDto {
   const UpdateProfileRequestDto({
     this.fullName,

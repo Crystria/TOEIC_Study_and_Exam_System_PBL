@@ -1,13 +1,10 @@
 // ignore_for_file: prefer_initializing_formals
+import 'package:dio/dio.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/network/endpoints.dart';
 import '../models/learning_dtos.dart';
 import '../requests/learning_request_dtos.dart';
-
-import 'package:dio/dio.dart';
-
-import '../models/vocabulary_session_dtos.dart';
-import '../requests/learning_session_requests.dart';
 
 /// Thin transport adapter for the existing Learning API.
 /// It performs HTTP + JSON-to-DTO mapping only; persistence and retry policy
@@ -127,85 +124,95 @@ class LearningApiService {
     );
   }
 
-  Future<VocabularySessionDto> createVocabularySession({
-    required CreateVocabularySessionRequestDto request,
+  Future<LearningPageDto<LearningGrammarLessonDto>> listPersonalGrammarLessons({
+    required LearningPageQueryDto query,
+  }) async {
+    final response = await _client.get<Object?>(
+      Endpoints.learning.listPersonalLessons,
+      queryParameters: query.toQueryParameters(),
+    );
+
+    return LearningPageDto<LearningGrammarLessonDto>.fromObject(
+      response.data,
+      parseItem: LearningGrammarLessonDto.fromObject,
+    );
+  }
+
+  Future<LearningGrammarLessonDto> getPersonalGrammarLesson(
+    String lessonId,
+  ) async {
+    final response = await _client.get<Object?>(
+      Endpoints.learning.personalLesson(lessonId),
+    );
+
+    return LearningGrammarLessonDto.fromObject(response.data);
+  }
+
+  Future<LearningGrammarLessonDto> createPersonalGrammarLesson({
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
     required String idempotencyKey,
   }) async {
     final key = idempotencyKey.trim();
 
     if (key.isEmpty) {
-      throw ArgumentError.value(
-        idempotencyKey,
-        'idempotencyKey',
-        'Idempotency key must not be empty.',
-      );
+      throw ArgumentError.value(idempotencyKey, 'idempotencyKey');
     }
 
     final response = await _client.post<Object?>(
-      Endpoints.learning.createVocabularySession,
-      data: request.toJson(),
+      Endpoints.learning.listPersonalLessons,
+      data: {
+        'lessonTitle': lessonTitle.trim(),
+        'category': category.trim(),
+        'contentMarkdown': contentMarkdown.trim(),
+      },
       options: Options(headers: <String, Object>{'Idempotency-Key': key}),
     );
 
-    final session = VocabularySessionDto.fromObject(response.data);
+    return LearningGrammarLessonDto.fromObject(response.data);
+  }
 
-    if (session.topicId != request.topicId || session.mode != request.mode) {
+  Future<LearningGrammarLessonDto> updatePersonalGrammarLesson({
+    required String lessonId,
+    required String lessonTitle,
+    required String category,
+    required String contentMarkdown,
+  }) async {
+    final response = await _client.patch<Object?>(
+      Endpoints.learning.personalLesson(lessonId),
+      data: {
+        'lessonTitle': lessonTitle.trim(),
+        'category': category.trim(),
+        'contentMarkdown': contentMarkdown.trim(),
+      },
+    );
+
+    final lesson = LearningGrammarLessonDto.fromObject(response.data);
+
+    if (lesson.lessonId != lessonId) {
       throw const FormatException(
-        'Created session does not match the requested topic and mode.',
+        'Personal grammar update returned a mismatched lesson ID.',
       );
     }
 
-    return session;
+    return lesson;
   }
 
-  Future<VocabularySessionDto> getVocabularySession(String sessionId) async {
-    final response = await _client.get<Object?>(
-      Endpoints.learning.vocabularySession(sessionId),
+  Future<void> deletePersonalGrammarLesson(String lessonId) async {
+    final response = await _client.delete<Object?>(
+      Endpoints.learning.personalLesson(lessonId),
     );
 
-    final session = VocabularySessionDto.fromObject(response.data);
-
-    if (session.sessionId != sessionId) {
-      throw const FormatException(
-        'Session response ID does not match the requested ID.',
-      );
-    }
-
-    return session;
-  }
-
-  Future<void> saveVocabularySessionReviews({
-    required String sessionId,
-    required SaveVocabularySessionReviewsRequestDto request,
-  }) async {
-    final response = await _client.post<Object?>(
-      Endpoints.learning.reviewVocabularySession(sessionId),
-      data: request.toJson(),
-    );
-
-    LearningSessionActionReceiptDto.fromObject(response.data);
-  }
-
-  Future<VocabularySessionResultDto> submitVocabularySession({
-    required String sessionId,
-    required SubmitVocabularySessionRequestDto request,
-  }) async {
-    final response = await _client.post<Object?>(
-      Endpoints.learning.submitVocabularySession(sessionId),
-      data: request.toJson(),
-    );
-
-    return VocabularySessionResultDto.fromObject(
+    final result = learningJsonMap(
       response.data,
-      expectedSessionId: sessionId,
-    );
-  }
-
-  Future<void> cancelVocabularySession(String sessionId) async {
-    final response = await _client.post<Object?>(
-      Endpoints.learning.cancelVocabularySession(sessionId),
+      context: 'Personal grammar delete receipt',
     );
 
-    LearningSessionActionReceiptDto.fromObject(response.data);
+    if (result['success'] != true || result['id'] != lessonId) {
+      throw const FormatException(
+        'Personal grammar delete receipt is invalid.',
+      );
+    }
   }
 }

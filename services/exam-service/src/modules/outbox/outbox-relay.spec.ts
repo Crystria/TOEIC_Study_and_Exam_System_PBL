@@ -61,7 +61,9 @@ describe('Exam outbox relay', () => {
     expect(tx.outboxEvent.update.mock.calls[0][0].data.deadLetteredAt).toBeInstanceOf(Date);
   });
   it('publishes the stored V2 envelope with its original ID', async () => {
-    const envelope = goldenEvents[0].data;
+    const fixture = goldenEvents.find((event) => event.name === 'full-completed');
+    if (!fixture) throw new Error('Missing full-completed event fixture');
+    const envelope = fixture.data;
     const { relay, tx, messaging } = setup(envelope.eventType);
     tx.$queryRaw.mockResolvedValue([
       {

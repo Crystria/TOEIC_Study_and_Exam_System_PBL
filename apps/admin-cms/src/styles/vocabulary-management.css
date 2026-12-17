@@ -1,0 +1,484 @@
+.vw-api-vocabulary {
+  container: vocabulary-management / inline-size;
+}
+
+.vw-api-vocabulary > .api-success {
+  margin: 0;
+}
+
+.vw-api-warehouse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.vw-list-search-actions {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.api-root .api-search-form.vw-search {
+  display: grid;
+  width: min(100%, 365px);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.api-root .vw-list-search-actions .api-search-form.vw-search {
+  width: 365px;
+  max-width: 100%;
+  flex: 1 1 255px;
+}
+
+.api-root :is(.api-search-form.vw-search .api-field, .vw-warehouse-filter) {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.api-root .vw-warehouse-filter {
+  margin: 0;
+}
+
+.api-root :is(.api-search-form.vw-search :is(input, button), .vw-warehouse-filter select) {
+  height: 40px;
+  min-height: 40px;
+  border-color: var(--cms-control-line);
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+
+.api-root .api-search-form.vw-search button {
+  padding: 8px 12px;
+  border-color: var(--vw-line);
+  background: var(--vw-subtle);
+  color: var(--cms-ink);
+  font-weight: 650;
+}
+
+.api-root .api-search-form.vw-search button:hover {
+  background: var(--vw-accent-soft);
+  color: var(--vw-accent);
+}
+
+.api-root :is(.api-search-form.vw-search input, .vw-warehouse-filter select) {
+  font-weight: 400;
+}
+
+.api-root .vw-section-heading :is(.vw-search, .vw-search .api-field, .vw-warehouse-filter) {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+}
+
+.vw-api-warehouse .vw-warehouse-filter {
+  flex: 1 1 160px;
+}
+
+.api-root .vw-section-heading .vw-list-search-actions .api-search-form.vw-search {
+  flex: 2 1 365px;
+}
+
+.api-root .vw-section-heading :is(.vw-search input, .vw-warehouse-filter select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.vw-section-heading .vw-search .api-field svg {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  width: 18px;
+  transform: translateY(-50%);
+  color: var(--vw-muted);
+  pointer-events: none;
+}
+
+.api-root .vw-section-heading .vw-search input[type='search'] {
+  padding-left: 39px;
+}
+
+.api-root .vw-section-heading .api-search-form.vw-search button {
+  padding-inline: 18px;
+  border-color: transparent;
+  background: #245fe5;
+  color: white;
+  white-space: nowrap;
+}
+
+.api-root .vw-section-heading .api-search-form.vw-search button:hover {
+  background: #194bc1;
+}
+
+@container topic-workspace (max-width: 680px) {
+  .api-root .vw-topic-list .vw-section-heading > :is(.vw-list-search-actions, .vw-search) {
+    width: 100%;
+  }
+}
+
+@container vocabulary-management (max-width: 860px) {
+  .vw-api-warehouse .vw-list-search-actions {
+    width: 100%;
+  }
+}
+
+.vw-api-heading-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+@container (min-width: 561px) {
+  :is(.vw-api-warehouse, .vw-topic-list) > .vw-section-heading > .vw-api-heading-title {
+    min-height: 40px;
+    align-self: flex-end;
+  }
+}
+
+.vw-api-word-row {
+  grid-template-columns: auto minmax(112px, 0.85fr) minmax(0, 1.15fr) auto;
+  grid-template-areas: 'marker word definition actions';
+}
+
+.vw-api-word-row .vw-list-marker {
+  grid-area: marker;
+}
+
+.vw-api-word-row .vw-list-copy {
+  grid-area: word;
+}
+
+.vw-api-word-row .vw-row-actions {
+  grid-area: actions;
+}
+
+.vw-inline-word-details {
+  min-width: 0;
+  grid-column: 1 / -1;
+  padding-top: 12px;
+  border-top: 1px solid var(--vw-line);
+}
+
+.cms-main .cms-vocabulary-icon-action[aria-expanded='true'] {
+  border-color: var(--cms-link);
+  background: var(--cms-blue-surface);
+}
+
+.vw-word-heading,
+.vw-api-word-meta {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.vw-word-heading {
+  gap: 3px 10px;
+}
+
+.vw-api-word-meta {
+  gap: 4px 7px;
+  color: var(--vw-muted);
+  font-size: 0.8125rem;
+}
+
+.vw-api-word-meta:empty {
+  display: none;
+}
+
+.vw-word-topic-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vw-word-topic-links > li {
+  min-width: 0;
+}
+
+.vw-api-word-topic {
+  display: block;
+  width: fit-content;
+  margin-top: 3px;
+  color: var(--vw-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.vw-api-word-topic[href] {
+  color: var(--vw-accent);
+}
+
+.vw-api-pos {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--vw-accent-soft);
+  color: var(--vw-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.vw-api-word-definition {
+  display: -webkit-box;
+  overflow: hidden;
+  grid-area: definition;
+  color: var(--vw-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.vw-api-vocabulary .vw-api-detail-link {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 3px;
+  border-radius: 7px;
+  color: var(--vw-accent);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.vw-api-detail-link svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.vw-api-detail-link:hover {
+  background: var(--vw-accent-soft);
+}
+
+.vw-api-empty {
+  display: flex;
+  min-height: 100px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px;
+  border: 1px dashed var(--vw-line);
+  border-radius: 12px;
+  background: var(--vw-subtle);
+}
+
+.vw-api-intake {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.vw-api-intake-intro,
+.vw-api-dialog-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.vw-api-intake-intro {
+  flex: 1 1 248px;
+}
+
+.vw-api-intake-intro .vw-list-marker,
+.vw-api-dialog-intro .vw-list-marker {
+  flex: none;
+}
+
+.api-root .vw-api-intake-intro h2,
+.vw-api-saved-title {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.vw-api-workbook {
+  min-width: 0;
+  flex: 1 1 465px;
+}
+
+.vw-api-workbook:has(> .api-actions:only-child) {
+  flex: 0 1 auto;
+}
+
+.vw-api-workbook .cms-vocabulary-import-topic {
+  max-width: none;
+}
+
+.vw-api-workbook .api-field {
+  margin: 0;
+  color: var(--cms-ink);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.vw-api-workbook .api-field input {
+  min-height: 40px;
+  border-color: var(--cms-control-line);
+  border-radius: 10px;
+  font-weight: 400;
+}
+
+.vw-api-workbook .api-field input[aria-invalid='true'] {
+  border-color: light-dark(#c33232, #fca5a5);
+}
+
+.vw-api-workbook > .api-actions {
+  margin: 10px 0 0;
+}
+
+.vw-api-workbook > .api-actions:only-child {
+  margin-top: 0;
+}
+
+.vw-api-pending.cms-vocabulary-pending {
+  margin: 0;
+}
+
+.vw-api-pending .vw-section-heading {
+  margin-bottom: 12px;
+}
+
+.vw-api-entry-dialog.cms-vocabulary-dialog {
+  width: min(680px, calc(100% - 24px));
+  border-radius: 18px;
+}
+
+.vw-api-dialog-intro {
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--vw-line);
+}
+
+.vw-api-entry-dialog .api-field {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.vw-api-entry-dialog .api-field :is(input, textarea) {
+  font-weight: 400;
+}
+
+.vw-api-saved-title {
+  font-size: 1rem;
+}
+
+.vw-api-record-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 0;
+}
+
+.vw-inline-word-details .vw-api-record-fields {
+  margin: 0;
+}
+
+.vw-api-record-fields > div {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--vw-line);
+  border-radius: 10px;
+  background: var(--vw-subtle);
+}
+
+.vw-api-record-fields [data-field='topicId'],
+.vw-api-record-fields [data-field='definition'] {
+  grid-column: 1 / -1;
+}
+
+.vw-api-record-fields dt {
+  margin-bottom: 5px;
+  color: var(--vw-muted);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.vw-api-record-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.vw-api-editor {
+  width: min(100%, 900px);
+}
+
+.vw-api-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.vw-api-editor-fields > * {
+  grid-column: 1 / -1;
+}
+
+.vw-api-editor-fields > [data-field='word'],
+.vw-api-editor-fields > [data-field='partOfSpeech'],
+.vw-api-editor-fields > [data-field='phonetic'] {
+  grid-column: auto;
+}
+
+.vw-api-editor .api-field {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.vw-api-editor .api-field :is(input, select, textarea) {
+  min-height: 42px;
+  border-color: var(--cms-control-line);
+  border-radius: 10px;
+  font-weight: 400;
+}
+
+.vw-api-editor .api-field textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.vw-api-editor .api-actions {
+  justify-content: flex-end;
+  margin-bottom: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--vw-line);
+}
+
+@container vocabulary-management (max-width: 720px) {
+  .vw-api-word-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'marker word actions' 'marker definition actions';
+    row-gap: 3px;
+  }
+}
+
+@container vocabulary-management (max-width: 560px) {
+  .vw-api-word-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'marker word' 'marker definition' 'actions actions';
+  }
+
+  .vw-api-word-row .vw-list-row-actions {
+    margin-top: 5px;
+  }
+}
+
+@container vocabulary-management (max-width: 480px) {
+  .vw-api-record-fields,
+  .vw-api-editor-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
