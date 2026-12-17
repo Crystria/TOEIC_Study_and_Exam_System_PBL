@@ -44,6 +44,55 @@ void main() {
     expect(repository.submitCalls, 1);
   });
 
+  test('reports the actual context when a same-topic session has a different scope and mode', () async {
+    final activeSession = _fixture(
+      scope: 'PERSONAL',
+      mode: FlashcardSessionMode.review,
+    );
+    final repository = _FakeFlashcardSessionRepository(
+      activeSession: activeSession,
+    );
+    final provider = FlashcardSessionProvider(repository: repository);
+
+    await provider.startSession(
+      topicId: _uuid(100),
+      mode: FlashcardSessionMode.newWords,
+      scope: 'SHARED',
+      limit: 5,
+    );
+
+    expect(provider.resumedExistingSession, isTrue);
+    expect(provider.resumedWithDifferentContext, isTrue);
+    expect(provider.topicId, _uuid(100));
+    expect(provider.mode, FlashcardSessionMode.review);
+    expect(provider.scope, 'PERSONAL');
+    expect(provider.requestedMode, FlashcardSessionMode.newWords);
+    expect(provider.requestedScope, 'SHARED');
+    expect(provider.requestedLimit, 5);
+    expect(provider.cards, hasLength(2));
+  });
+
+  test('does not label a restored session with the newly selected topic', () async {
+    final activeSession = _fixture(topicId: _uuid(999));
+    final repository = _FakeFlashcardSessionRepository(
+      activeSession: activeSession,
+    );
+    final provider = FlashcardSessionProvider(repository: repository);
+
+    await provider.startSession(
+      topicId: _uuid(100),
+      topicName: 'Topic requested',
+      mode: FlashcardSessionMode.newWords,
+      limit: 2,
+    );
+
+    expect(provider.resumedExistingSession, isTrue);
+    expect(provider.resumedWithDifferentContext, isTrue);
+    expect(provider.topicId, _uuid(999));
+    expect(provider.topicName, isEmpty);
+    expect(provider.requestedTopicId, _uuid(100));
+  });
+
   test('records a successful Session review in the local daily-goal cache', () async {
     final repository = _FakeFlashcardSessionRepository();
     final localState = _RecordingLearningLocalStateRepository();
@@ -103,11 +152,10 @@ class _RecordingLearningLocalStateRepository implements LearningLocalStateReposi
 }
 
 class _FakeFlashcardSessionRepository implements FlashcardSessionRepository {
-  _FakeFlashcardSessionRepository() {
-    session = _fixture();
-  }
+  _FakeFlashcardSessionRepository({FlashcardSessionDto? activeSession})
+    : session = activeSession ?? _fixture();
 
-  late final FlashcardSessionDto session;
+  final FlashcardSessionDto session;
   final List<FlashcardSessionReviewRequestDto> savedReviews = [];
   int submitCalls = 0;
   bool _completed = false;
@@ -158,8 +206,10 @@ class _FakeFlashcardSessionRepository implements FlashcardSessionRepository {
 FlashcardSessionDto _fixture({
   FlashcardSessionStatus status = FlashcardSessionStatus.inProgress,
   FlashcardSessionResultDto? result,
+  String topicId = '00000000-0000-4000-8000-000000000100',
+  String scope = 'SHARED',
+  FlashcardSessionMode mode = FlashcardSessionMode.newWords,
 }) {
-  const topicId = '00000000-0000-4000-8000-000000000100';
   final words = List.generate(2, (index) => LearningVocabularyDto(
     vocabularyId: _uuid(index + 1),
     topicId: topicId,
@@ -183,8 +233,8 @@ FlashcardSessionDto _fixture({
   return FlashcardSessionDto(
     sessionId: _uuid(500),
     topicId: topicId,
-    scope: 'SHARED',
-    mode: FlashcardSessionMode.newWords,
+    scope: scope,
+    mode: mode,
     status: status,
     startedAt: DateTime.utc(2026, 12, 17),
     expiresAt: DateTime.utc(2026, 12, 18),

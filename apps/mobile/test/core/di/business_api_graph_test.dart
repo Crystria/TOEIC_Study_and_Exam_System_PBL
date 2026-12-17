@@ -11,7 +11,7 @@ import 'package:toeic_mobile/core/storage/vocabulary_progress_storage.dart';
 import 'package:toeic_mobile/features/auth/repositories/api_auth_repository.dart';
 import 'package:toeic_mobile/features/learning/data_sources/local/learning_local_data_source.dart';
 import 'package:toeic_mobile/features/learning/repositories/learning_repository.dart';
-import 'package:toeic_mobile/features/learning/repositories/api_learning_session_repository.dart';
+import 'package:toeic_mobile/features/learning/repositories/api_flashcard_session_repository.dart';
 import 'package:toeic_mobile/features/analytics/repositories/analytics_repository.dart';
 import 'package:toeic_mobile/features/mock_test/repositories/api_mock_test_repository.dart';
 import 'package:toeic_mobile/features/mock_test/repositories/api_mock_test_attempt_repository.dart';
@@ -40,8 +40,8 @@ void main() {
     expect(graph.authRepository, isA<ApiAuthRepository>());
     expect(graph.learningRepository, isA<ApiLearningRepository>());
     expect(
-      graph.learningSessionRepository,
-      isA<ApiLearningSessionRepository>(),
+      graph.flashcardSessionRepository,
+      isA<ApiFlashcardSessionRepository>(),
     );
     expect(graph.analyticsRepository, isA<ApiAnalyticsRepository>());
     expect(graph.mockTestRepository, isA<ApiMockTestRepository>());
@@ -72,8 +72,8 @@ void main() {
     expect(graph.authRepository, isA<ApiAuthRepository>());
     expect(graph.learningRepository, isA<ApiLearningRepository>());
     expect(
-      graph.learningSessionRepository,
-      isA<ApiLearningSessionRepository>(),
+      graph.flashcardSessionRepository,
+      isA<ApiFlashcardSessionRepository>(),
     );
     expect(graph.analyticsRepository, isA<ApiAnalyticsRepository>());
     expect(graph.mockTestRepository, isA<ApiMockTestRepository>());

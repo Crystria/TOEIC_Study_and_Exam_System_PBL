@@ -15,13 +15,10 @@ import '../../features/learning/data_sources/remote/api_learning_data_source.dar
 import '../../features/learning/data_sources/remote/api_student_vocabulary_data_source.dart';
 import '../../features/learning/repositories/api_flashcard_session_repository.dart';
 import '../../features/learning/repositories/api_personal_vocabulary_repository.dart';
-import '../../features/learning/repositories/api_learning_session_repository.dart';
 import '../../features/learning/repositories/flashcard_session_journal.dart';
 import '../../features/learning/repositories/flashcard_session_repository.dart';
 import '../../features/learning/repositories/learning_local_state_repository.dart';
 import '../../features/learning/repositories/learning_repository.dart';
-import '../../features/learning/repositories/learning_session_journal.dart';
-import '../../features/learning/repositories/learning_session_repository.dart';
 import '../../features/learning/repositories/personal_vocabulary_repository.dart';
 import '../../features/learning/repositories/personal_content_journal.dart';
 import '../../features/learning/repositories/student_vocabulary_repository.dart';
@@ -49,7 +46,6 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
     required this.learningRepository,
     required this.studentVocabularyRepository,
     required this.learningLocalStateRepository,
-    required this.learningSessionRepository,
     required this.flashcardSessionRepository,
     required this.personalVocabularyRepository,
     required this.analyticsRepository,
@@ -106,11 +102,6 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       currentUserId: currentUserId,
     );
 
-    final learningSessionRepository = ApiLearningSessionRepository(
-      remoteDataSource: learningRemoteDataSource,
-      currentUserId: currentUserId,
-      journal: LearningSessionJournal(),
-    );
     final flashcardSessionRepository = ApiFlashcardSessionRepository(
       remoteDataSource: ApiFlashcardSessionDataSource(
         service: FlashcardSessionApiService(client: app.apiClient),
@@ -158,7 +149,6 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       learningRepository: learningRepository,
       studentVocabularyRepository: studentVocabularyRepository,
       learningLocalStateRepository: learningLocalStateRepository,
-      learningSessionRepository: learningSessionRepository,
       flashcardSessionRepository: flashcardSessionRepository,
       personalVocabularyRepository: personalVocabularyRepository,
       analyticsRepository: analyticsRepository,
@@ -181,9 +171,6 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
 
   @override
   final LearningLocalStateRepository learningLocalStateRepository;
-
-  @override
-  final LearningSessionRepository learningSessionRepository;
 
   @override
   final FlashcardSessionRepository flashcardSessionRepository;

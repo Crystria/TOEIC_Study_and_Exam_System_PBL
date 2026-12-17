@@ -7,7 +7,6 @@ import 'package:toeic_mobile/features/learning/data_sources/test_data/learning_t
 import 'package:toeic_mobile/features/learning/data_sources/test_data/test_data_student_vocabulary_data_source.dart';
 import 'package:toeic_mobile/features/learning/providers/grammar_lesson_provider.dart';
 import 'package:toeic_mobile/features/learning/providers/grammar_list_provider.dart';
-import 'package:toeic_mobile/features/learning/providers/vocabulary_provider.dart';
 import 'package:toeic_mobile/features/learning/providers/vocabulary_topic_provider.dart';
 import 'package:toeic_mobile/features/learning/repositories/learning_local_state_repository.dart';
 import 'package:toeic_mobile/features/learning/repositories/student_vocabulary_repository.dart';
@@ -38,7 +37,7 @@ void main() {
     });
 
     test(
-      'loads fixture-backed content through the Repository into Providers',
+      'loads fixture-backed content through Repositories and Providers',
       () async {
         const userId = 'offline-test-user';
         final localDataSource = _createLocalDataSource(userId);
@@ -58,11 +57,6 @@ void main() {
           ),
           currentUserId: () => userId,
         );
-        final vocabularyProvider = VocabularyProvider(
-          repository: repository,
-          localStateRepository: localStateRepository,
-          currentUserId: () => userId,
-        );
         final vocabularyTopicsProvider = VocabularyTopicsProvider(
           repository: repository,
           studentVocabularyRepository: studentVocabularyRepository,
@@ -78,27 +72,21 @@ void main() {
           localStateRepository: localStateRepository,
           currentUserId: () => userId,
         );
-        addTearDown(vocabularyProvider.dispose);
         addTearDown(vocabularyTopicsProvider.dispose);
         addTearDown(grammarListProvider.dispose);
         addTearDown(grammarLessonProvider.dispose);
 
-        await vocabularyProvider.loadTopic('t1');
+        final topicVocabulary = await repository.getVocabularies(topicId: 't1');
         await vocabularyTopicsProvider.loadTopics();
         await grammarListProvider.loadLessons();
         await grammarLessonProvider.loadLesson('g1');
 
-        expect(vocabularyProvider.status, VocabularyStatus.loaded);
-        expect(vocabularyProvider.queue, hasLength(3));
-        expect(vocabularyProvider.queue.map((item) => item.id).toList(), [
+        expect(topicVocabulary, hasLength(3));
+        expect(topicVocabulary.map((item) => item.id).toList(), [
           't1-v1',
           't1-v2',
           't1-v3',
         ]);
-        expect(
-          vocabularyProvider.queue.map((item) => item.masteryGrade).toList(),
-          [5, 3, 1],
-        );
         expect(vocabularyTopicsProvider.status, TopicsStatus.loaded);
         expect(vocabularyTopicsProvider.topics, hasLength(2));
         expect(vocabularyTopicsProvider.topics.first.total, 20);

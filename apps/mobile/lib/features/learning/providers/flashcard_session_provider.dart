@@ -44,6 +44,11 @@ class FlashcardSessionProvider extends ChangeNotifier {
   FlashcardSessionMode? mode;
   String scope = 'SHARED';
   int limit = 10;
+  String? requestedTopicId;
+  FlashcardSessionMode? requestedMode;
+  String requestedScope = 'SHARED';
+  int requestedLimit = 10;
+  bool resumedExistingSession = false;
   String? message;
   List<LearningVocabularyDto> cards = const [];
   List<FlashcardSessionQuestionDto> questions = const [];
@@ -53,6 +58,11 @@ class FlashcardSessionProvider extends ChangeNotifier {
   bool isSavingReview = false;
   final Map<String, int> _reviews = <String, int>{};
   final Map<String, String> _answers = <String, String>{};
+
+  bool get resumedWithDifferentContext => resumedExistingSession &&
+      (topicId != requestedTopicId ||
+          mode != requestedMode ||
+          scope != requestedScope);
 
   int get ratedCount => _reviews.length;
   int get answeredCount => _answers.length;
@@ -78,12 +88,16 @@ class FlashcardSessionProvider extends ChangeNotifier {
   }) async {
     if (limit < 1 || limit > 50) throw ArgumentError.value(limit, 'limit');
     final revision = ++_scopeRevision;
+    _clearState();
+    requestedTopicId = topicId;
+    requestedMode = mode;
+    requestedScope = scope;
+    requestedLimit = limit;
     this.topicId = topicId;
     this.topicName = topicName;
     this.mode = mode;
     this.scope = scope;
     this.limit = limit;
-    _clearState();
 
     if (!_repository.isAvailable) {
       status = FlashcardSessionUiStatus.unavailable;
@@ -108,12 +122,12 @@ class FlashcardSessionProvider extends ChangeNotifier {
           scope: scope,
         );
         if (!_isCurrent(revision)) return;
-      } else if (session.topicId != topicId) {
-        // The user already has a different active session. Resume it rather
-        // than creating a second transaction under the same account. Do not
-        // attach the requested topic's label to the resumed session's words.
-        this.topicName = '';
-        message = 'Đang khôi phục Flashcard Session chưa hoàn tất của bạn.';
+      } else {
+        // A user may have one active transaction only. Resume that transaction
+        // and surface its true topic/scope/mode instead of presenting it as the
+        // configuration just selected in the start dialog.
+        resumedExistingSession = true;
+        if (session.topicId != topicId) this.topicName = '';
       }
       await _applySession(session, revision);
     } catch (error) {
@@ -395,6 +409,11 @@ class FlashcardSessionProvider extends ChangeNotifier {
     mode = null;
     scope = 'SHARED';
     limit = 10;
+    requestedTopicId = null;
+    requestedMode = null;
+    requestedScope = 'SHARED';
+    requestedLimit = 10;
+    resumedExistingSession = false;
     notifyListeners();
   }
 
@@ -438,6 +457,7 @@ class FlashcardSessionProvider extends ChangeNotifier {
     questionIndex = 0;
     isSavingReview = false;
     message = null;
+    resumedExistingSession = false;
     _reviews.clear();
     _answers.clear();
   }

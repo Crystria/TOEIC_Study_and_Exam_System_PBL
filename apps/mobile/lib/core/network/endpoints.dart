@@ -63,7 +63,7 @@ final class AuthEndpoints {
   final String confirmAvatarUpload = 'users/me/avatar/confirm';
 }
 
-/// Vocabulary content, progress, grammar and learning-session endpoints.
+/// Vocabulary content, progress, grammar and Flashcard Session endpoints.
 final class LearningEndpoints {
   const LearningEndpoints();
 
@@ -101,25 +101,6 @@ final class LearningEndpoints {
   /// POST /api/v1/learning/lessons/:id/complete
   String completeLesson(String lessonId) =>
       'learning/lessons/${_pathSegment(lessonId, 'lessonId')}/complete';
-
-  /// POST /api/v1/learning/vocabulary-sessions
-  final String createVocabularySession = 'learning/vocabulary-sessions';
-
-  /// GET /api/v1/learning/vocabulary-sessions/:id
-  String vocabularySession(String sessionId) =>
-      'learning/vocabulary-sessions/${_pathSegment(sessionId, 'sessionId')}';
-
-  /// POST /api/v1/learning/vocabulary-sessions/:id/reviews
-  String reviewVocabularySession(String sessionId) =>
-      '${vocabularySession(sessionId)}/reviews';
-
-  /// POST /api/v1/learning/vocabulary-sessions/:id/submit
-  String submitVocabularySession(String sessionId) =>
-      '${vocabularySession(sessionId)}/submit';
-
-  /// POST /api/v1/learning/vocabulary-sessions/:id/cancel
-  String cancelVocabularySession(String sessionId) =>
-      '${vocabularySession(sessionId)}/cancel';
 
   /// POST /api/v1/learning/flashcard-sessions
   final String createFlashcardSession = 'learning/flashcard-sessions';

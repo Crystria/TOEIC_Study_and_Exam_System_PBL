@@ -1,13 +1,11 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../theme/app_colors.dart';
 import '../../models/student_vocabulary_models.dart';
 import '../../providers/student_vocabulary_library_provider.dart';
+import '../../widgets/vocabulary_audio_button.dart';
 
 class VocabularyWordDetailScreen extends StatefulWidget {
   const VocabularyWordDetailScreen({
@@ -220,7 +218,7 @@ class _VocabularyWordDetailScreenState
                 if (word.audioUrl != null) ...[
                   const SizedBox(height: 12),
                   AppCard(
-                    child: _AudioPlaybackButton(
+                    child: VocabularyAudioButton(
                       key: ValueKey(word.audioUrl),
                       url: word.audioUrl!,
                       word: word.word,
@@ -241,124 +239,6 @@ class _VocabularyWordDetailScreenState
             ),
     );
   }
-}
-
-class _AudioPlaybackButton extends StatefulWidget {
-  const _AudioPlaybackButton({
-    super.key,
-    required this.url,
-    required this.word,
-  });
-
-  final String url;
-  final String word;
-
-  @override
-  State<_AudioPlaybackButton> createState() => _AudioPlaybackButtonState();
-}
-
-class _AudioPlaybackButtonState extends State<_AudioPlaybackButton> {
-  final AudioPlayer _player = AudioPlayer();
-  StreamSubscription<PlayerState>? _subscription;
-  bool _playing = false;
-  bool _loading = false;
-  String? _loadedUrl;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _subscription = _player.playerStateStream.listen((state) {
-      if (!mounted) return;
-      setState(() {
-        _playing = state.playing;
-        if (state.processingState == ProcessingState.completed) {
-          _playing = false;
-        }
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _subscription?.cancel();
-    _player.dispose();
-    super.dispose();
-  }
-
-  Future<void> _toggle() async {
-    if (_loading) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      if (_player.playing) {
-        await _player.pause();
-      } else {
-        if (_loadedUrl != widget.url) {
-          await _player.setUrl(widget.url);
-          _loadedUrl = widget.url;
-        }
-        if (_player.processingState == ProcessingState.completed) {
-          await _player.seek(Duration.zero);
-        }
-        unawaited(
-          _player.play().catchError((Object error) {
-            if (!mounted) return;
-            setState(() {
-              _playing = false;
-              _error =
-                  'Không thể phát âm thanh. Bạn vẫn có thể học qua văn bản.';
-            });
-          }),
-        );
-      }
-    } catch (_) {
-      _error = 'Không thể phát âm thanh. Bạn vẫn có thể học qua văn bản.';
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          IconButton.filled(
-            onPressed: _loading ? null : _toggle,
-            icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Nghe phát âm: ${widget.word}',
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppColors.slate900,
-              ),
-            ),
-          ),
-          if (_loading)
-            const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-        ],
-      ),
-      if (_error != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            _error!,
-            style: const TextStyle(color: AppColors.danger, fontSize: 12),
-          ),
-        ),
-    ],
-  );
 }
 
 class _SectionLabel extends StatelessWidget {

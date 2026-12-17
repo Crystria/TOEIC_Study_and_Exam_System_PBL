@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../shared/widgets/app_card.dart';
@@ -9,6 +6,7 @@ import '../../../../theme/app_colors.dart';
 import '../../models/flashcard_session_dtos.dart';
 import '../../models/learning_dtos.dart';
 import '../../providers/flashcard_session_provider.dart';
+import '../../widgets/vocabulary_audio_button.dart';
 import 'flashcard_session_result_screen.dart';
 
 class FlashcardSessionScreen extends StatefulWidget {
@@ -97,9 +95,9 @@ class _FlashcardSessionScreenState extends State<FlashcardSessionScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         title: Text(
-          provider.topicId == null || provider.topicId == widget.topicId
-              ? widget.topicName
-              : 'Tiếp tục Flashcard Session',
+          provider.resumedWithDifferentContext || provider.topicId != widget.topicId
+              ? 'Tiếp tục Flashcard Session'
+              : widget.topicName,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -204,11 +202,7 @@ class _FlashcardSessionScreenState extends State<FlashcardSessionScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
-        if (provider.topicId != widget.topicId)
-          const AppCard(
-            color: AppColors.warningBg,
-            child: Text('Tài khoản đang có một Flashcard Session từ chủ đề khác chưa hoàn tất. Bạn đang khôi phục Session đó thay vì tạo Session thứ hai.', style: TextStyle(fontSize: 12, color: AppColors.slate700, height: 1.4)),
-          ),
+        if (provider.resumedExistingSession) _buildResumedSessionSummary(provider),
         Row(
           children: [
             const Expanded(child: Text('Giai đoạn 1 · Ôn từng Flashcard', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.slate700))),
@@ -278,6 +272,80 @@ class _FlashcardSessionScreenState extends State<FlashcardSessionScreen> {
     );
   }
 
+  Widget _buildResumedSessionSummary(FlashcardSessionProvider provider) {
+    final modeLabel = switch (provider.mode) {
+      FlashcardSessionMode.newWords => 'Từ mới (NEW)',
+      FlashcardSessionMode.review => 'Ôn tập (REVIEW)',
+      null => 'Không xác định',
+    };
+    final scopeLabel = provider.scope == 'PERSONAL' ? 'Cá nhân' : 'Chia sẻ';
+    final actualTopicLabel = provider.topicId == widget.topicId
+        ? widget.topicName
+        : (provider.topicId ?? 'Không xác định');
+    final requestedModeLabel = switch (provider.requestedMode) {
+      FlashcardSessionMode.newWords => 'Từ mới (NEW)',
+      FlashcardSessionMode.review => 'Ôn tập (REVIEW)',
+      null => 'Không xác định',
+    };
+    final requestedScopeLabel =
+        provider.requestedScope == 'PERSONAL' ? 'Cá nhân' : 'Chia sẻ';
+    final hasDifferentContext = provider.resumedWithDifferentContext;
+
+    return AppCard(
+      color: AppColors.warningBg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            hasDifferentContext
+                ? 'Đang tiếp tục phiên học chưa hoàn tất'
+                : 'Đã khôi phục phiên học chưa hoàn tất',
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              color: AppColors.slate900,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Chủ đề thực tế: $actualTopicLabel. '
+            'Phiên thực tế: $scopeLabel · $modeLabel · '
+            '${provider.cards.length} thẻ. '
+            'Lựa chọn vừa chọn: $requestedScopeLabel · '
+            '$requestedModeLabel · ${provider.requestedLimit} thẻ.',
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.slate700,
+              height: 1.4,
+            ),
+          ),
+          if (provider.topicId != widget.topicId) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'Phiên đang hoạt động thuộc một chủ đề khác với chủ đề bạn vừa chọn. '
+              'Ứng dụng tiếp tục phiên cũ để không tạo giao dịch học thứ hai.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.slate700,
+                height: 1.4,
+              ),
+            ),
+          ] else if (hasDifferentContext) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'Phiên đang hoạt động có chủ đề, chế độ hoặc phạm vi khác với lựa chọn vừa chọn. '
+              'Thông tin bên trên phản ánh phiên thực tế trên máy chủ.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.slate700,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Future<void> _saveQuality(FlashcardSessionProvider provider, int quality) async {
     try {
       await provider.rateCurrentCard(quality);
@@ -303,15 +371,7 @@ class _FlashcardSessionScreenState extends State<FlashcardSessionScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
-        if (provider.topicId != widget.topicId)
-          const AppCard(
-            color: AppColors.warningBg,
-            child: Text(
-              'Tài khoản đang có một Flashcard Session từ chủ đề khác chưa hoàn tất. Bạn đang khôi phục Session đó thay vì tạo Session thứ hai.',
-              style: TextStyle(fontSize: 12, color: AppColors.slate700, height: 1.4),
-            ),
-          ),
-        if (provider.topicId != widget.topicId) const SizedBox(height: 12),
+        if (provider.resumedExistingSession) _buildResumedSessionSummary(provider),
         Row(
           children: [
             const Expanded(child: Text('Giai đoạn 2 · Kiểm tra ghi nhớ', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.slate700))),
@@ -432,7 +492,12 @@ class _FlashcardFaceState extends State<_FlashcardFace> {
                 ],
                 if (card.audioUrl.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  _FlashcardAudioButton(url: card.audioUrl, word: card.word),
+                  VocabularyAudioButton(
+                    key: ValueKey(card.audioUrl),
+                    url: card.audioUrl,
+                    word: card.word,
+                    compact: true,
+                  ),
                 ],
               ] else ...[
                 Text(card.definition, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, height: 1.4, fontWeight: FontWeight.w700, color: AppColors.slate900)),
@@ -460,76 +525,6 @@ class _FlashcardFaceState extends State<_FlashcardFace> {
       ),
     );
   }
-}
-
-class _FlashcardAudioButton extends StatefulWidget {
-  const _FlashcardAudioButton({required this.url, required this.word});
-  final String url;
-  final String word;
-
-  @override
-  State<_FlashcardAudioButton> createState() => _FlashcardAudioButtonState();
-}
-
-class _FlashcardAudioButtonState extends State<_FlashcardAudioButton> {
-  final AudioPlayer _player = AudioPlayer();
-  bool _busy = false;
-  bool _playing = false;
-  String? _loadedUrl;
-  StreamSubscription<PlayerState>? _subscription;
-
-  @override
-  void initState() {
-    super.initState();
-    _subscription = _player.playerStateStream.listen((state) {
-      if (mounted) setState(() => _playing = state.playing);
-    });
-  }
-
-  @override
-  void dispose() {
-    _subscription?.cancel();
-    _player.dispose();
-    super.dispose();
-  }
-
-  Future<void> _toggle() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      if (_player.playing) {
-        await _player.pause();
-      } else {
-        if (_loadedUrl != widget.url) {
-          await _player.setUrl(widget.url);
-          _loadedUrl = widget.url;
-        }
-        if (_player.processingState == ProcessingState.completed) {
-          await _player.seek(Duration.zero);
-        }
-        unawaited(_player.play().catchError((Object error) {
-          if (!mounted) return;
-          setState(() => _playing = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Không thể phát âm thanh của từ này.')),
-          );
-        }));
-      }
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không thể phát âm thanh của từ này.')));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: _busy ? null : _toggle,
-    icon: _busy
-        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-        : Icon(_playing ? Icons.pause : Icons.volume_up),
-    label: Text(_playing ? 'Tạm dừng ${widget.word}' : 'Nghe phát âm'),
-  );
 }
 
 class _QualityButton extends StatelessWidget {

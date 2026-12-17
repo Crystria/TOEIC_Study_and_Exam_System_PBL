@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../auth/providers/auth_session_provider.dart';
 import '../../auth/screens/change_password_screen.dart';
-import '../../learning/providers/vocabulary_provider.dart';
 import '../../learning/providers/vocabulary_topic_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -113,7 +112,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return;
       }
 
-      await context.read<VocabularyProvider>().refreshPersistedProgress();
       await topicsProvider.refreshProgress();
       if (!mounted ||
           context.read<AuthSessionProvider>().currentUser?.id != userId) {

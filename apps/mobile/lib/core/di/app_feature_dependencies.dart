@@ -23,7 +23,6 @@ import '../../features/learning/data_sources/test_data/learning_test_data_source
 import '../../features/learning/data_sources/test_data/test_data_student_vocabulary_data_source.dart';
 import '../../features/learning/repositories/api_flashcard_session_repository.dart';
 import '../../features/learning/repositories/api_personal_vocabulary_repository.dart';
-import '../../features/learning/repositories/api_learning_session_repository.dart';
 import '../../features/learning/repositories/flashcard_session_journal.dart';
 import '../../features/learning/repositories/flashcard_session_repository.dart';
 import '../../features/learning/repositories/personal_vocabulary_repository.dart';
@@ -31,12 +30,9 @@ import '../../features/learning/repositories/personal_content_journal.dart';
 import '../../features/learning/repositories/unavailable_personal_vocabulary_repository.dart';
 import '../../features/learning/repositories/learning_local_state_repository.dart';
 import '../../features/learning/repositories/learning_repository.dart';
-import '../../features/learning/repositories/learning_session_journal.dart';
-import '../../features/learning/repositories/learning_session_repository.dart';
 import '../../features/learning/repositories/student_vocabulary_repository.dart';
 import '../../features/learning/repositories/test_data_learning_repository.dart';
 import '../../features/learning/repositories/unavailable_flashcard_session_repository.dart';
-import '../../features/learning/repositories/unavailable_learning_session_repository.dart';
 import '../../features/learning/services/flashcard_session_api_service.dart';
 import '../../features/learning/services/personal_vocabulary_api_service.dart';
 import '../../features/learning/services/learning_api_service.dart';
@@ -69,7 +65,6 @@ class AppFeatureDependencies implements AppFeatureGraph {
     required this.learningRepository,
     required this.studentVocabularyRepository,
     required this.learningLocalStateRepository,
-    required this.learningSessionRepository,
     required this.flashcardSessionRepository,
     required this.personalVocabularyRepository,
     required this.analyticsRepository,
@@ -127,7 +122,6 @@ class AppFeatureDependencies implements AppFeatureGraph {
 
     late final LearningRepository learningRepository;
     late final StudentVocabularyRepository studentVocabularyRepository;
-    late final LearningSessionRepository learningSessionRepository;
     late final FlashcardSessionRepository flashcardSessionRepository;
     late final PersonalVocabularyRepository personalVocabularyRepository;
 
@@ -153,11 +147,6 @@ class AppFeatureDependencies implements AppFeatureGraph {
         currentUserId: currentUserId,
       );
 
-      learningSessionRepository = ApiLearningSessionRepository(
-        remoteDataSource: remoteDataSource,
-        currentUserId: currentUserId,
-        journal: LearningSessionJournal(),
-      );
       flashcardSessionRepository = ApiFlashcardSessionRepository(
         remoteDataSource: ApiFlashcardSessionDataSource(
           service: FlashcardSessionApiService(client: app.apiClient),
@@ -186,7 +175,6 @@ class AppFeatureDependencies implements AppFeatureGraph {
         currentUserId: currentUserId,
       );
 
-      learningSessionRepository = const UnavailableLearningSessionRepository();
       flashcardSessionRepository =
           const UnavailableFlashcardSessionRepository();
       personalVocabularyRepository =
@@ -264,7 +252,6 @@ class AppFeatureDependencies implements AppFeatureGraph {
       learningRepository: learningRepository,
       studentVocabularyRepository: studentVocabularyRepository,
       learningLocalStateRepository: learningLocalStateRepository,
-      learningSessionRepository: learningSessionRepository,
       flashcardSessionRepository: flashcardSessionRepository,
       personalVocabularyRepository: personalVocabularyRepository,
       analyticsRepository: analyticsRepository,
@@ -290,9 +277,6 @@ class AppFeatureDependencies implements AppFeatureGraph {
 
   @override
   final LearningLocalStateRepository learningLocalStateRepository;
-
-  @override
-  final LearningSessionRepository learningSessionRepository;
 
   @override
   final FlashcardSessionRepository flashcardSessionRepository;

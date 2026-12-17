@@ -19,11 +19,8 @@ import '../../../lib/features/learning/repositories/learning_local_state_reposit
 import '../../../lib/features/learning/repositories/learning_repository.dart';
 import '../../../lib/features/learning/repositories/learning_sync_journal.dart';
 import '../../../lib/features/learning/repositories/test_data_learning_repository.dart';
-import '../../../lib/features/learning/providers/review_select_words_provider.dart';
 import '../../../lib/features/learning/providers/vocabulary_topic_provider.dart';
 import '../../../lib/features/learning/requests/learning_request_dtos.dart';
-import '../../../lib/features/learning/models/vocabulary_session_dtos.dart';
-import '../../../lib/features/learning/requests/learning_session_requests.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -121,12 +118,9 @@ void main() {
     'Learning Providers do not import fixture or storage implementations',
     () async {
       const providerFiles = <String>[
-        'lib/features/learning/providers/vocabulary_provider.dart',
         'lib/features/learning/providers/vocabulary_topic_provider.dart',
         'lib/features/learning/providers/grammar_list_provider.dart',
         'lib/features/learning/providers/grammar_lesson_provider.dart',
-        'lib/features/learning/providers/review_select_words_provider.dart',
-        'lib/features/learning/providers/review_flashcard_provider.dart',
       ];
       for (final path in providerFiles) {
         final source = await readProjectFile(path);
@@ -449,41 +443,6 @@ void main() {
         expect(grammarProgress.revisionFor('g1'), '4');
       },
     );
-
-    test('Review Provider merges fixture due queue with Local State grade and revision', () async {
-      final localStateRepository = ScopedLearningLocalStateRepository(
-        localDataSource: localDataSource,
-        currentUserId: () => activeUserId,
-      );
-      final repository = TestDataLearningRepository(
-        testDataSource: fixtureSource(),
-        currentUserId: () => activeUserId,
-      );
-      await localStateRepository.recordStudiedVocabulary(
-        wordId: 't1-v2',
-        word: 'invoice',
-        phonetic: '/ˈɪnvɔɪs/',
-        definition: 'hóa đơn',
-        example: 'The invoice is due next Monday.',
-        audioUrl: '',
-        topicId: 't1',
-        topicName: 'Office & Business',
-        grade: 5,
-        serverRevision: '2',
-      );
-
-      final provider = ReviewSelectWordsProvider(
-        repository: repository,
-        localStateRepository: localStateRepository,
-        currentUserId: () => activeUserId,
-      );
-      addTearDown(provider.dispose);
-      await provider.loadDueWords('t1');
-
-      final invoice = provider.words.firstWhere((item) => item.id == 't1-v2');
-      expect(invoice.mastery, WordMastery.daThuoc);
-      expect(invoice.baseEntityRevision, '2');
-    });
 
     test(
       'local progress remains isolated when the active user changes',
@@ -849,37 +808,5 @@ class _FixtureLikeApiDataSource implements LearningRemoteDataSource {
     revision: '1',
   );
 
-  @override
-  Future<VocabularySessionDto> createVocabularySession({
-    required CreateVocabularySessionRequestDto request,
-    required String idempotencyKey,
-  }) {
-    throw UnsupportedError('Session is not used by this test double.');
-  }
 
-  @override
-  Future<VocabularySessionDto> getVocabularySession(String sessionId) {
-    throw UnsupportedError('Session is not used by this test double.');
-  }
-
-  @override
-  Future<void> saveVocabularySessionReviews({
-    required String sessionId,
-    required SaveVocabularySessionReviewsRequestDto request,
-  }) {
-    throw UnsupportedError('Session is not used by this test double.');
-  }
-
-  @override
-  Future<VocabularySessionResultDto> submitVocabularySession({
-    required String sessionId,
-    required SubmitVocabularySessionRequestDto request,
-  }) {
-    throw UnsupportedError('Session is not used by this test double.');
-  }
-
-  @override
-  Future<void> cancelVocabularySession(String sessionId) {
-    throw UnsupportedError('Session is not used by this test double.');
-  }
 }

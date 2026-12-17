@@ -1,7 +1,6 @@
 import 'learning_dtos.dart';
 
-/// Flashcard Session has a separate contract from the legacy five-item
-/// Vocabulary Session used by Quick Quiz.
+/// Web-aligned Backend contract for variable-length Flashcard practice sessions.
 enum FlashcardSessionMode {
   newWords('NEW'),
   review('REVIEW');

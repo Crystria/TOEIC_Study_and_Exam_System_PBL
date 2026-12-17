@@ -5,16 +5,10 @@ import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/progress_row.dart';
 import '../../../../shared/widgets/stat_card.dart';
 import '../../../../theme/app_colors.dart';
-import '../../providers/review_select_words_provider.dart';
-import '../../providers/vocabulary_provider.dart';
 import '../../providers/vocabulary_topic_provider.dart';
-import '../quiz/quick_quiz_launch_dialog.dart';
-import '../quiz/quick_quiz_screen.dart';
 import '../review/review_goal_settings_screen.dart';
-import '../review/review_select_words_screen.dart';
 import 'personal_vocabulary_screen.dart';
 import 'vocabulary_saved_screen.dart';
-import 'vocabulary_screen.dart';
 import 'vocabulary_topic_detail_screen.dart';
 
 class VocabularyTopicsScreen extends StatefulWidget {
@@ -80,29 +74,10 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
     }
   }
 
-  void _openReview(ReviewWordsSource source) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ReviewSelectWordsScreen(source: source),
-      ),
-    );
-  }
-
   void _onOpenTopic(TopicSummary topic) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => VocabularyTopicDetailScreen(topicId: topic.id),
-      ),
-    );
-  }
-
-  void _onOpenRandom() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const VocabularyScreen(
-          topicName: 'Từ ngẫu nhiên',
-          mode: VocabularyLearningMode.random,
-        ),
       ),
     );
   }
@@ -131,29 +106,6 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
         const SnackBar(content: Text('Không thể cập nhật chủ đề yêu thích.')),
       );
     }
-  }
-
-  Future<void> _onStartQuiz() async {
-    final topics = context.read<VocabularyTopicsProvider>();
-    await topics.refreshProgress();
-    if (!mounted || !topics.dailyGoalCompleted) return;
-    if (topics.topics.isEmpty) {
-      await topics.loadTopics();
-      if (!mounted) return;
-    }
-
-    final config = await QuickQuizLaunchDialog.show(
-      context,
-      topics: topics.topics,
-    );
-    if (!mounted || config == null) return;
-
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            QuickQuizScreen(topicId: config.topicId, mode: config.mode),
-      ),
-    );
   }
 
   @override
@@ -301,116 +253,6 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.quiz_outlined,
-                          color: provider.dailyGoalCompleted
-                              ? AppColors.success
-                              : AppColors.slate400,
-                          size: 28,
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Quiz từ vựng hôm nay',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.slate900,
-                                ),
-                              ),
-                              SizedBox(height: 3),
-                              Text(
-                                'Quick Quiz gồm 5 câu hỏi theo chủ đề',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.slate500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: provider.dailyGoalCompleted
-                            ? _onStartQuiz
-                            : null,
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text(
-                          provider.dailyGoalCompleted
-                              ? 'Bắt đầu Quiz'
-                              : 'Hoàn thành mục tiêu để mở khóa',
-                        ),
-                      ),
-                    ),
-                    if (!provider.dailyGoalCompleted)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          'Còn ${provider.dailyGoal - provider.dailyLearned} từ để mở khóa Quiz.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.slate500,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              AppCard(
-                child: InkWell(
-                  onTap: _onOpenRandom,
-                  borderRadius: BorderRadius.circular(16),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.shuffle_rounded,
-                        color: AppColors.purpleChipFg,
-                        size: 28,
-                      ),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Học từ ngẫu nhiên',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.slate900,
-                              ),
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              'Trộn từ vựng từ nhiều chủ đề trong một lượt học',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.slate500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: AppColors.slate400),
-                    ],
-                  ),
-                ),
-              ),
               const SizedBox(height: 20),
               const Text(
                 'Ôn tập hôm nay',
@@ -493,46 +335,6 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                               ),
                             ),
                           ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Ôn lại từ vựng',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.slate900,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _openReview(ReviewWordsSource.due),
-                        icon: const Icon(Icons.calendar_month_outlined),
-                        label: Text(
-                          'Ôn từ đến hạn · ${provider.dueForReview} từ',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () =>
-                            _openReview(ReviewWordsSource.allLearned),
-                        icon: const Icon(Icons.menu_book_outlined),
-                        label: Text(
-                          'Ôn tất cả từ đã học · '
-                          '${provider.totalLearnedWords} từ',
                         ),
                       ),
                     ),
