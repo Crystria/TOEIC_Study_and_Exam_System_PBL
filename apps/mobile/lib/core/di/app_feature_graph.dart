@@ -1,6 +1,7 @@
 import '../../features/ai_chat/repositories/ai_chat_repository.dart';
 import '../../features/analytics/repositories/analytics_repository.dart';
 import '../../features/auth/repositories/auth_repository.dart';
+import '../../features/learning/repositories/flashcard_session_repository.dart';
 import '../../features/learning/repositories/learning_local_state_repository.dart';
 import '../../features/learning/repositories/learning_repository.dart';
 import '../../features/learning/repositories/learning_session_repository.dart';
@@ -22,6 +23,8 @@ abstract interface class AppFeatureGraph {
   LearningLocalStateRepository get learningLocalStateRepository;
 
   LearningSessionRepository get learningSessionRepository;
+
+  FlashcardSessionRepository get flashcardSessionRepository;
 
   AnalyticsRepository get analyticsRepository;
 

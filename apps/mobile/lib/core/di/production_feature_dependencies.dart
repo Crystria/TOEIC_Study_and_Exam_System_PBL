@@ -10,14 +10,19 @@ import '../../features/auth/repositories/auth_repository.dart';
 import '../../features/auth/services/auth_api_service.dart';
 import '../../features/auth/services/device_id_provider.dart';
 import '../../features/learning/data_sources/local/learning_local_data_source.dart';
+import '../../features/learning/data_sources/remote/api_flashcard_session_data_source.dart';
 import '../../features/learning/data_sources/remote/api_learning_data_source.dart';
 import '../../features/learning/data_sources/remote/api_student_vocabulary_data_source.dart';
+import '../../features/learning/repositories/api_flashcard_session_repository.dart';
 import '../../features/learning/repositories/api_learning_session_repository.dart';
+import '../../features/learning/repositories/flashcard_session_journal.dart';
+import '../../features/learning/repositories/flashcard_session_repository.dart';
 import '../../features/learning/repositories/learning_local_state_repository.dart';
 import '../../features/learning/repositories/learning_repository.dart';
 import '../../features/learning/repositories/learning_session_journal.dart';
 import '../../features/learning/repositories/learning_session_repository.dart';
 import '../../features/learning/repositories/student_vocabulary_repository.dart';
+import '../../features/learning/services/flashcard_session_api_service.dart';
 import '../../features/learning/services/learning_api_service.dart';
 import '../../features/learning/services/student_vocabulary_api_service.dart';
 import '../../features/mock_test/data_sources/local/exam_attempt_local_data_source.dart';
@@ -41,6 +46,7 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
     required this.studentVocabularyRepository,
     required this.learningLocalStateRepository,
     required this.learningSessionRepository,
+    required this.flashcardSessionRepository,
     required this.analyticsRepository,
     required this.mockTestRepository,
     required this.mockTestAttemptRepository,
@@ -96,6 +102,13 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       currentUserId: currentUserId,
       journal: LearningSessionJournal(),
     );
+    final flashcardSessionRepository = ApiFlashcardSessionRepository(
+      remoteDataSource: ApiFlashcardSessionDataSource(
+        service: FlashcardSessionApiService(client: app.apiClient),
+      ),
+      currentUserId: currentUserId,
+      journal: FlashcardSessionJournal(),
+    );
 
     final analyticsRepository = ApiAnalyticsRepository(
       remoteDataSource: ApiAnalyticsDataSource(
@@ -132,6 +145,7 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
       studentVocabularyRepository: studentVocabularyRepository,
       learningLocalStateRepository: learningLocalStateRepository,
       learningSessionRepository: learningSessionRepository,
+      flashcardSessionRepository: flashcardSessionRepository,
       analyticsRepository: analyticsRepository,
       mockTestRepository: mockTestRepository,
       mockTestAttemptRepository: mockTestAttemptRepository,
@@ -155,6 +169,9 @@ class ProductionFeatureDependencies implements AppFeatureGraph {
 
   @override
   final LearningSessionRepository learningSessionRepository;
+
+  @override
+  final FlashcardSessionRepository flashcardSessionRepository;
 
   @override
   final AnalyticsRepository analyticsRepository;

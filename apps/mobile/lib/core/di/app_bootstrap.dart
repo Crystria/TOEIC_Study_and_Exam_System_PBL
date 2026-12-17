@@ -18,6 +18,7 @@ import '../../features/learning/data_sources/local/learning_local_data_source.da
 import '../../features/learning/providers/grammar_lesson_provider.dart';
 import '../../features/learning/providers/grammar_list_provider.dart';
 import '../../features/learning/providers/personal_grammar_provider.dart';
+import '../../features/learning/providers/flashcard_session_provider.dart';
 import '../../features/learning/providers/quick_quiz_provider.dart';
 import '../../features/learning/providers/review_flashcard_provider.dart';
 import '../../features/learning/providers/review_select_words_provider.dart';
@@ -70,6 +71,7 @@ Future<void> startToeicApp({
   final learningLocalStateRepository =
       featureGraph.learningLocalStateRepository;
   final learningSessionRepository = featureGraph.learningSessionRepository;
+  final flashcardSessionRepository = featureGraph.flashcardSessionRepository;
   final analyticsRepository = featureGraph.analyticsRepository;
   final mockTestRepository = featureGraph.mockTestRepository;
   final mockTestAttemptRepository = featureGraph.mockTestAttemptRepository;
@@ -129,6 +131,9 @@ Future<void> startToeicApp({
   final quickQuizProvider = QuickQuizProvider(
     sessionRepository: learningSessionRepository,
   );
+  final flashcardSessionProvider = FlashcardSessionProvider(
+    repository: flashcardSessionRepository,
+  );
   final reviewSelectWordsProvider = ReviewSelectWordsProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
@@ -171,6 +176,8 @@ Future<void> startToeicApp({
     resetCallbacks: [
       learningLocalStateRepository.resetForUserScopeChange,
       learningSessionRepository.resetForUserScopeChange,
+      flashcardSessionRepository.resetForUserScopeChange,
+      flashcardSessionProvider.resetForUserScopeChange,
       learningRepository.resetForUserScopeChange,
       studentVocabularyRepository.resetForUserScopeChange,
       analyticsRepository.resetForUserScopeChange,
@@ -276,6 +283,9 @@ Future<void> startToeicApp({
         ),
         ChangeNotifierProvider<QuickQuizProvider>.value(
           value: quickQuizProvider,
+        ),
+        ChangeNotifierProvider<FlashcardSessionProvider>.value(
+          value: flashcardSessionProvider,
         ),
         ChangeNotifierProvider<ReviewSelectWordsProvider>.value(
           value: reviewSelectWordsProvider,

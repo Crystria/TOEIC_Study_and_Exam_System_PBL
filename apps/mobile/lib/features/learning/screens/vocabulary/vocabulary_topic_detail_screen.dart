@@ -6,9 +6,9 @@ import '../../../../shared/widgets/app_card.dart';
 import '../../../../theme/app_colors.dart';
 import '../../models/student_vocabulary_models.dart';
 import '../../providers/student_vocabulary_library_provider.dart';
-import '../../providers/vocabulary_provider.dart';
 import '../../requests/student_vocabulary_requests.dart';
-import 'vocabulary_screen.dart';
+import 'flashcard_session_screen.dart';
+import 'flashcard_session_start_dialog.dart';
 import 'vocabulary_word_detail_screen.dart';
 
 class VocabularyTopicDetailScreen extends StatefulWidget {
@@ -96,16 +96,23 @@ class _VocabularyTopicDetailScreenState
   }
 
   Future<void> _openFlashcards(StudentVocabularyTopic topic) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => VocabularyScreen(
+    final config = await showFlashcardSessionStartDialog(context: context);
+    if (!mounted || config == null) return;
+
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => FlashcardSessionScreen(
           topicId: topic.id,
           topicName: topic.name,
-          mode: VocabularyLearningMode.topic,
+          mode: config.mode,
+          limit: config.limit,
         ),
       ),
     );
     if (!mounted) return;
+
+    // Flashcard progress is written by Backend Session endpoints. Refresh the
+    // authoritative per-user topic and word snapshots after returning.
     await context.read<StudentVocabularyLibraryProvider>().loadTopic(topic.id);
     await context.read<StudentVocabularyLibraryProvider>().loadWords(
       topicId: topic.id,
@@ -113,6 +120,7 @@ class _VocabularyTopicDetailScreenState
       keyword: _searchController.text,
       status: _filter,
     );
+    await context.read<VocabularyTopicsProvider>().refreshProgress();
   }
 
   @override

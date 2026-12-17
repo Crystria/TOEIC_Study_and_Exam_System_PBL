@@ -121,6 +121,25 @@ final class LearningEndpoints {
   String cancelVocabularySession(String sessionId) =>
       '${vocabularySession(sessionId)}/cancel';
 
+  /// POST /api/v1/learning/flashcard-sessions
+  final String createFlashcardSession = 'learning/flashcard-sessions';
+
+  /// GET /api/v1/learning/flashcard-sessions/:id
+  String flashcardSession(String sessionId) =>
+      'learning/flashcard-sessions/${_pathSegment(sessionId, 'sessionId')}';
+
+  /// POST /api/v1/learning/flashcard-sessions/:id/reviews
+  String reviewFlashcardSession(String sessionId) =>
+      '${flashcardSession(sessionId)}/reviews';
+
+  /// POST /api/v1/learning/flashcard-sessions/:id/submit
+  String submitFlashcardSession(String sessionId) =>
+      '${flashcardSession(sessionId)}/submit';
+
+  /// POST /api/v1/learning/flashcard-sessions/:id/cancel
+  String cancelFlashcardSession(String sessionId) =>
+      '${flashcardSession(sessionId)}/cancel';
+
   /// Student Vocabulary API. Ownership is derived by Backend from JWT.
   final String studentVocabulary = 'learning/student-vocabulary';
 
