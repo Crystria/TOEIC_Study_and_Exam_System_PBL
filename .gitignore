@@ -178,3 +178,11 @@ artifacts/p6/
 # Machine-specific API import checkpoints; keep these locally when resuming.
 data/toeic/**/import-state.local.json
 data/toeic/**/import-state.local.json.lock
+
+# Local Docker volume configuration
+/docker-compose.override.yml
+
+# Local PostgreSQL and MinIO backups
+/rollback-*.tar.gz
+/toeic-system_postgres-data.tar.gz
+/toeic-system_minio-data.tar.gz
