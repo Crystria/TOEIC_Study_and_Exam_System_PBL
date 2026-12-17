@@ -161,6 +161,7 @@ export function TopicManagement({ writes }: { writes: boolean }) {
       value={keyword}
       change={(value) => update('keyword', value)}
       className="vw-search"
+      compact
       placeholder="Nhập tên chủ đề"
     />
   );
@@ -579,33 +580,34 @@ function TopicWords({
               )}
             </div>
           )}
+          <div className="vw-topic-picker-filters">
+            <ManagementSearch
+              compact
+              key={String(picking)}
+              value={keyword}
+              change={(value) => updateSearch({ keyword: value, page: 1 })}
+              className="vw-search"
+              placeholder="Tìm từ hoặc nghĩa…"
+            />
+            {picking && (
+              <label className="api-field vw-warehouse-filter">
+                <select
+                  aria-label="Tình trạng chủ đề"
+                  value={topicStatus}
+                  disabled={!!mutation}
+                  onChange={(event) => {
+                    setTopicStatus(event.target.value as TopicStatusFilter);
+                    setBankSearch((current) => ({ ...current, page: 1 }));
+                  }}
+                >
+                  <option value="">Tất cả từ vựng</option>
+                  <option value="unassigned">Chưa có chủ đề</option>
+                  <option value="assigned">Đã có chủ đề</option>
+                </select>
+              </label>
+            )}
+          </div>
         </header>
-        <div className="vw-topic-picker-filters">
-          <ManagementSearch
-            key={String(picking)}
-            value={keyword}
-            change={(value) => updateSearch({ keyword: value, page: 1 })}
-            className="vw-search"
-            placeholder="Nhập từ hoặc nghĩa"
-          />
-          {picking && (
-            <label className="api-field vw-warehouse-filter">
-              Tình trạng chủ đề
-              <select
-                value={topicStatus}
-                disabled={!!mutation}
-                onChange={(event) => {
-                  setTopicStatus(event.target.value as TopicStatusFilter);
-                  setBankSearch((current) => ({ ...current, page: 1 }));
-                }}
-              >
-                <option value="">Tất cả từ vựng</option>
-                <option value="unassigned">Chưa có chủ đề</option>
-                <option value="assigned">Đã có chủ đề</option>
-              </select>
-            </label>
-          )}
-        </div>
         {picking && (
           <div className="vw-topic-selection">
             <div>

@@ -1,12 +1,32 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { parseLessonMarkdown } from '../../lib/learning/markdown';
 import { LessonMarkdown } from '../learning/lesson-markdown';
 
-export function GrammarContent({ content }: { content: string }) {
+export function GrammarPaper({
+  title,
+  content,
+  children,
+}: {
+  title: string;
+  content: string;
+  children: ReactNode;
+}) {
+  return (
+    <article className="api-card grammar-paper">
+      <header>
+        <h1>{title}</h1>
+      </header>
+      {content ? <GrammarContent content={content} /> : <p>Server chưa có nội dung bài học.</p>}
+      {children}
+    </article>
+  );
+}
+
+export function GrammarContent({ content, idPrefix = '' }: { content: string; idPrefix?: string }) {
   const headings = parseLessonMarkdown(content).filter((block) => block.kind === 'heading');
   const [selected, setSelected] = useState(headings[0]?.id);
-  const article = <LessonMarkdown content={content} />;
+  const article = <LessonMarkdown content={content} idPrefix={idPrefix} />;
   if (!headings.length) return article;
 
   const links = (
@@ -14,12 +34,12 @@ export function GrammarContent({ content }: { content: string }) {
       {headings.map(({ id, level, text }) => (
         <a
           key={id}
-          href={`#${id}`}
+          href={`#${idPrefix}${id}`}
           aria-current={selected === id ? 'location' : undefined}
           style={{ paddingInlineStart: level > 2 ? '1.5rem' : '0.75rem' }}
           onClick={(event) => {
             if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-            const heading = document.getElementById(id);
+            const heading = document.getElementById(idPrefix + id);
             if (!heading) return;
             event.preventDefault();
             setSelected(id);

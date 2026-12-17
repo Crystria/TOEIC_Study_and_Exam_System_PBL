@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
+import { duplicateKeys, enqueue, saveWordQueue } from '../src/lib/learning/personal-word-queue';
 import { isStudentVocabularyRoute } from '../src/lib/integration/student-vocabulary-access';
 import { fetchAllTopics, sortTopics } from '../src/lib/learning/topic-order';
 import { parseLessonMarkdown, safeMarkdownHref } from '../src/lib/learning/markdown';
@@ -396,5 +397,54 @@ test('topic ranking handles empty lists and rejects duplicate or failed pages', 
       return { items: [item], total: 2, size: 1, page };
     }),
     /offline/,
+  );
+});
+
+test('personal queue flags repeated words without merging meanings', () => {
+  assert.deepEqual(
+    [...duplicateKeys([' Trip ', 'trip', 'ticket', 'café', 'cafe\u0301'])],
+    ['trip', 'café'],
+  );
+});
+test('personal queue stops after a failed write and retries only outstanding rows with original keys', async () => {
+  const rows = ['map', 'plane', 'ticket'].map((word) =>
+    enqueue({ word, definition: 'nghĩa', phonetic: '', example: '' }),
+  );
+  for (const unknown of [true, false]) {
+    const keys: string[] = [];
+    const create = async (_: unknown, key: string) => {
+      keys.push(key);
+      if (keys.length === 2) throw new Error('failure');
+    };
+    const failure = () => ({ unknown, message: 'failure' });
+    const partial = await saveWordQueue(rows, create, failure, () => {});
+    assert.deepEqual(
+      partial.map((r) => r.status),
+      ['saved', unknown ? 'unknown' : 'failed', 'waiting'],
+    );
+    const result = await saveWordQueue(partial, create, failure, () => {});
+    assert.deepEqual(keys, [rows[0].key, rows[1].key, rows[1].key, rows[2].key]);
+    assert(result.every((r) => r.status === 'saved' && !r.error));
+    assert(rows.every((r) => r.status === 'waiting'));
+  }
+});
+
+test('personal queue stops sending new rows when the editor unmounts', async () => {
+  const rows = ['map', 'ticket'].map((word) =>
+    enqueue({ word, definition: 'nghĩa', phonetic: '', example: '' }),
+  );
+  let active = true;
+  const result = await saveWordQueue(
+    rows,
+    async () => {
+      active = false;
+    },
+    () => ({ unknown: false, message: '' }),
+    () => {},
+    () => active,
+  );
+  assert.deepEqual(
+    result.map((r) => r.status),
+    ['saved', 'waiting'],
   );
 });

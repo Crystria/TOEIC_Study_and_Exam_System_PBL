@@ -18,13 +18,34 @@
 
 .vw-topic-picker-filters {
   display: flex;
+  width: min(100%, 400px);
+  min-width: 0;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: 8px 12px;
 }
 
-.vw-topic-picker-filters > * {
-  max-width: 100%;
+.vw-row-actions + .vw-topic-picker-filters {
+  width: 100%;
+}
+
+.api-root .vw-topic-picker-filters .api-search-form.vw-search {
+  flex: 1 1 340px;
+  max-width: 520px;
+}
+
+.vw-topic-picker-filters .vw-warehouse-filter {
+  flex: 1 1 170px;
+  max-width: 240px;
+}
+
+@container topic-workspace (max-width: 760px) {
+  .vw-topic-picker-filters,
+  .vw-topic-picker-filters .vw-warehouse-filter,
+  .api-root .vw-topic-picker-filters .api-search-form.vw-search {
+    width: 100%;
+    max-width: none;
+  }
 }
 
 .vw-topic-selection {

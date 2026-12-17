@@ -22,51 +22,28 @@ export function GrammarTable({ label, children }: { label: string; children: Rea
 type GrammarRowProps = {
   title: string;
   children?: ReactNode;
-} & (
-  | { href: string; action?: string }
-  | { onView: () => void; onEdit: () => void; onDelete: () => void }
-);
+  href: string;
+  action?: string;
+} & ({ onEdit?: never; onDelete?: never } | { onEdit: () => void; onDelete: () => void });
 
 export function GrammarRow(props: GrammarRowProps) {
   const { title, children } = props;
-  const action = 'href' in props ? (props.action ?? 'Xem bài') : 'Xem bài';
+  const action = props.action ?? 'Xem bài';
   return (
     <tr>
       <th scope="row">
-        {'href' in props ? (
-          <Link className="grammar-title" href={props.href}>
-            {title}
-          </Link>
-        ) : (
-          <button
-            type="button"
-            className="grammar-title"
-            aria-haspopup="dialog"
-            onClick={props.onView}
-          >
-            {title}
-          </button>
-        )}
+        <Link className="grammar-title" href={props.href}>
+          {title}
+        </Link>
         {children}
       </th>
       <td>
         <div className="grammar-actions">
-          {'href' in props ? (
-            <Link href={props.href} title={action} aria-label={`${action}: ${title}`}>
-              <Icon name="eye" />
-            </Link>
-          ) : (
+          <Link href={props.href} title={action} aria-label={`${action}: ${title}`}>
+            <Icon name="eye" />
+          </Link>
+          {props.onEdit && (
             <>
-              <button
-                type="button"
-                className="grammar-action"
-                title="Xem bài"
-                aria-label={`Xem bài ${title}`}
-                aria-haspopup="dialog"
-                onClick={props.onView}
-              >
-                <Icon name="eye" />
-              </button>
               <button
                 type="button"
                 className="grammar-action"

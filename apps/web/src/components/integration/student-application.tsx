@@ -10,7 +10,7 @@ import { learningApi, examApi, analyticsApi, profileApi } from '../../lib/integr
 import { failureMessage, validationFields } from '../../lib/integration/client';
 import { matchingId, type User } from '../../lib/integration/contracts';
 import { StudentShell } from '../layout/student-shell';
-import { GrammarContent } from './grammar-content';
+import { GrammarPaper } from './grammar-content';
 import { RecentAttempts, ServerExamDetail, ServerHistory, ServerAttemptScreen } from './exam-flow';
 import { ExamLibraryCard } from '../exams/exam-library-card';
 import { flashcardTopicHref, VocabularySession } from './vocabulary-session';
@@ -413,15 +413,7 @@ function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
         (state.data.status !== 'PUBLISHED' ? (
           <Blocked>Bài học chưa được công bố. Cần backend kiểm soát trạng thái truy cập.</Blocked>
         ) : (
-          <article className="api-card grammar-paper">
-            <header>
-              <h1>{state.data.title}</h1>
-            </header>
-            {state.data.content ? (
-              <GrammarContent key={id} content={state.data.content} />
-            ) : (
-              <p>Server chưa có nội dung bài học.</p>
-            )}
+          <GrammarPaper key={id} title={state.data.title} content={state.data.content}>
             <button
               className="api-primary grammar-complete"
               disabled={
@@ -478,7 +470,7 @@ function GrammarLesson({ id, writes }: { id: string; writes: boolean }) {
               </p>
             )}
             <ResourceState {...progress} retry={progress.reload} />
-          </article>
+          </GrammarPaper>
         ))}
     </section>
   );
