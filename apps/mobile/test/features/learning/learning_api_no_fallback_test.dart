@@ -9,6 +9,7 @@ import 'package:toeic_mobile/features/learning/providers/grammar_list_provider.d
 import 'package:toeic_mobile/features/learning/providers/vocabulary_provider.dart';
 import 'package:toeic_mobile/features/learning/providers/vocabulary_topic_provider.dart';
 import 'package:toeic_mobile/features/learning/repositories/learning_repository.dart';
+import 'package:toeic_mobile/features/learning/repositories/student_vocabulary_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,19 +37,24 @@ void main() {
       },
     );
 
-    test('Vocabulary topics expose the remote failure instead of showing fixture topics', () async {
-      final provider = VocabularyTopicsProvider(
-        repository: _UnavailableLearningRepository(),
-        localStateRepository: _createLocalStateRepository('test-user-001'),
-      );
-      addTearDown(provider.dispose);
+    test(
+      'Vocabulary topics expose the Student Vocabulary API failure',
+      () async {
+        final provider = VocabularyTopicsProvider(
+          repository: _UnavailableLearningRepository(),
+          studentVocabularyRepository:
+              _UnavailableStudentVocabularyRepository(),
+          localStateRepository: _createLocalStateRepository('test-user-001'),
+        );
+        addTearDown(provider.dispose);
 
-      await provider.loadTopics();
+        await provider.loadTopics();
 
-      expect(provider.status, TopicsStatus.error);
-      expect(provider.topics, isEmpty);
-      expect(provider.errorMessage, isNotNull);
-    });
+        expect(provider.status, TopicsStatus.error);
+        expect(provider.topics, isEmpty);
+        expect(provider.errorMessage, isNotNull);
+      },
+    );
 
     test('Grammar list exposes the remote failure instead of showing fixture lessons', () async {
       final provider = GrammarListProvider(
@@ -82,15 +88,24 @@ void main() {
   });
 }
 
-/// Models an API-backed Repository whose remote content endpoints are down.
-/// Local user progress remains readable so each test reaches a remote operation.
 class _UnavailableLearningRepository implements LearningRepository {
   @override
   void resetForUserScopeChange() {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
-    throw StateError('Simulated Backend API unavailable.');
+    throw StateError('Simulated Learning Backend API unavailable.');
+  }
+}
+
+class _UnavailableStudentVocabularyRepository
+    implements StudentVocabularyRepository {
+  @override
+  void resetForUserScopeChange() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    throw StateError('Simulated Student Vocabulary API unavailable.');
   }
 }
 

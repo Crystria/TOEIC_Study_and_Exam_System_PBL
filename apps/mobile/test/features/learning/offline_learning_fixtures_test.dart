@@ -4,11 +4,13 @@ import 'package:toeic_mobile/core/storage/grammar_progress_storage.dart';
 import 'package:toeic_mobile/core/storage/vocabulary_progress_storage.dart';
 import 'package:toeic_mobile/features/learning/data_sources/local/learning_local_data_source.dart';
 import 'package:toeic_mobile/features/learning/data_sources/test_data/learning_test_data_source.dart';
+import 'package:toeic_mobile/features/learning/data_sources/test_data/test_data_student_vocabulary_data_source.dart';
 import 'package:toeic_mobile/features/learning/providers/grammar_lesson_provider.dart';
 import 'package:toeic_mobile/features/learning/providers/grammar_list_provider.dart';
 import 'package:toeic_mobile/features/learning/providers/vocabulary_provider.dart';
 import 'package:toeic_mobile/features/learning/providers/vocabulary_topic_provider.dart';
 import 'package:toeic_mobile/features/learning/repositories/learning_local_state_repository.dart';
+import 'package:toeic_mobile/features/learning/repositories/student_vocabulary_repository.dart';
 import 'package:toeic_mobile/features/learning/repositories/test_data_learning_repository.dart';
 
 import '../../support/fixtures/offline_fixture_loader.dart';
@@ -44,8 +46,16 @@ void main() {
           localDataSource: localDataSource,
           currentUserId: () => userId,
         );
+        final learningFixtureSource = LearningTestDataSource();
         final repository = TestDataLearningRepository(
-          testDataSource: LearningTestDataSource(),
+          testDataSource: learningFixtureSource,
+          currentUserId: () => userId,
+        );
+        final studentVocabularyRepository = TestDataStudentVocabularyRepository(
+          testDataSource: TestDataStudentVocabularyDataSource(
+            contentDataSource: learningFixtureSource,
+            currentUserId: () => userId,
+          ),
           currentUserId: () => userId,
         );
         final vocabularyProvider = VocabularyProvider(
@@ -55,6 +65,7 @@ void main() {
         );
         final vocabularyTopicsProvider = VocabularyTopicsProvider(
           repository: repository,
+          studentVocabularyRepository: studentVocabularyRepository,
           localStateRepository: localStateRepository,
         );
         final grammarListProvider = GrammarListProvider(
@@ -78,15 +89,12 @@ void main() {
         await grammarLessonProvider.loadLesson('g1');
 
         expect(vocabularyProvider.status, VocabularyStatus.loaded);
-
         expect(vocabularyProvider.queue, hasLength(3));
-
         expect(vocabularyProvider.queue.map((item) => item.id).toList(), [
           't1-v1',
           't1-v2',
           't1-v3',
         ]);
-
         expect(
           vocabularyProvider.queue.map((item) => item.masteryGrade).toList(),
           [5, 3, 1],

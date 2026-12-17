@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:toeic_mobile/features/learning/providers/vocabulary_provider.dart';
 
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/progress_row.dart';
 import '../../../../shared/widgets/stat_card.dart';
 import '../../../../theme/app_colors.dart';
-import '../../providers/vocabulary_topic_provider.dart';
 import '../../providers/review_select_words_provider.dart';
+import '../../providers/vocabulary_provider.dart';
+import '../../providers/vocabulary_topic_provider.dart';
 import '../quiz/quick_quiz_launch_dialog.dart';
 import '../quiz/quick_quiz_screen.dart';
 import '../review/review_goal_settings_screen.dart';
 import '../review/review_select_words_screen.dart';
+import 'vocabulary_saved_screen.dart';
 import 'vocabulary_screen.dart';
+import 'vocabulary_topic_detail_screen.dart';
 
 class VocabularyTopicsScreen extends StatefulWidget {
   const VocabularyTopicsScreen({super.key});
@@ -22,17 +24,33 @@ class VocabularyTopicsScreen extends StatefulWidget {
 }
 
 class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
+  late final TextEditingController _topicSearchController;
+
   @override
   void initState() {
     super.initState();
+    _topicSearchController = TextEditingController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final provider = context.read<VocabularyTopicsProvider>();
+      _topicSearchController.text = provider.topicKeyword;
       if (provider.status == TopicsStatus.idle ||
           provider.status == TopicsStatus.error) {
         provider.loadTopics();
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _topicSearchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _searchTopics() async {
+    await context.read<VocabularyTopicsProvider>().searchTopics(
+      _topicSearchController.text,
+    );
   }
 
   Future<void> _onChangeGoal() async {
@@ -72,8 +90,7 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
   void _onOpenTopic(TopicSummary topic) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            VocabularyScreen(topicId: topic.id, topicName: topic.name),
+        builder: (_) => VocabularyTopicDetailScreen(topicId: topic.id),
       ),
     );
   }
@@ -89,18 +106,29 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
     );
   }
 
+  void _onOpenSaved() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const VocabularySavedScreen()),
+    );
+  }
+
+  Future<void> _onToggleFavorite(TopicSummary topic) async {
+    try {
+      await context.read<VocabularyTopicsProvider>().setTopicFavorite(
+        topicId: topic.id,
+        favorite: !topic.favorite,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể cập nhật chủ đề yêu thích.')),
+      );
+    }
+  }
+
   Future<void> _onStartQuiz() async {
     final topics = context.read<VocabularyTopicsProvider>();
-    try {
-      await topics.refreshProgress();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Không thể kiểm tra tiến độ hôm nay.')),
-        );
-      }
-      return;
-    }
+    await topics.refreshProgress();
     if (!mounted || !topics.dailyGoalCompleted) return;
     if (topics.topics.isEmpty) {
       await topics.loadTopics();
@@ -178,16 +206,25 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                       color: AppColors.slate900,
                     ),
                   ),
-                  Text(
-                    '${provider.totalLearnedWords} từ đã học',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.slate500,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        '${provider.totalLearnedWords} từ đã học',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.slate500,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Lịch sử và yêu thích',
+                        onPressed: _onOpenSaved,
+                        icon: const Icon(Icons.bookmark_outline),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,21 +296,12 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: provider.dailyGoalCompleted
-                                ? AppColors.successBg
-                                : AppColors.slate50,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.quiz_outlined,
-                            color: provider.dailyGoalCompleted
-                                ? AppColors.success
-                                : AppColors.slate400,
-                          ),
+                        Icon(
+                          Icons.quiz_outlined,
+                          color: provider.dailyGoalCompleted
+                              ? AppColors.success
+                              : AppColors.slate400,
+                          size: 28,
                         ),
                         const SizedBox(width: 12),
                         const Expanded(
@@ -290,7 +318,7 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                               ),
                               SizedBox(height: 3),
                               Text(
-                                '5 câu hỏi từ Vocabulary Session do Backend chọn theo chủ đề',
+                                'Quick Quiz gồm 5 câu hỏi theo chủ đề',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.slate500,
@@ -335,22 +363,15 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                 child: InkWell(
                   onTap: _onOpenRandom,
                   borderRadius: BorderRadius.circular(16),
-                  child: Row(
+                  child: const Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: AppColors.purpleChipBg,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.shuffle_rounded,
-                          color: AppColors.purpleChipFg,
-                        ),
+                      Icon(
+                        Icons.shuffle_rounded,
+                        color: AppColors.purpleChipFg,
+                        size: 28,
                       ),
-                      const SizedBox(width: 12),
-                      const Expanded(
+                      SizedBox(width: 12),
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -373,10 +394,7 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                           ],
                         ),
                       ),
-                      const Icon(
-                        Icons.chevron_right,
-                        color: AppColors.slate400,
-                      ),
+                      Icon(Icons.chevron_right, color: AppColors.slate400),
                     ],
                   ),
                 ),
@@ -432,6 +450,11 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
+                    if (provider.todayPreview.isEmpty)
+                      const Text(
+                        'Chưa có từ đến hạn trong danh sách xem trước.',
+                        style: TextStyle(color: AppColors.slate500),
+                      ),
                     ...provider.todayPreview.map(
                       (item) => Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -478,7 +501,6 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
@@ -489,9 +511,7 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 8),
-
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
@@ -508,37 +528,189 @@ class _VocabularyTopicsScreenState extends State<VocabularyTopicsScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Chủ đề',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.slate900,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Chủ đề',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.slate900,
+                    ),
+                  ),
+                  Text(
+                    '${provider.topics.length} chủ đề',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.slate500,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _topicSearchController,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _searchTopics(),
+                decoration: InputDecoration(
+                  hintText: 'Tìm chủ đề…',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    tooltip: 'Tìm kiếm',
+                    onPressed: _searchTopics,
+                    icon: const Icon(Icons.arrow_forward),
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<TopicSortField>(
+                      value: provider.topicSortField,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Sắp xếp theo',
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: TopicSortField.due,
+                          child: Text('Cần ôn'),
+                        ),
+                        DropdownMenuItem(
+                          value: TopicSortField.learned,
+                          child: Text('Đã học'),
+                        ),
+                        DropdownMenuItem(
+                          value: TopicSortField.mastered,
+                          child: Text('Đã thuộc'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          provider.setTopicSortField(value);
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    tooltip: provider.topicSortAscending
+                        ? 'Tăng dần (đổi sang giảm dần)'
+                        : 'Giảm dần (đổi sang tăng dần)',
+                    onPressed: provider.toggleTopicSortDirection,
+                    icon: Icon(
+                      provider.topicSortAscending
+                          ? Icons.arrow_upward
+                          : Icons.arrow_downward,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Column(
-                  children: provider.topics.map((topic) {
-                    final ratio = topic.total <= 0
-                        ? 0.0
-                        : (topic.learned / topic.total)
-                              .clamp(0.0, 1.0)
-                              .toDouble();
-                    return ProgressRow(
-                      title: topic.name,
-                      progressText: '${topic.learned}/${topic.total}',
-                      value: ratio,
-                      color: ratio >= 1 ? AppColors.success : AppColors.brand,
-                      onTap: () => _onOpenTopic(topic),
-                    );
-                  }).toList(),
+                  children: [
+                    if (provider.visibleTopics.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(18),
+                        child: Text(
+                          'Không tìm thấy chủ đề phù hợp.',
+                          style: TextStyle(color: AppColors.slate500),
+                        ),
+                      ),
+                    ...provider.visibleTopics.map((topic) {
+                      final ratio = topic.total <= 0
+                          ? 0.0
+                          : (topic.learned / topic.total)
+                                .clamp(0.0, 1.0)
+                                .toDouble();
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: ProgressRow(
+                              title: topic.name,
+                              progressText: '${topic.learned}/${topic.total}',
+                              value: ratio,
+                              color: ratio >= 1
+                                  ? AppColors.success
+                                  : AppColors.brand,
+                              onTap: () => _onOpenTopic(topic),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: topic.favorite
+                                ? 'Bỏ yêu thích'
+                                : 'Thêm yêu thích',
+                            onPressed: () => _onToggleFavorite(topic),
+                            icon: Icon(
+                              topic.favorite
+                                  ? Icons.favorite
+                                  : Icons.favorite_border,
+                              color: topic.favorite
+                                  ? AppColors.danger
+                                  : AppColors.slate400,
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
+                  ],
                 ),
               ),
+              if (provider.topicTotalPages > 1)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      onPressed: provider.topicPage > 1
+                          ? () => provider.setTopicPage(provider.topicPage - 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text(
+                      'Trang ${provider.topicPage}/${provider.topicTotalPages}',
+                    ),
+                    IconButton(
+                      onPressed: provider.topicPage < provider.topicTotalPages
+                          ? () => provider.setTopicPage(provider.topicPage + 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
               if (provider.status == TopicsStatus.loading) ...[
                 const SizedBox(height: 12),
                 const LinearProgressIndicator(minHeight: 2),
+              ],
+              if (provider.persistenceError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  provider.persistenceError!,
+                  style: const TextStyle(
+                    color: AppColors.warning,
+                    fontSize: 12,
+                  ),
+                ),
               ],
             ],
           ),

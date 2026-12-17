@@ -13,6 +13,8 @@ import '../../../lib/features/learning/models/grammar_lesson.dart';
 import '../../../lib/features/learning/models/learning_dtos.dart';
 import '../../../lib/features/learning/models/learning_models.dart';
 import '../../../lib/features/learning/models/learning_progress.dart';
+import '../../../lib/features/learning/data_sources/test_data/test_data_student_vocabulary_data_source.dart';
+import '../../../lib/features/learning/repositories/student_vocabulary_repository.dart';
 import '../../../lib/features/learning/repositories/learning_local_state_repository.dart';
 import '../../../lib/features/learning/repositories/learning_repository.dart';
 import '../../../lib/features/learning/repositories/learning_sync_journal.dart';
@@ -319,12 +321,24 @@ void main() {
         localDataSource: localDataSource,
         currentUserId: () => activeUserId,
       );
+      final fixtureDataSource = fixtureSource();
+
       final repository = TestDataLearningRepository(
-        testDataSource: fixtureSource(),
+        testDataSource: fixtureDataSource,
         currentUserId: () => activeUserId,
       );
+
+      final studentVocabularyRepository = TestDataStudentVocabularyRepository(
+        testDataSource: TestDataStudentVocabularyDataSource(
+          contentDataSource: fixtureDataSource,
+          currentUserId: () => activeUserId,
+        ),
+        currentUserId: () => activeUserId,
+      );
+
       final provider = VocabularyTopicsProvider(
         repository: repository,
+        studentVocabularyRepository: studentVocabularyRepository,
         localStateRepository: localStateRepository,
       );
       addTearDown(provider.dispose);

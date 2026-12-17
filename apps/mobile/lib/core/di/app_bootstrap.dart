@@ -17,9 +17,11 @@ import '../../features/home/repositories/analytics_home_repository.dart';
 import '../../features/learning/data_sources/local/learning_local_data_source.dart';
 import '../../features/learning/providers/grammar_lesson_provider.dart';
 import '../../features/learning/providers/grammar_list_provider.dart';
+import '../../features/learning/providers/personal_grammar_provider.dart';
 import '../../features/learning/providers/quick_quiz_provider.dart';
 import '../../features/learning/providers/review_flashcard_provider.dart';
 import '../../features/learning/providers/review_select_words_provider.dart';
+import '../../features/learning/providers/student_vocabulary_library_provider.dart';
 import '../../features/learning/providers/vocabulary_provider.dart';
 import '../../features/learning/providers/vocabulary_topic_provider.dart';
 import '../../features/mock_test/providers/mock_test_select_provider.dart';
@@ -27,7 +29,6 @@ import '../../features/mock_test/providers/mock_test_taking_provider.dart';
 import '../../features/mock_test/providers/select_test_parts_provider.dart';
 import '../../features/mock_test/providers/test_history_detail_provider.dart';
 import '../../features/mock_test/providers/test_history_provider.dart';
-import '../../features/learning/providers/personal_grammar_provider.dart';
 import '../session/user_scoped_data_coordinator.dart';
 import '../storage/grammar_progress_storage.dart';
 import '../storage/vocabulary_progress_storage.dart';
@@ -50,7 +51,6 @@ Future<void> startToeicApp({
 
   final vocabularyStorage = VocabularyProgressStorage();
   final grammarProgressStorage = GrammarProgressStorage();
-
   final learningLocalDataSource = SharedPreferencesLearningLocalDataSource(
     vocabularyStorage: vocabularyStorage,
     grammarStorage: grammarProgressStorage,
@@ -78,40 +78,37 @@ Future<void> startToeicApp({
   final mockTestSelectProvider = MockTestSelectProvider(
     repository: mockTestRepository,
   );
-
   final selectTestPartsProvider = SelectTestPartsProvider(
     testRepository: mockTestRepository,
     attemptRepository: mockTestAttemptRepository,
   );
-
   final testHistoryProvider = TestHistoryProvider(
     repository: mockTestAttemptRepository,
   );
-
   final testHistoryDetailProvider = TestHistoryDetailProvider(
     attemptRepository: mockTestAttemptRepository,
     testRepository: mockTestRepository,
   );
-
   final mockTestTakingProvider = MockTestTakingProvider(
     repository: mockTestAttemptRepository,
   );
 
   final analyticsProvider = AnalyticsProvider(repository: analyticsRepository);
-
   late final AuthSessionProvider authSessionProvider;
-
   final homeRepository = AnalyticsHomeRepository(
     analyticsRepository: analyticsRepository,
     learningRepository: learningRepository,
     currentUserName: () => authSessionProvider.currentUser?.fullName,
   );
-
   final homeProvider = HomeProvider(repository: homeRepository);
 
   final vocabularyTopicsProvider = VocabularyTopicsProvider(
     repository: learningRepository,
+    studentVocabularyRepository: studentVocabularyRepository,
     localStateRepository: learningLocalStateRepository,
+  );
+  final studentVocabularyLibraryProvider = StudentVocabularyLibraryProvider(
+    repository: studentVocabularyRepository,
   );
 
   final vocabularyProvider = VocabularyProvider(
@@ -119,29 +116,24 @@ Future<void> startToeicApp({
     localStateRepository: learningLocalStateRepository,
     currentUserId: () => userDataCoordinator.currentUserId,
   );
-
   final grammarListProvider = GrammarListProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
     currentUserId: () => userDataCoordinator.currentUserId,
   );
-
   final grammarLessonProvider = GrammarLessonProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
     currentUserId: () => userDataCoordinator.currentUserId,
   );
-
   final quickQuizProvider = QuickQuizProvider(
     sessionRepository: learningSessionRepository,
   );
-
   final reviewSelectWordsProvider = ReviewSelectWordsProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
     currentUserId: () => userDataCoordinator.currentUserId,
   );
-
   final reviewFlashcardProvider = ReviewFlashcardProvider(
     repository: learningRepository,
     localStateRepository: learningLocalStateRepository,
@@ -152,7 +144,6 @@ Future<void> startToeicApp({
   final aiChatHistoryProvider = AiChatHistoryProvider(
     repository: aiChatRepository,
   );
-
   final aiChatProvider = AiChatProvider(repository: aiChatRepository);
 
   final loginProvider = LoginProvider(repository: authRepository);
@@ -187,6 +178,7 @@ Future<void> startToeicApp({
       homeProvider.resetForUserScopeChange,
       vocabularyProvider.resetForUserScopeChange,
       vocabularyTopicsProvider.resetForUserScopeChange,
+      studentVocabularyLibraryProvider.resetForUserScopeChange,
       quickQuizProvider.resetForUserScopeChange,
       reviewSelectWordsProvider.resetForUserScopeChange,
       reviewFlashcardProvider.reset,
@@ -220,7 +212,6 @@ Future<void> startToeicApp({
     repository: authRepository,
     userDataCoordinator: userDataCoordinator,
   );
-
   featureGraph.bindAuthSessionInvalidation(
     authSessionProvider.invalidateSessionForUser,
   );
@@ -271,6 +262,9 @@ Future<void> startToeicApp({
         ChangeNotifierProvider<VocabularyTopicsProvider>.value(
           value: vocabularyTopicsProvider,
         ),
+        ChangeNotifierProvider<StudentVocabularyLibraryProvider>.value(
+          value: studentVocabularyLibraryProvider,
+        ),
         ChangeNotifierProvider<VocabularyProvider>.value(
           value: vocabularyProvider,
         ),
@@ -280,9 +274,6 @@ Future<void> startToeicApp({
         ChangeNotifierProvider<GrammarLessonProvider>.value(
           value: grammarLessonProvider,
         ),
-        ChangeNotifierProvider<PersonalGrammarProvider>.value(
-          value: personalGrammarProvider,
-        ),
         ChangeNotifierProvider<QuickQuizProvider>.value(
           value: quickQuizProvider,
         ),
@@ -291,6 +282,9 @@ Future<void> startToeicApp({
         ),
         ChangeNotifierProvider<ReviewFlashcardProvider>.value(
           value: reviewFlashcardProvider,
+        ),
+        ChangeNotifierProvider<PersonalGrammarProvider>.value(
+          value: personalGrammarProvider,
         ),
       ],
       child: const ToeicMobileApp(),
